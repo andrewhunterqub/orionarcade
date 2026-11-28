@@ -970,7 +970,9 @@ namespace Loab.Sim
 
             // Money
             rec.wages = wages;
-            float utilities = Economy.UtilitiesPerNight + rec.customers * 0.4f + (S.garden ? Economy.GardenUpkeep : 0) + Economy.PrestigeUpkeep(S);
+            float utilities = Economy.UtilitiesPerNight + rec.customers * 0.4f;
+            float builds = (S.garden ? Economy.GardenUpkeep : 0) + Economy.PrestigeUpkeep(S); // shown on its own line in the report
+            float takingsBefore = rec.takings;
             // Prestige builds (D7 option a): food from the kitchen, trade sales from the brewery.
             float food = S.kitchen && !S.closedTonight ? rec.customers * Economy.FoodSpend : 0, foodCost = food * Economy.FoodCostShare;
             float trade = S.brewery ? Economy.BreweryTrade : 0;
@@ -983,15 +985,16 @@ namespace Loab.Sim
                 rec.takings += roomsIncome;
                 S.awareness[(int)Seg.Tourists] = Math.Min(1f, S.awareness[(int)Seg.Tourists] + 0.002f); // guests tell their friends
             }
+            rec.sideIncome = rec.takings - takingsBefore; rec.buildUpkeep = builds;
             float rent = S.DayOfWeek == 6 ? Economy.WeeklyRent(S) : 0;
             float dog = S.GetFlag("dog") == 1 ? 5 : 0;
             float loan = 0;
             if (S.loanBalance > 0) { loan = Math.Min(S.loanDaily, S.loanBalance); S.loanBalance -= loan; }
             float extra = fines + (svc != null ? svc.EmergencySpend : 0); // already paid during the night
             rec.rent = rent; rec.utilities = utilities; rec.loan = loan; rec.other = dog + extra;
-            rec.costs = wages + utilities + rent + dog + loan + rec.cogs + extra;
+            rec.costs = wages + utilities + builds + rent + dog + loan + rec.cogs + extra;
             rec.profit = rec.takings - rec.costs;
-            S.cash += rec.takings - (wages + utilities + rent + dog + loan + foodCost); // drink stock was paid for when ordered; food is bought fresh
+            S.cash += rec.takings - (wages + utilities + builds + rent + dog + loan + foodCost); // drink stock was paid for when ordered; food is bought fresh
             if (rent > 0 && S.GetFlag("food_truck") == 1) { S.cash += 50; rec.moments.Add("The street-food van paid its £50 pitch fee."); }
             if (rent > 0 && S.managedIncome > 0)
             {

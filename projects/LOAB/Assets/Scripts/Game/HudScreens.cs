@@ -359,10 +359,12 @@ namespace Loab.Game
                 c.Add(r);
             }
             Line("Takings", w.Takings, false);
+            if (w.Side > 0.5f) Line("  of which food, trade, hire and rooms", w.Side, false);
             Line("Drinks from suppliers", w.Drinks, true);
             Line("Wages", w.Wages, true);
             Line("Rent", w.Rent, true);
             Line("Utilities", w.Utilities, true);
+            Line("Running the garden and builds", w.Builds, true);
             Line("Loan repayments", w.Loan, true);
             Line("Other (fines, emergency deliveries, the dog)", w.Other, true);
             var total = Lbl(Money(w.Profit), "card-title");
@@ -467,14 +469,16 @@ namespace Loab.Game
 
             right.Add(Lbl("MONEY", "section"));
             void Line(string a, float v, bool hideZero = false) { if (hideZero && Mathf.Abs(v) < 0.5f) return; var r = Row(Lbl(a, "body"), Spacer(), Lbl(Money(v), "body")); r.style.marginBottom = -6; right.Add(r); }
-            Line("Takings (inc. tickets)", n.takings);
-            Line("Cost of drinks sold", -n.cogs);
+            Line("Takings at the bar (inc. tickets)", n.takings - n.sideIncome);
+            Line("Food, trade, hire and rooms", n.sideIncome, true);
+            Line("Cost of drinks and food", -n.cogs);
             Line("Wages", -n.wages);
             Line("Rent (weekly)", -n.rent, true);
             Line("Utilities", -n.utilities, true);
+            Line("Running the garden and builds", -n.buildUpkeep, true);
             Line("Loan repayment", -n.loan, true);
             Line("Other", -n.other, true);
-            float unexplained = n.costs - n.cogs - n.wages - n.rent - n.utilities - n.loan - n.other;
+            float unexplained = n.costs - n.cogs - n.wages - n.rent - n.utilities - n.buildUpkeep - n.loan - n.other;
             Line("Bills", -unexplained, true); // nights saved before the breakdown existed
             Line("Profit", n.profit);
 
@@ -494,7 +498,8 @@ namespace Loab.Game
                 for (int i = 0; i < n.segCounts.Count && i < Content.Segments.Count; i++)
                 {
                     var d = Content.Segments[i];
-                    right.Add(Row(Lbl(d.Plural, "slider-label"), Bar(n.segCounts[i] / (float)Mathf.Max(1, n.customers), Col(d.Color)), Lbl($" {n.segCounts[i]}", "card-sub")));
+                    var cnt = Lbl($"{n.segCounts[i]}", "card-sub"); cnt.style.width = 30; cnt.style.unityTextAlign = TextAnchor.MiddleRight;
+                    right.Add(Row(Lbl(d.Plural, "row-label"), Bar(n.segCounts[i] / (float)Mathf.Max(1, n.customers), Col(d.Color)), cnt));
                 }
             }
             right.Add(Lbl("NEW REVIEWS ON BARHOPPER", "section"));

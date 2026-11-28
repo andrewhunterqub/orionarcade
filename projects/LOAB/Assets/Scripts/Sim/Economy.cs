@@ -336,7 +336,7 @@ namespace Loab.Sim
         public sealed class WeekStatement
         {
             public int Nights;
-            public float Takings, Drinks, Wages, Utilities, Rent, Loan, Other, Profit;
+            public float Takings, Drinks, Wages, Utilities, Rent, Loan, Other, Profit, Builds, Side;
             public float PrevProfit; public bool HasPrev;
             public int BestNightDay = -1; public float BestNightTakings;
             public int Customers;
@@ -351,7 +351,7 @@ namespace Loab.Sim
             {
                 var h = s.history[i];
                 w.Nights++;
-                w.Takings += h.takings; w.Drinks += h.cogs; w.Wages += h.wages; w.Utilities += h.utilities;
+                w.Takings += h.takings; w.Drinks += h.cogs; w.Wages += h.wages; w.Utilities += h.utilities; w.Builds += h.buildUpkeep; w.Side += h.sideIncome;
                 w.Rent += h.rent; w.Loan += h.loan; w.Other += h.other; w.Profit += h.profit;
                 w.Customers += h.customers;
                 if (h.takings > w.BestNightTakings) { w.BestNightTakings = h.takings; w.BestNightDay = h.day; }
