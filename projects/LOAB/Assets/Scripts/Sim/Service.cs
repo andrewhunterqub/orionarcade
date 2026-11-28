@@ -109,6 +109,7 @@ namespace Loab.Sim
             foreach (var c in reach)
                 if (c.y >= 2 && L.ItemAt(c) == 0) _standSpots.Add(c);
             Capacity = Math.Max(20, (int)(reach.Count * 1.2f)) + (Economy.GardenOpen(s) ? Economy.GardenCapacity : 0) + (Economy.RooftopOpen(s) ? Economy.RooftopCapacity : 0);
+            BuildOutdoorSeats(reach);
             if (s.garden) Say(Economy.GardenOpen(s) ? "The beer garden's open tonight." : s.Season == 1 && !s.gardenHeaters ? "Too cold for the beer garden without heaters." : "The beer garden's closed: it's too wet.", 0);
             CleanGlasses = s.GetFlag("glasswasher") == s.day + 1 ? 30 : 90;
             foreach (var m in s.menu) { m.soldTonight = 0; m.missedTonight = 0; }
@@ -374,10 +375,88 @@ namespace Loab.Sim
         //  Customers
         // =====================================================================================
 
-        Cell CellOf(Customer c) => new Cell((int)Math.Round(c.x), (int)Math.Round(c.y));
+        Cell CellOf(Customer c) => IsOutside(c) ? BackDoor : new Cell((int)Math.Round(c.x), (int)Math.Round(c.y));
+
+        // ---- Outdoor seating: the beer garden and the rooftop terrace -----------------------------------
+        public sealed class OutdoorSeat { public float x, y, elev, fx, fy; public bool roof; public Customer who; }
+        public readonly List<OutdoorSeat> OutdoorSeats = new List<OutdoorSeat>();
+        public Cell BackDoor;
+
+        /// Seat positions match WorldView's garden and rooftop models (cell units = world units).
+        void BuildOutdoorSeats(IEnumerable<Cell> reach)
+        {
+            int w = S.gridW, h = S.gridH;
+            float cx = (w - 1) / 2f;
+            // The back door: a free, reachable cell on the back row nearest the middle (else the deepest one).
+            Cell? best = null; float bd = float.MaxValue;
+            foreach (var c in reach)
+            {
+                if (L.ItemAt(c) != 0) continue;
+                float d = (h - 1 - c.y) * 100f + Math.Abs(c.x - cx);
+                if (d < bd) { bd = d; best = c; }
+            }
+            if (!best.HasValue) return;
+            BackDoor = best.Value;
+            float maxZ = h + 0.75f;
+            if (Economy.GardenOpen(S))
+                for (int i = 0; i < 3; i++)
+                {
+                    float tx = cx - w * 0.3f + i * w * 0.3f, tz = maxZ + 1.5f;
+                    for (int side = -1; side <= 1; side += 2)
+                        for (int k = -1; k <= 1; k++)
+                            OutdoorSeats.Add(new OutdoorSeat { x = tx + k * 0.55f, y = tz + side * 0.55f, fx = 0, fy = -side });
+                }
+            if (Economy.RooftopOpen(S))
+            {
+                float rx = cx - 2f, rz = maxZ + 4.2f + (S.garden ? 3.4f : 0f);
+                for (int i = 0; i < 3; i++)
+                {
+                    float tx = rx - 2.8f + i * 2.8f;
+                    foreach (var (ox, oz) in new[] { (-0.6f, 0f), (0.6f, 0f), (0f, -0.6f), (0f, 0.6f) })
+                        OutdoorSeats.Add(new OutdoorSeat { x = tx + ox, y = rz + oz, elev = 1.645f, fx = -Math.Sign(ox), fy = -Math.Sign(oz), roof = true });
+                }
+            }
+        }
+
+        public bool IsOutside(Customer c) => c.elev > 0.01f || c.y > S.gridH - 0.5f;
+
+        void ClaimOutdoor(Customer c)
+        {
+            int start = R.Range(0, Math.Max(1, OutdoorSeats.Count));
+            for (int n = 0; n < OutdoorSeats.Count; n++)
+            {
+                int i = (start + n) % OutdoorSeats.Count;
+                if (OutdoorSeats[i].who != null) continue;
+                OutdoorSeats[i].who = c; c.outdoorSeat = i;
+                return;
+            }
+        }
+
+        void ReleaseOutdoor(Customer c)
+        {
+            if (c.outdoorSeat >= 0 && c.outdoorSeat < OutdoorSeats.Count && OutdoorSeats[c.outdoorSeat].who == c) OutdoorSeats[c.outdoorSeat].who = null;
+            c.outdoorSeat = -1; c.outLeg = false;
+        }
+
+        /// Straight-line step towards (x, y, elev), outside the grid. True when there.
+        bool Direct(Customer c, float tx, float ty, float te, float speed)
+        {
+            float step = speed * Tick, dx = tx - c.x, dy = ty - c.y;
+            float dist = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (dist <= step) { c.x = tx; c.y = ty; c.elev = te; return true; }
+            float k = step / dist;
+            c.x += dx * k; c.y += dy * k; c.elev += (te - c.elev) * k;
+            return false;
+        }
 
         bool WalkTo(Customer c, Cell target)
         {
+            if (IsOutside(c))
+            {
+                // Back in through the door first; Move() picks up the path from there.
+                c.backLeg = true; c.pendingTarget = target; c.path = null; c.outLeg = false;
+                return true;
+            }
             var path = L.Path(CellOf(c), target);
             if (path == null) return false;
             c.path = path; c.pathIdx = 0;
@@ -387,7 +466,13 @@ namespace Loab.Sim
         /// <summary>Advance along path. True when arrived.</summary>
         bool Move(Customer c, float speed)
         {
-            if (c.path == null || c.pathIdx >= c.path.Count) return true;
+            if (c.backLeg)
+            {
+                if (!Direct(c, BackDoor.x, BackDoor.y, 0f, speed)) return false;
+                c.backLeg = false;
+                c.path = L.Path(BackDoor, c.pendingTarget); c.pathIdx = 0;
+            }
+            if (c.path == null || c.pathIdx >= c.path.Count) return OutLeg(c, speed);
             float step = speed * Tick;
             while (step > 0 && c.pathIdx < c.path.Count)
             {
@@ -397,7 +482,17 @@ namespace Loab.Sim
                 if (dist <= step) { c.x = t.x; c.y = t.y; step -= dist; c.pathIdx++; }
                 else { c.x += dx / dist * step; c.y += dy / dist * step; step = 0; }
             }
-            return c.pathIdx >= c.path.Count;
+            return c.pathIdx >= c.path.Count && OutLeg(c, speed);
+        }
+
+        /// After the walk to the back door, out to the outdoor seat.
+        bool OutLeg(Customer c, float speed)
+        {
+            if (!c.outLeg || c.outdoorSeat < 0 || c.outdoorSeat >= OutdoorSeats.Count) { c.outLeg = false; return true; }
+            var seat = OutdoorSeats[c.outdoorSeat];
+            if (!Direct(c, seat.x, seat.y, seat.elev, speed)) return false;
+            c.outLeg = false;
+            return true;
         }
 
         bool CanAffordSomething(Customer c)
@@ -454,8 +549,21 @@ namespace Loab.Sim
 
         void Settle(Customer c)
         {
-            // Back to their seat if they have one, otherwise find one, otherwise stand.
-            if (c.seatSlot < 0) ClaimSeat(c);
+            // Back to their seat if they have one, otherwise find one, otherwise stand. When the garden or
+            // rooftop is open, some people choose to sit out there, and it's where the overflow goes.
+            if (c.seatSlot < 0 && c.outdoorSeat < 0)
+            {
+                if (OutdoorSeats.Count > 0 && R.Chance(0.3)) ClaimOutdoor(c);
+                if (c.outdoorSeat < 0) ClaimSeat(c);
+                if (c.seatSlot < 0 && c.outdoorSeat < 0 && OutdoorSeats.Count > 0) ClaimOutdoor(c);
+            }
+            if (c.outdoorSeat >= 0)
+            {
+                c.state = CState.ToSeat;
+                if (IsOutside(c) && !c.backLeg) { c.outLeg = true; c.path = null; return; } // already outside
+                if (WalkTo(c, BackDoor)) c.outLeg = true; else { ReleaseOutdoor(c); c.state = CState.Standing; }
+                return;
+            }
             if (c.seatSlot >= 0)
             {
                 var it = S.Item(c.seatItem);
@@ -597,6 +705,7 @@ namespace Loab.Sim
             c.barPoint = -1;
             if (c.seatSlot >= 0 && _seats.TryGetValue(c.seatItem, out var arr) && arr[c.seatSlot] == c) arr[c.seatSlot] = null;
             c.seatSlot = -1;
+            ReleaseOutdoor(c);
             if (c.gameItem != 0 && _users.TryGetValue(c.gameItem, out var g)) g.Remove(c);
             c.gameItem = 0;
             if (c.toiletItem != 0)

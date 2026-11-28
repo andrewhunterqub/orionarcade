@@ -960,14 +960,22 @@ namespace Loab.Game
             bool hide = c.state == CState.InToilet;
             v.Root.SetActive(!hide);
             if (hide) return;
-            Vector3 pos = new Vector3(c.x, 0, c.y);
+            Vector3 pos = new Vector3(c.x, c.elev, c.y);
             Vector3 face = Vector3.zero;
             bool seated = false;
             float seatH = 0;
             switch (c.state)
             {
                 case CState.Seated:
-                    if (c.seatSlot >= 0)
+                    if (c.outdoorSeat >= 0 && c.outdoorSeat < svc.OutdoorSeats.Count)
+                    {
+                        // Garden bench or rooftop chair (owner request: outdoor customers sit out there).
+                        var os = svc.OutdoorSeats[c.outdoorSeat];
+                        pos = new Vector3(os.x, os.elev, os.y);
+                        face = new Vector3(os.fx, 0, os.fy);
+                        seated = true; seatH = 0.45f;
+                    }
+                    else if (c.seatSlot >= 0)
                     {
                         var it = _g.S.Item(c.seatItem);
                         if (it != null)
@@ -1122,7 +1130,7 @@ namespace Loab.Game
                 if (walking) _bobT += Time.deltaTime * 12f;
                 float bob = walking ? Mathf.Abs(Mathf.Sin(_bobT)) * 0.06f : 0f;
                 float y = seated ? Mathf.Max(0, seatH - 0.42f) : 0f;
-                Root.transform.position = new Vector3(_pos.x, y + bob, _pos.z);
+                Root.transform.position = new Vector3(_pos.x, _pos.y + y + bob, _pos.z); // _pos.y: rooftop height
                 _body.localScale = seated ? new Vector3(0.42f, 0.42f, 0.36f) : new Vector3(0.42f, 0.5f, 0.32f);
             }
         }

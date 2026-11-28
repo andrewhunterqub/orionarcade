@@ -46,6 +46,7 @@ public static class Tests
         Test("second bar survives save and load; old saves without its fields load as the first bar", SecondVenueSave);
         Test("career stats count every night, outlive the 42-night history and follow you to a second bar", CareerStatsCount);
         Test("owner decisions: prestige builds, expansion in instalments, value pricing builds a name, fame slows at the top", OwnerDecisions);
+        Test("outdoor seating: garden and rooftop customers walk out, sit, and come back in for drinks", OutdoorSeating);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -552,6 +553,39 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void OutdoorSeating()
+    {
+        var g = Game.NewCareer(53, 1);
+        g.S.garden = g.S.rooftop = true; g.S.day = 3 * 28 + 5; g.S.weather = "Sunny"; g.S.reputation = 60; g.S.cash = 50000;
+        for (int i = 0; i < g.S.awareness.Length; i++) g.S.awareness[i] = 0.8f;
+        g.Recompute();
+        Assert(g.OpenDoors() == null, "couldn't open");
+        var svc = g.Svc;
+        Assert(svc.OutdoorSeats.Count == 18 + 12, $"outdoor seats {svc.OutdoorSeats.Count}");
+        int maxGarden = 0, maxRoof = 0, ticks = 0; bool cameBack = false;
+        var wasOut = new HashSet<Customer>();
+        while (g.Phase == Phase.Service && ticks++ < 20000)
+        {
+            svc.Step(); g.EndServiceIfDone();
+            int gs = 0, rs = 0;
+            foreach (var c in svc.Customers)
+            {
+                if (c.state == CState.Seated && c.outdoorSeat >= 0)
+                {
+                    var seat = svc.OutdoorSeats[c.outdoorSeat];
+                    Assert(Math.Abs(c.x - seat.x) < 0.01f && Math.Abs(c.y - seat.y) < 0.01f, "seated outdoors but not at the seat");
+                    if (seat.roof) { rs++; Assert(c.elev > 1.6f, "on the roof but not up there"); } else gs++;
+                    wasOut.Add(c);
+                }
+                if (wasOut.Contains(c) && c.state == CState.Queue) cameBack = true;
+                Assert(float.IsFinite(c.x) && float.IsFinite(c.y), "customer position broke");
+            }
+            maxGarden = Math.Max(maxGarden, gs); maxRoof = Math.Max(maxRoof, rs);
+        }
+        Assert(maxGarden >= 3 && maxRoof >= 3, $"outdoor seats barely used: garden {maxGarden}, roof {maxRoof}");
+        Assert(cameBack, "nobody came back in from outside for another drink");
     }
 
     static void OwnerDecisions()

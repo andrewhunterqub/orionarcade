@@ -37,6 +37,12 @@ namespace Loab.Sim
 
         public int barPoint = -1;          // index into Service.BarPoints when queueing
         public int seatItem, seatSlot = -1;
+        // Outdoor seating (owner request: garden and rooftop customers walk there). outLeg: walking from the back
+        // door to the outdoor seat; backLeg: walking from outside back to the door before going elsewhere.
+        public int outdoorSeat = -1;
+        public float elev;                 // height above the bar floor (the rooftop is up on next door's roof)
+        public bool outLeg, backLeg;
+        public Cell pendingTarget;
         public Cell standCell;
         public int gameItem, toiletItem;
         public DrinkDef drink;             // what they're holding / ordered
