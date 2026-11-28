@@ -630,12 +630,23 @@ namespace Loab.Sim
                 case "kitchen": if (S.kitchen) return Fail("You've already got a kitchen"); cost = Economy.KitchenCost; rep = Economy.KitchenRep; name = "Kitchen"; break;
                 case "rooftop": if (S.rooftop) return Fail("You've already got a rooftop terrace"); cost = Economy.RooftopCost; rep = Economy.RooftopRep; name = "Rooftop terrace"; break;
                 case "brewery": if (S.brewery) return Fail("You've already got a microbrewery"); cost = Economy.BreweryCost; rep = Economy.BreweryRep; name = "Microbrewery"; break;
+                case "latelicence": if (S.lateLicence) return Fail("You've already got a late licence"); cost = Economy.LateLicenceCost; rep = Economy.LateLicenceRep; name = "Late licence"; break;
+                case "function": if (S.functionRoom) return Fail("You've already got a function room"); cost = Economy.FunctionRoomCost; rep = Economy.FunctionRoomRep; name = "Function room"; break;
+                case "rooms": if (S.rooms) return Fail("You've already got rooms upstairs"); cost = Economy.RoomsCost; rep = Economy.RoomsRep; name = "Rooms upstairs"; break;
                 default: return Fail("Unknown build");
             }
             if (S.reputation < rep && S.mode != 1) return Fail($"Needs reputation {rep}");
             if (S.cash < cost && S.difficulty > 0) return Fail("Not enough cash");
             Spend(cost, name);
-            if (what == "kitchen") S.kitchen = true; else if (what == "rooftop") S.rooftop = true; else S.brewery = true;
+            switch (what)
+            {
+                case "kitchen": S.kitchen = true; break;
+                case "rooftop": S.rooftop = true; break;
+                case "brewery": S.brewery = true; break;
+                case "latelicence": S.lateLicence = true; break;
+                case "function": S.functionRoom = true; break;
+                case "rooms": S.rooms = true; break;
+            }
             Recompute();
             return null;
         }
@@ -965,6 +976,13 @@ namespace Loab.Sim
             float trade = S.brewery ? Economy.BreweryTrade : 0;
             if (food > 0) { rec.takings += food; rec.cogs += foodCost; }
             if (trade > 0) { rec.takings += trade; rec.moments.Add($"The brewery sold £{trade:0} of beer to other pubs."); }
+            if (S.functionRoom && (S.DayOfWeek == 0 || S.DayOfWeek == 1)) { rec.takings += Economy.PrivateHire; rec.moments.Add($"The function room was hired out for a private do: £{Economy.PrivateHire}."); }
+            if (S.rooms)
+            {
+                float roomsIncome = (float)Math.Round(Economy.RoomsIncome * Economy.RoomsSeasonMult(S));
+                rec.takings += roomsIncome;
+                S.awareness[(int)Seg.Tourists] = Math.Min(1f, S.awareness[(int)Seg.Tourists] + 0.002f); // guests tell their friends
+            }
             float rent = S.DayOfWeek == 6 ? Economy.WeeklyRent(S) : 0;
             float dog = S.GetFlag("dog") == 1 ? 5 : 0;
             float loan = 0;

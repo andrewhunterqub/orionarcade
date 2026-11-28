@@ -108,7 +108,7 @@ namespace Loab.Sim
         /// <summary>Expected customers per segment tonight, plus extra event-driven arrivals.</summary>
         public static void ExpectedArrivals(GameState s, VibeReport v, float[] outExpected, BookedEvent ev, out float eventExtra)
         {
-            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * (1f - s.rivalPressure * 0.3f);
+            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * (1f - s.rivalPressure * 0.3f);
             if (s.day == 0) foot *= 1.5f; // opening-night curiosity
             float rep = 0.35f + s.reputation / 100f * 1.25f;
             float ratio = VibeCalc.PriceRatio(s);
@@ -162,7 +162,15 @@ namespace Loab.Sim
         /// The rooftop terrace opens in dry weather outside winter (no heaters up there).
         public static bool RooftopOpen(GameState s) => s.rooftop && s.weather != "Rain" && s.weather != "Storm" && s.Season != 1;
         public static float RooftopMult(GameState s) => !RooftopOpen(s) ? 1f : s.weather == "Sunny" ? 1.2f : 1.1f;
-        public static int PrestigeUpkeep(GameState s) => (s.kitchen ? KitchenUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0);
+        public const int LateLicenceCost = 15000, LateLicenceRep = 55, LateLicenceUpkeep = 80;
+        public const float LateLicenceMult = 1.12f; // Friday and Saturday footfall
+        public const int FunctionRoomCost = 35000, FunctionRoomRep = 60, FunctionRoomUpkeep = 120, PrivateHire = 800; // Mondays and Tuesdays
+        public const int RoomsCost = 80000, RoomsRep = 85, RoomsUpkeep = 300, RoomsIncome = 1100;
+        public static float RoomsSeasonMult(GameState s) => s.Season == 3 ? 1.3f : s.Season == 1 ? 0.7f : 1f;
+
+        public static int PrestigeUpkeep(GameState s) => (s.kitchen ? KitchenUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0)
+            + (s.lateLicence ? LateLicenceUpkeep : 0) + (s.functionRoom ? FunctionRoomUpkeep : 0) + (s.rooms ? RoomsUpkeep : 0);
+        public static float LateLicenceFootfall(GameState s) => s.lateLicence && (s.DayOfWeek == 4 || s.DayOfWeek == 5) ? LateLicenceMult : 1f;
 
         public const int GardenCost = 6000, GardenHeaterCost = 1500, GardenRep = 25, GardenCapacity = 40, GardenUpkeep = 20;
 

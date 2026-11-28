@@ -47,6 +47,7 @@ public static class Tests
         Test("career stats count every night, outlive the 42-night history and follow you to a second bar", CareerStatsCount);
         Test("owner decisions: prestige builds, expansion in instalments, value pricing builds a name, fame slows at the top", OwnerDecisions);
         Test("outdoor seating: garden and rooftop customers walk out, sit, and come back in for drinks", OutdoorSeating);
+        Test("more prestige builds: late licence, function room and rooms upstairs pay their way", MorePrestige);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -553,6 +554,26 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void MorePrestige()
+    {
+        var g = Game.NewCareer(59, 1);
+        g.S.cash = 300000; g.S.reputation = 50;
+        Assert(g.BuyPrestige("latelicence") != null, "late licence below its gate");
+        g.S.reputation = 90;
+        foreach (var id in new[] { "latelicence", "function", "rooms" }) Assert(g.BuyPrestige(id) == null, "couldn't build " + id);
+        Assert(g.S.lateLicence && g.S.functionRoom && g.S.rooms, "flags not set");
+        Assert(Economy.PrestigeUpkeep(g.S) == Economy.LateLicenceUpkeep + Economy.FunctionRoomUpkeep + Economy.RoomsUpkeep, "upkeep");
+        // Late licence: Friday footfall up, Wednesday unchanged.
+        g.S.day = 4; Assert(Economy.LateLicenceFootfall(g.S) > 1.1f, "no Friday boost");
+        g.S.day = 2; Assert(Economy.LateLicenceFootfall(g.S) == 1f, "midweek boost");
+        // Monday: private hire and room income in the takings.
+        g.S.day = 7; float tour = g.S.awareness[(int)Seg.Tourists];
+        PlayDay(g, true);
+        var n = g.LastNight;
+        Assert(n.moments.Exists(m => m.Contains("function room")), "no private hire on a Monday");
+        Assert(n.takings >= Economy.PrivateHire + Economy.RoomsIncome * 0.7f, "hire and rooms income missing");
     }
 
     static void OutdoorSeating()

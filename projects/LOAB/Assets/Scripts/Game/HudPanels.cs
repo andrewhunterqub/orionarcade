@@ -88,6 +88,12 @@ namespace Loab.Game
                     $"Room for {Economy.RooftopCapacity} more and a bigger draw in good weather. Closed in rain and all winter. £{Economy.RooftopUpkeep} a night to run."),
                 ("brewery", "Microbrewery", Economy.BreweryCost, Economy.BreweryRep, G.S.brewery,
                     $"Brew your own: £{Economy.BreweryTrade} a night selling to other pubs, and a house beer that slowly builds your name. £{Economy.BreweryUpkeep} a night to run."),
+                ("latelicence", "Late licence", Economy.LateLicenceCost, Economy.LateLicenceRep, G.S.lateLicence,
+                    $"Stay open later on Fridays and Saturdays: about {(Economy.LateLicenceMult - 1) * 100:0}% more people on the big nights. £{Economy.LateLicenceUpkeep} a night in fees and staff."),
+                ("function", "Function room", Economy.FunctionRoomCost, Economy.FunctionRoomRep, G.S.functionRoom,
+                    $"Private hire on the quiet nights: £{Economy.PrivateHire} every Monday and Tuesday. £{Economy.FunctionRoomUpkeep} a night to run."),
+                ("rooms", "Rooms upstairs", Economy.RoomsCost, Economy.RoomsRep, G.S.rooms,
+                    $"Turn the flat upstairs into guest rooms: about £{Economy.RoomsIncome:#,0} a night (more in summer, less in winter), and tourists hear about you. £{Economy.RoomsUpkeep} a night to run."),
             })
             {
                 if (!have && G.S.reputation < rep - 15 && G.S.mode != 1) continue;

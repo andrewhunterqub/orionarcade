@@ -142,7 +142,8 @@ public static class Program
             if (g.Expand() == null) { Console.WriteLine($"   expanded to {s.gridW} wide on day {s.day}"); for (int i = 0; i < 3; i++) TryPlace(g, "long_table"); TryPlace(g, "bar_counter"); }
         }
         // Prestige builds when comfortably rich (D7 option a).
-        foreach (var (id, cost, rep) in new[] { ("kitchen", Economy.KitchenCost, Economy.KitchenRep), ("rooftop", Economy.RooftopCost, Economy.RooftopRep), ("brewery", Economy.BreweryCost, Economy.BreweryRep) })
+        foreach (var (id, cost, rep) in new[] { ("kitchen", Economy.KitchenCost, Economy.KitchenRep), ("rooftop", Economy.RooftopCost, Economy.RooftopRep), ("brewery", Economy.BreweryCost, Economy.BreweryRep),
+            ("latelicence", Economy.LateLicenceCost, Economy.LateLicenceRep), ("function", Economy.FunctionRoomCost, Economy.FunctionRoomRep), ("rooms", Economy.RoomsCost, Economy.RoomsRep) })
             if (s.reputation >= rep && s.cash > cost + 30000 && g.BuyPrestige(id) == null) Console.WriteLine($"   built the {id} on day {s.day}");
         // Stuck below £20k with the reputation for it for a long time? Pay in instalments (D9 option c).
         else if (g.CanExpand && s.day > 112 && s.reputation >= Game.ExpandRep + 30 && s.cash > Game.ExpandDeposit + 3000 && s.loanBalance <= 0)

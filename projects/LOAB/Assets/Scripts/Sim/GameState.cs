@@ -163,6 +163,7 @@ namespace Loab.Sim
         public bool responsibleService = true;
         public bool garden, gardenHeaters; // beer garden behind the bar (task O1)
         public bool kitchen, rooftop, brewery; // late-game prestige builds (owner decision D7, option a)
+        public bool lateLicence, functionRoom, rooms; // more prestige builds (owner follow-up 1a)
         // Second venue (task P5): the district of this bar ("" = the original), and the first bar, now run by a manager.
         public string district = "";
         public int venues = 1;
