@@ -244,6 +244,21 @@ In priority order:
 - [x] **Z7 · What's new (S).** A title-screen "What's new" list of this weekend's features, flagged for returning players until they've read it.
 - [x] **Z8 · Winter decorations (S).** In winter only: a tree with baubles on the pavement and coloured bulbs strung from the lamp to the sign. Visual only.
 
+### Phase 6: stretch goals (proposed Sat 28 Nov 22:00, waiting for the owner's pick)
+
+Ranked by my recommendation; nothing here starts until the owner chooses.
+
+- [ ] **S1 · Rival bars that fight back (M, 4–6 sessions).** An AI pub across the street that copies your themes, undercuts you on match nights, poaches staff and competes for Bar of the Year.
+- [ ] **S2 · Regulars with stories (M, 3–4).** Named regulars with week-by-week arcs: a first date that becomes an engagement party, the quiz team's league, a musician's rise.
+- [ ] **S3 · Postcard photo mode (S, 1–2).** Filters, a caption and a postcard frame, saved for sharing.
+- [ ] **S4 · Daily challenge with an arcade leaderboard (M, 3–4).** The same seeded night for everyone; uses the arcade's Firebase sign-in.
+- [ ] **S5 · Hands-on rush hour (M, 3–5).** An optional tap-to-pour mini-game at the 9pm peak.
+- [ ] **S6 · Live music you can hear (S–M, 2–3).** Booked acts play their genre through the synth engine; the crowd reacts.
+- [ ] **S7 · Bar of the Year ceremony scene (S–M, 2).** An animated awards night instead of a card.
+- [ ] **S8 · City-wide seasons (M, 3).** Festival week, Christmas markets, snow; week-long footfall shifts.
+- [ ] **S9 · Visit other players' bars (M–L, 5–6).** Upload, browse and rate layouts in the arcade.
+- [ ] **S10 · A chain of bars (L, 8–12).** 3–5 bars on one map, run directly.
+
 **Explicitly out of scope this weekend:** multiplayer and social, monetisation, the food system, outdoor space, localisation, and real art assets.
 
 ---
