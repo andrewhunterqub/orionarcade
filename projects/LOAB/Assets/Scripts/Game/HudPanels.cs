@@ -48,7 +48,17 @@ namespace Loab.Game
                     _run.OnExpanded();
                 }, "btn-primary");
                 eb.SetEnabled(G.S.reputation >= Sim.Game.ExpandRep || G.S.mode == 1);
-                ex.Add(eb);
+                // Or pay in instalments (owner decision D9, option c).
+                var ib = Btn($"Pay {Money(Sim.Game.ExpandDeposit)} now, then {Money(G.ExpandNightly)} a night for {Sim.Game.ExpandInstalmentNights} nights", () =>
+                {
+                    var e = G.ExpandInInstalments();
+                    if (e != null) { Flash(e); return; }
+                    _run.OnExpanded();
+                }, "btn-small");
+                ib.SetEnabled((G.S.reputation >= Sim.Game.ExpandRep || G.S.mode == 1) && G.S.loanBalance <= 0);
+                ib.tooltip = $"{Money(Sim.Game.ExpandFinanced)} in total after the deposit (10% on top), through the bank. Only one loan at a time.";
+                ex.Add(Row(eb));
+                ex.Add(ib);
                 p.Add(ex);
             }
             // Beer garden (task O1).
@@ -68,6 +78,35 @@ namespace Loab.Game
                     if (!G.S.gardenHeaters) gc.Add(Btn($"Patio heaters ({Money(Economy.GardenHeaterCost)}): open in winter", () => { var e = G.BuyGardenHeaters(); if (e != null) Flash(e); }, "btn-small"));
                 }
                 p.Add(gc);
+            }
+            // Prestige builds (owner decision D7, option a): shown once you're within 15 reputation of each.
+            foreach (var (id, title, cost, rep, have, blurb) in new[]
+            {
+                ("kitchen", "Kitchen", Economy.KitchenCost, Economy.KitchenRep, G.S.kitchen,
+                    $"Proper food: every customer spends about £{Economy.FoodSpend:0.00} more. £{Economy.KitchenUpkeep} a night to run."),
+                ("rooftop", "Rooftop terrace", Economy.RooftopCost, Economy.RooftopRep, G.S.rooftop,
+                    $"Room for {Economy.RooftopCapacity} more and a bigger draw in good weather. Closed in rain and all winter. £{Economy.RooftopUpkeep} a night to run."),
+                ("brewery", "Microbrewery", Economy.BreweryCost, Economy.BreweryRep, G.S.brewery,
+                    $"Brew your own: £{Economy.BreweryTrade} a night selling to other pubs, and a house beer that slowly builds your name. £{Economy.BreweryUpkeep} a night to run."),
+            })
+            {
+                if (!have && G.S.reputation < rep - 15 && G.S.mode != 1) continue;
+                var pc = El("card");
+                pc.Add(Lbl(title, "card-title"));
+                if (have)
+                {
+                    string status = id == "rooftop" ? (Economy.RooftopOpen(G.S) ? "Open tonight." : "Closed tonight.") : "Up and running.";
+                    pc.Add(Lbl(status, "card-sub"));
+                }
+                else
+                {
+                    pc.Add(Lbl(blurb + $" Needs reputation {rep}.", "card-sub"));
+                    var bid = id;
+                    var pb = Btn($"Build it ({Money(cost)})", () => { var e = G.BuyPrestige(bid); if (e != null) Flash(e); else _run.Audio.Play("fanfare", 0.4f); }, "btn-primary");
+                    pb.SetEnabled(G.S.reputation >= rep || G.S.mode == 1);
+                    pc.Add(pb);
+                }
+                p.Add(pc);
             }
             var undo = Row(Btn("Undo", () => { G.Undo(); _run.ClearInteraction(); }, "btn-small"), Btn("Redo", () => { G.Redo(); _run.ClearInteraction(); }, "btn-small"), Spacer(),
                 Lbl($"Seats {G.V.Seats}  -  Serving points {G.V.BarPoints}  -  Toilets {G.V.Toilets}", "card-sub"));

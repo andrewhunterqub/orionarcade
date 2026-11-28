@@ -45,6 +45,7 @@ public static class Tests
         Test("full house: turning people away suggests a price rise, unless prices are already up", FullHouse);
         Test("second bar survives save and load; old saves without its fields load as the first bar", SecondVenueSave);
         Test("career stats count every night, outlive the 42-night history and follow you to a second bar", CareerStatsCount);
+        Test("owner decisions: prestige builds, expansion in instalments, value pricing builds a name, fame slows at the top", OwnerDecisions);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -551,6 +552,39 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void OwnerDecisions()
+    {
+        // D7a prestige builds: gated, paid for, and they change the night's money.
+        var g = Game.NewCareer(47, 1);
+        g.S.cash = 200000; g.S.reputation = 45;
+        Assert(g.BuyPrestige("kitchen") != null, "kitchen below its gate");
+        g.S.reputation = 85;
+        foreach (var id in new[] { "kitchen", "rooftop", "brewery" }) Assert(g.BuyPrestige(id) == null, "couldn't build " + id);
+        Assert(g.BuyPrestige("kitchen") != null, "built a second kitchen");
+        Assert(Economy.PrestigeUpkeep(g.S) == Economy.KitchenUpkeep + Economy.RooftopUpkeep + Economy.BreweryUpkeep, "upkeep");
+        g.S.day = 3 * 28 + 5; g.S.weather = "Sunny";
+        Assert(Economy.RooftopOpen(g.S), "rooftop shut on a sunny summer day");
+        g.S.weather = "Rain"; Assert(!Economy.RooftopOpen(g.S), "rooftop open in the rain");
+        g.S.weather = "Sunny"; g.S.day = 28 + 5; Assert(!Economy.RooftopOpen(g.S), "rooftop open in winter");
+        PlayDay(g, true);
+        var n = g.LastNight;
+        Assert(n.moments.Exists(m => m.Contains("brewery sold")), "no brewery trade");
+        Assert(n.takings >= n.customers * Economy.FoodSpend + Economy.BreweryTrade, "food and trade not in takings");
+        // D9c expansion in instalments.
+        var h = Game.NewCareer(48, 2);
+        h.S.reputation = 40; h.S.cash = 5000;
+        Assert(h.Expand() != null, "full-price expansion with £5k");
+        Assert(h.ExpandInInstalments() == null && h.S.gridW > 16, "couldn't expand on instalments");
+        Assert(Math.Abs(h.S.cash - 1000) < 0.01f && h.S.loanBalance > 11000 && h.S.loanDaily > 0, $"deposit/loan wrong: cash {h.S.cash}, loan {h.S.loanBalance}");
+        Assert(h.ExpandInInstalments() != null, "expanded twice on one loan");
+        // D1c cheap prices build a name; D7d fame slows at the top.
+        var v = Game.NewCareer(49, 1);
+        Assert(Economy.ValueBoost(v.S) == 0, "value boost at normal prices");
+        foreach (var m in v.S.menu) m.price = Content.Drink(m.id).DefaultPrice * 0.8f;
+        Assert(Economy.ValueBoost(v.S) > 0.95f, "no value boost at 20% off");
+        Assert(Economy.FameDamping(50) == 1f && Economy.FameDamping(90) < 0.6f && Economy.FameDamping(100) >= 0.25f, "fame damping curve");
     }
 
     static void CareerStatsCount()

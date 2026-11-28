@@ -86,6 +86,7 @@ namespace Loab.Sim
         public Service(GameState s, Layout layout, VibeReport vibe)
         {
             S = s; L = layout; V = vibe;
+            _valueBoost = Economy.ValueBoost(s);
             R = new Rng(s.seed * 7919UL + (ulong)s.day * 104729UL + 17UL);
             L.ClearPathCache();
 
@@ -107,7 +108,7 @@ namespace Loab.Sim
             var reach = L.ReachableFromDoor();
             foreach (var c in reach)
                 if (c.y >= 2 && L.ItemAt(c) == 0) _standSpots.Add(c);
-            Capacity = Math.Max(20, (int)(reach.Count * 1.2f)) + (Economy.GardenOpen(s) ? Economy.GardenCapacity : 0);
+            Capacity = Math.Max(20, (int)(reach.Count * 1.2f)) + (Economy.GardenOpen(s) ? Economy.GardenCapacity : 0) + (Economy.RooftopOpen(s) ? Economy.RooftopCapacity : 0);
             if (s.garden) Say(Economy.GardenOpen(s) ? "The beer garden's open tonight." : s.Season == 1 && !s.gardenHeaters ? "Too cold for the beer garden without heaters." : "The beer garden's closed: it's too wet.", 0);
             CleanGlasses = s.GetFlag("glasswasher") == s.day + 1 ? 30 : 90;
             foreach (var m in s.menu) { m.soldTonight = 0; m.missedTonight = 0; }
@@ -1525,6 +1526,8 @@ namespace Loab.Sim
         //  Departures, reviews, regulars
         // =====================================================================================
 
+        float _valueBoost; // cheap prices spread the word faster (D1 option c)
+
         void Finalise(Customer c)
         {
             Departed.Add(c);
@@ -1536,7 +1539,7 @@ namespace Loab.Sim
 
             // Word of mouth
             float aw = S.awareness[(int)c.seg];
-            float wom = stars >= 4 ? 0.0016f * (1f - aw) : stars <= 2 ? -0.0022f : 0.0003f * (1f - aw);
+            float wom = stars >= 4 ? 0.0016f * (1f - aw) * (1f + 1.5f * _valueBoost) : stars <= 2 ? -0.0022f : 0.0003f * (1f - aw);
             S.awareness[(int)c.seg] = Math.Max(0.05f, Math.Min(1f, S.awareness[(int)c.seg] + wom));
 
             if (R.Chance(stars == 5 || stars == 1 ? 0.35 : 0.18))

@@ -525,6 +525,29 @@ namespace Loab.Sim
         public bool CanExpand => S.gridW + ExpandCols <= MaxWidth;
 
         /// <summary>Knock through into the unit next door (brief 5.4): the bar grows by a few columns.</summary>
+        // Paying for the knock-through in instalments (owner decision D9, option c): a deposit now and the
+        // rest, plus 10%, at a fixed amount a night through the loan system. One loan at a time.
+        public const int ExpandDeposit = 4000, ExpandInstalmentNights = 40;
+        public static float ExpandFinanced => (ExpandCost - ExpandDeposit) * 1.1f;
+        public float ExpandNightly => (float)Math.Ceiling(ExpandFinanced / ExpandInstalmentNights);
+
+        public string ExpandInInstalments()
+        {
+            if (Phase != Phase.Prep) return Fail("Only during Prep");
+            if (!CanExpand) return Fail("There's nowhere left to expand into");
+            if (S.reputation < ExpandRep && S.mode != 1) return Fail($"The landlord wants to see reputation {ExpandRep} first");
+            if (S.loanBalance > 0) return Fail("Clear your current loan first");
+            if (S.cash < ExpandDeposit && S.difficulty > 0) return Fail($"The deposit is £{ExpandDeposit:#,0}");
+            Spend(ExpandDeposit, "Expansion deposit");
+            S.loanBalance = ExpandFinanced;
+            S.loanDaily = ExpandNightly;
+            S.gridW += ExpandCols;
+            L = new Layout(S);
+            _undo.Clear(); _redo.Clear();
+            Recompute();
+            return null;
+        }
+
         public string Expand()
         {
             if (Phase != Phase.Prep) return Fail("Only during Prep");
@@ -595,6 +618,24 @@ namespace Loab.Sim
             if (S.cash < Economy.GardenCost && S.difficulty > 0) return Fail("Not enough cash");
             Spend(Economy.GardenCost, "Beer garden");
             S.garden = true;
+            Recompute();
+            return null;
+        }
+
+        public string BuyPrestige(string what)
+        {
+            int cost, rep; string name;
+            switch (what)
+            {
+                case "kitchen": if (S.kitchen) return Fail("You've already got a kitchen"); cost = Economy.KitchenCost; rep = Economy.KitchenRep; name = "Kitchen"; break;
+                case "rooftop": if (S.rooftop) return Fail("You've already got a rooftop terrace"); cost = Economy.RooftopCost; rep = Economy.RooftopRep; name = "Rooftop terrace"; break;
+                case "brewery": if (S.brewery) return Fail("You've already got a microbrewery"); cost = Economy.BreweryCost; rep = Economy.BreweryRep; name = "Microbrewery"; break;
+                default: return Fail("Unknown build");
+            }
+            if (S.reputation < rep && S.mode != 1) return Fail($"Needs reputation {rep}");
+            if (S.cash < cost && S.difficulty > 0) return Fail("Not enough cash");
+            Spend(cost, name);
+            if (what == "kitchen") S.kitchen = true; else if (what == "rooftop") S.rooftop = true; else S.brewery = true;
             Recompute();
             return null;
         }
@@ -918,7 +959,12 @@ namespace Loab.Sim
 
             // Money
             rec.wages = wages;
-            float utilities = Economy.UtilitiesPerNight + rec.customers * 0.4f + (S.garden ? Economy.GardenUpkeep : 0);
+            float utilities = Economy.UtilitiesPerNight + rec.customers * 0.4f + (S.garden ? Economy.GardenUpkeep : 0) + Economy.PrestigeUpkeep(S);
+            // Prestige builds (D7 option a): food from the kitchen, trade sales from the brewery.
+            float food = S.kitchen && !S.closedTonight ? rec.customers * Economy.FoodSpend : 0, foodCost = food * Economy.FoodCostShare;
+            float trade = S.brewery ? Economy.BreweryTrade : 0;
+            if (food > 0) { rec.takings += food; rec.cogs += foodCost; }
+            if (trade > 0) { rec.takings += trade; rec.moments.Add($"The brewery sold £{trade:0} of beer to other pubs."); }
             float rent = S.DayOfWeek == 6 ? Economy.WeeklyRent(S) : 0;
             float dog = S.GetFlag("dog") == 1 ? 5 : 0;
             float loan = 0;
@@ -927,7 +973,7 @@ namespace Loab.Sim
             rec.rent = rent; rec.utilities = utilities; rec.loan = loan; rec.other = dog + extra;
             rec.costs = wages + utilities + rent + dog + loan + rec.cogs + extra;
             rec.profit = rec.takings - rec.costs;
-            S.cash += rec.takings - (wages + utilities + rent + dog + loan);
+            S.cash += rec.takings - (wages + utilities + rent + dog + loan + foodCost); // drink stock was paid for when ordered; food is bought fresh
             if (rent > 0 && S.GetFlag("food_truck") == 1) { S.cash += 50; rec.moments.Add("The street-food van paid its £50 pitch fee."); }
             if (rent > 0 && S.managedIncome > 0)
             {
@@ -954,7 +1000,13 @@ namespace Loab.Sim
             // Reputation
             float repBefore = S.reputation;
             float target = (S.rating - 1f) / 4f * 100f * Math.Min(1f, (S.reviewCount + 8) / 50f);
-            S.reputation += (target - S.reputation) * 0.12f;
+            float pull = (target - S.reputation) * 0.12f;
+            if (pull > 0) pull *= Economy.FameDamping(S.reputation); // harder at the top (D7 option d)
+            S.reputation += pull;
+            if (S.brewery && rec.customers > 0) S.reputation += 0.15f * Economy.FameDamping(S.reputation); // the house beer gets talked about
+            // A good-value bar that people like earns a name for it (D1 option c).
+            float vb = Economy.ValueBoost(S);
+            if (vb > 0 && S.rating >= 3.5f && rec.customers > 0) S.reputation += 0.5f * vb * Economy.FameDamping(S.reputation);
             S.reputation = Math.Max(0, Math.Min(100, S.reputation));
             if (PlinthTier(S.reputation) > PlinthTier(repBefore))
                 rec.moments.Insert(0, $"Your model has been upgraded to a {PlinthNames[PlinthTier(S.reputation)]} plinth. People are noticing.");

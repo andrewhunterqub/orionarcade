@@ -15,7 +15,7 @@ namespace Loab.Sim
         /// How strongly footfall falls as prices rise above normal (times each segment's price sensitivity).
         public const float PriceElasticity = 4.0f;
         /// How strongly footfall rises when prices are below normal ("great value" draws a crowd).
-        public const float ValueDraw = 1.2f;
+        public const float ValueDraw = 0.6f; // was 1.2: cheap prices now build a name over time (D1 option c) rather than an instant crowd
         public const float BaseFootfall = 260f;
 
         // ---- Difficulty and running costs (task T5) ---------------------------------------------------
@@ -108,7 +108,7 @@ namespace Loab.Sim
         /// <summary>Expected customers per segment tonight, plus extra event-driven arrivals.</summary>
         public static void ExpectedArrivals(GameState s, VibeReport v, float[] outExpected, BookedEvent ev, out float eventExtra)
         {
-            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * (1f - s.rivalPressure * 0.3f);
+            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * (1f - s.rivalPressure * 0.3f);
             if (s.day == 0) foot *= 1.5f; // opening-night curiosity
             float rep = 0.35f + s.reputation / 100f * 1.25f;
             float ratio = VibeCalc.PriceRatio(s);
@@ -153,6 +153,17 @@ namespace Loab.Sim
         public static bool IsBadTag(string t) => t == "Overpriced" || t == "Slow Service" || t == "Sticky Tables" || t == "Rough on a Saturday";
 
         // ---- Beer garden (task O1, brief 6.5) ----------------------------------------------------------
+        // ---- Prestige builds (owner decision D7, option a): big late-game buys with nightly running costs.
+        public const int KitchenCost = 25000, KitchenRep = 50, KitchenUpkeep = 150;
+        public const float FoodSpend = 3.5f, FoodCostShare = 0.4f; // per customer; 40% of it is ingredients
+        public const int RooftopCost = 45000, RooftopRep = 70, RooftopUpkeep = 200, RooftopCapacity = 50;
+        public const int BreweryCost = 60000, BreweryRep = 80, BreweryUpkeep = 250, BreweryTrade = 650;
+
+        /// The rooftop terrace opens in dry weather outside winter (no heaters up there).
+        public static bool RooftopOpen(GameState s) => s.rooftop && s.weather != "Rain" && s.weather != "Storm" && s.Season != 1;
+        public static float RooftopMult(GameState s) => !RooftopOpen(s) ? 1f : s.weather == "Sunny" ? 1.2f : 1.1f;
+        public static int PrestigeUpkeep(GameState s) => (s.kitchen ? KitchenUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0);
+
         public const int GardenCost = 6000, GardenHeaterCost = 1500, GardenRep = 25, GardenCapacity = 40, GardenUpkeep = 20;
 
         /// Open tonight? Rain and storms close it; winter needs heaters.
@@ -249,6 +260,14 @@ namespace Loab.Sim
                 if (best != Note.Count && arrivals > 0 && bestCount >= Math.Max(3, arrivals * 0.1f)) rec.highlight = PraiseText(best, bestCount, arrivals);
             }
         }
+
+        /// How strongly cheap prices are building a name (owner decision D1, option c): 0 at normal prices,
+        /// rising to 1 at 20% below. Scales word of mouth and a small nightly reputation gain.
+        public static float ValueBoost(GameState s) => Math.Max(0f, Math.Min(1f, (1f - MenuPriceRatio(s)) / 0.2f));
+
+        /// Reputation is harder to build at the top (owner decision D7, option d): the nightly pull towards
+        /// the rating's target is full speed below 70 and slows to a quarter by 100.
+        public static float FameDamping(float reputation) => reputation <= 70f ? 1f : Math.Max(0.25f, 1f - (reputation - 70f) / 40f);
 
         /// Average price of what's on the menu, relative to the usual price (1 = normal).
         public static float MenuPriceRatio(GameState s)
