@@ -64,14 +64,14 @@ public static class Balance
     /// Long-run soak (task Z1): a sensible Standard career for N weeks per seed, checking every invariant each
     /// night, opening a second bar when it can afford one, and tracking how big the save gets (WebGL PlayerPrefs
     /// are limited to about 1 MB in total).
-    public static int Soak(int weeks, int seeds)
+    public static int Soak(int weeks, int seeds, int diff = 1)
     {
         int fails = 0;
         Console.WriteLine("seed   nights  bankrupt  goal  awards  venue2  cash@26wk   cash@end    max save  reputation");
         for (int i = 0; i < seeds; i++)
         {
             ulong seed = 5000 + (ulong)i * 104729;
-            var g = Game.NewCareer(seed, 1);
+            var g = Game.NewCareer(seed, diff);
             int maxSave = 0; float cash26 = 0; bool bust = false; string error = null; int venueDay = -1; int nights = 0;
             try
             {

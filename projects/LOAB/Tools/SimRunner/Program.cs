@@ -28,7 +28,7 @@ public static class Program
             Console.WriteLine($"{wins}/{seeds} won");
             Environment.Exit(0); return;
         }
-        if (args.Length > 0 && args[0] == "soak") { Environment.Exit(Balance.Soak(args.Length > 1 ? int.Parse(args[1]) : 52, args.Length > 2 ? int.Parse(args[2]) : 5)); return; }
+        if (args.Length > 0 && args[0] == "soak") { Environment.Exit(Balance.Soak(args.Length > 1 ? int.Parse(args[1]) : 52, args.Length > 2 ? int.Parse(args[2]) : 5, args.Length > 3 ? int.Parse(args[3]) : 1)); return; }
         if (args.Length > 0 && args[0] == "venue2") { Environment.Exit(Balance.SecondVenue(args.Length > 1 ? int.Parse(args[1]) : 10)); return; }
         if (args.Length > 0 && args[0] == "test") { Environment.Exit(Tests.Run()); return; }
         int days = args.Length > 0 ? int.Parse(args[0]) : 28;
