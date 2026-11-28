@@ -356,6 +356,7 @@ namespace Loab.Game
             if (G.LastNight != null && G.LastNight.problem != null && G.LastNight.problem.StartsWith("Full house")) Tip("full_house");
             if (!G.S.garden && G.S.reputation >= Economy.GardenRep && G.S.cash >= Economy.GardenCost) Tip("garden");
             if (G.SecondVenueUnlocked && G.S.cash >= Sim.Game.SecondVenueCost) Tip("second_bar");
+            if (!G.S.kitchen && G.S.reputation >= Economy.KitchenRep && G.S.cash >= Economy.KitchenCost) Tip("prestige");
             if (G.S.venues > 1) Tip("new_district");
         }
 

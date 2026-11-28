@@ -97,9 +97,14 @@ namespace Loab.Game
             _overlay.Add(col);
         }
 
-        const int NewsVersion = 1;
+        const int NewsVersion = 2;
         static readonly (string title, string text)[] News =
         {
+            ("Kitchen, rooftop and brewery", "Big late-game builds in the Build tab: a kitchen (food on every bill), a rooftop terrace (50 more in good weather) and a microbrewery (sells to other pubs). Each costs money every night to run."),
+            ("Expand in instalments", "Can't find £15,000 to knock through next door? Pay a £4,000 deposit and the rest over 40 nights."),
+            ("Good value travels", "Pricing below normal now spreads the word faster and slowly builds your reputation, as long as people are enjoying themselves."),
+            ("The top is harder", "Reputation grows more slowly above 70. The best bars in the city earn it."),
+            ("Winter on the street", "A tree and coloured lights outside in the winter months."),
             ("Beer gardens", "Turn the yard into a beer garden from the Build tab: 40 more customers and a big summer draw. Rain empties it; in winter you'll want heaters."),
             ("A second bar", "Win Bar of the Year (or reach reputation 85) and the Money tab lets you open a second bar in the Old Harbour, the University Quarter or the Financial District, each with its own crowd, while a manager runs the first. Act 4 goals follow you there."),
             ("Cocktail Lab", "Invent up to three signature cocktails in the Drinks tab. They sell better than anything off the shelf."),
