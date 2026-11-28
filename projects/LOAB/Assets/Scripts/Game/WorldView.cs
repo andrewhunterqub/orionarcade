@@ -201,18 +201,19 @@ namespace Loab.Game
             {
                 float tx = Mathf.Min(dx + 4.3f, maxX - 0.6f);
                 Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.15f, -2.3f), new Vector3(0.18f, 0.15f, 0.18f), ModelFactory.Mat(0x6b4226));
-                float[] tiers = { 0.95f, 0.75f, 0.52f };
+                // Six narrowing tiers read as a cone (there's no cone primitive).
+                float[] tiers = { 1.0f, 0.84f, 0.68f, 0.52f, 0.36f, 0.2f };
                 for (int i = 0; i < tiers.Length; i++)
-                {
-                    var cone = Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.55f + i * 0.42f, -2.3f), new Vector3(tiers[i], 0.22f, tiers[i]), ModelFactory.Mat(i % 2 == 0 ? 0x1f6b3a : 0x23784a));
-                }
-                Part(_festive, PrimitiveType.Sphere, new Vector3(tx, 1.62f, -2.3f), new Vector3(0.18f, 0.18f, 0.18f), ModelFactory.Glow(0xFFD166, 2f));
-                Halo(_festive, new Vector3(tx, 1.62f, -2.3f), 0.8f, 0xFFD166, 0.8f);
+                    Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.42f + i * 0.24f, -2.3f), new Vector3(tiers[i], 0.11f, tiers[i]), ModelFactory.Mat(i % 2 == 0 ? 0x1f6b3a : 0x23784a));
+                float topY = 0.42f + tiers.Length * 0.24f;
+                Part(_festive, PrimitiveType.Sphere, new Vector3(tx, topY, -2.3f), new Vector3(0.16f, 0.16f, 0.16f), ModelFactory.Glow(0xFFD166, 2f));
+                Halo(_festive, new Vector3(tx, topY, -2.3f), 0.8f, 0xFFD166, 0.8f);
                 uint[] bauble = { 0xE63946, 0xFFD166, 0x4CC9F0, 0xF4A261 };
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 10; i++)
                 {
-                    float ang = i * 2.4f, r = 0.32f - (i % 3) * 0.06f;
-                    Part(_festive, PrimitiveType.Sphere, new Vector3(tx + Mathf.Cos(ang) * r, 0.5f + (i % 3) * 0.4f, -2.3f + Mathf.Sin(ang) * r), Vector3.one * 0.08f, ModelFactory.Glow(bauble[i % 4], 1.2f));
+                    int tier = i % 5;
+                    float ang = i * 2.4f, r = tiers[tier] * 0.5f; // on the rim of the tier
+                    Part(_festive, PrimitiveType.Sphere, new Vector3(tx + Mathf.Cos(ang) * r, 0.42f + tier * 0.24f - 0.04f, -2.3f + Mathf.Sin(ang) * r), Vector3.one * 0.09f, ModelFactory.Glow(bauble[i % 4], 1.2f));
                 }
                 // Bulbs from the lamp to the sign post.
                 Vector3 a0 = new Vector3(dx - 3f, 2.6f, -2.6f), a1 = new Vector3(dx + 1.4f, 2.7f, -0.75f);
