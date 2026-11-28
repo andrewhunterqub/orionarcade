@@ -81,19 +81,24 @@ namespace Loab.Game
         public bool HasSaveFor(int mode) => PlayerPrefs.HasKey(KeyFor(mode));
         public bool HasSave => HasSaveFor(LastMode);
 
+        // Visual-check shortcuts (?qa=late, ?qa=prestige, ?qa=winter) for testing late-game screens.
+        // Set this to false before a wider launch (owner item D8): one line turns them all off.
+        public const bool QaHooksEnabled = true;
+        static bool QaHook(string name) => QaHooksEnabled && Application.absoluteURL != null && Application.absoluteURL.Contains("qa=" + name);
+
         public void NewCareer(int difficulty)
         {
             var g = Sim.Game.NewCareer((ulong)DateTime.Now.Ticks, difficulty);
             // "?qa=late" in the page URL (visual checks only, task X1): start late in the career with money
             // and reputation, so the late-game screens (beer garden, second bar) can be reached in a test walk.
-            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=late"))
+            if (QaHook("late"))
             {
                 g.S.day = 7 * 19; g.S.reputation = 88; g.S.cash = 50000;
                 for (int i = 0; i < g.S.items.Count; i += 2) g.S.items[i].wear = 80; // half the furniture well worn, to check wear tinting
                 g.Recompute();
             }
-            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=prestige")) { g.S.garden = g.S.kitchen = g.S.rooftop = g.S.brewery = g.S.lateLicence = g.S.functionRoom = g.S.rooms = true; g.S.day = 3 * 28 + 3; g.S.weather = "Sunny"; g.Recompute(); } // visual check of the prestige builds
-            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
+            if (QaHook("prestige")) { g.S.garden = g.S.kitchen = g.S.rooftop = g.S.brewery = g.S.lateLicence = g.S.functionRoom = g.S.rooms = true; g.S.day = 3 * 28 + 3; g.S.weather = "Sunny"; g.Recompute(); } // visual check of the prestige builds
+            if (QaHook("winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
             G = g;
             Ui.Tip("welcome");
             Load(g);

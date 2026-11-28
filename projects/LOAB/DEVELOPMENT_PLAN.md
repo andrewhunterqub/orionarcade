@@ -328,26 +328,26 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 
 ### What shipped this weekend (high level)
 - **Core game:** an 8-crowd simulation, 7 themes, 86 items, 47 drinks plus a Cocktail Lab with 48 hidden signatures, events (quiz, comedy, open mic, live music, karaoke, the big match), a staff rota and door security, a 16-night calendar of special nights, 31 morning cards, weather and seasons, and the Act 1–4 career ending in Bar of the Year.
-- **Progression:** the beer garden; knocking through next door (or **in instalments**); a **second bar** in 3 districts with a manager running the first; and **prestige builds** (kitchen, rooftop terrace, microbrewery) with running costs; 8 scenarios; sandbox.
+- **Progression:** the beer garden, with customers **sitting outside** in the garden and on the rooftop; knocking through next door (or **in instalments**); a **second bar** in 3 districts with a manager running the first; **6 prestige builds** with running costs (kitchen, rooftop terrace, microbrewery, late licence, function room, rooms upstairs), all visible in the 3D bar; 8 scenarios; sandbox.
 - **Presentation:** a night-time lighting curtain, halos on glowing kit, bevelled hero props, paper grain, winter street decorations, models for the beer garden and prestige builds, and synthesised music and sound.
 - **Accessibility and devices:** a colour-blind palette, large text, keyboard shortcuts (tabs on 1–8), a phone layout (larger buttons, pinch zoom), aspect-ratio aware scaling with a portrait layout for tablets, and a "What's new" screen.
 - **Robustness:** save migration (old saves load), saves trimmed to about 73 KB, career stats that outlive the 42-night history.
 
 ### How it's verified
-- `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test`: **47 tests**.
+- `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test`: **49 tests**.
 - `... -- balance 84 10`: **14/15 bands** (only the 12-week premium-vs-cheap band is out, by design under D1(c)).
 - `... -- soak 52 5 [difficulty]`: a year-long career on 5 seeds, with invariants checked every night, a second bar, prestige builds and save size. OK on Relaxed, Standard and Hardcore.
 - `... -- venue2 10`: second-bar districts (spread 1.30×). `... -- scencal <id>`: scenario calibration.
 - `dotnet build projects/LOAB/Tools/UnityCheck`: compiles the game scripts against the Unity API (0 errors).
-- **Visual QA URLs** (append to the play URL): `&quality=high` (pin full quality on slow machines), `&qa=late` (week 20, reputation 88, £50k, half the furniture worn), `&qa=winter`, `&qa=prestige` (summer, beer garden and all 3 prestige builds).
+- **Visual QA URLs** (append to the play URL): `&quality=high` (pin full quality on slow machines), `&qa=late` (week 20, reputation 88, £50k, half the furniture worn), `&qa=winter`, `&qa=prestige` (summer, beer garden and all 6 prestige builds). **Turn the `qa=` links off before a wider launch:** set `GameRunner.QaHooksEnabled = false`.
 
 ### Owner decisions
 Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented. D2–D4, D6 and D8 stand as they were done unless you say otherwise.
 
 ### Known limits and ideas for next time
-- Garden and rooftop customers aren't pathed separately; those areas show up as extra capacity and footfall.
+- Outdoor customers walk through a back door and straight out to their seat, not along a path; the extra standing capacity outside stays indoors.
 - In a full bar, discounting pays off only over a long career (D1).
-- Strong play still ends year one with £170–400k; more money sinks would help (more prestige builds, a third act).
+- Strong play ends year one with £108–352k on Standard after the prestige builds; a third act or chain play would extend careers further.
 - Exact draw-call counts haven't been measured (no profiler in CI); the merged-mesh estimate is about 4 draws per item.
 
 ---
@@ -456,3 +456,4 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 | Sat 28 Nov 20:39 | Owner: more prestige (1a) | **3 more prestige builds** (Build tab cards, same rules): **Late licence** £15k at reputation 55, £80 a night (Friday and Saturday footfall ×1.12); **Function room** £35k at 60, £120 a night (£800 private hire every Monday and Tuesday); **Rooms upstairs** £80k at 85, £300 a night (£1,100 a night guest income, ×1.3 in summer and ×0.7 in winter, and tourist awareness grows). The scripted player buys them when it has the cost plus £30k. **Year-long Standard:** year-end cash **£108–352k** (was £207–407k before these, and £260–355k before any prestige builds), 0/5 bankrupt. No 3D models for these three yet (cards and night-report lines only). | New test (gate, flags, upkeep, Friday boost, Monday hire and rooms income). 49/49, balance 14/15, `soak 52 5` OK, UnityCheck 0 errors | Yes (CI) |
 | Sat 28 Nov 20:57 | What's new v3 | Added "Sitting outside" and "More to build" (late licence, function room, rooms upstairs). The dot shows again for players with a save. | UnityCheck 0 errors | Yes (CI) |
 | Sat 28 Nov 21:26 | Owner: models for the last 3 builds | **Late licence:** a dark board edged with pink neon tubes and a halo, worded "OPEN LATE". **Function room:** next door's ground-floor windows glow warm, worded "FUNCTIONS". **Rooms upstairs:** next door's upper windows glow, worded "ROOMS". The words are screen labels pinned to world points, like the pub sign; they hide on the title and in photo mode. The position of the next-door building is recorded in BuildRoom, so the windows follow it after an expansion. `?qa=prestige` now includes all six builds. **Checked live:** the windows glow at night and the neon board shows. **Fixed from the check:** the labels were clipped to "ROOM" and "FUNCTIO", so they're now wider and don't wrap; the board floated over the cut-away front wall, so it now hangs from the street lamp on an arm. | Live Playwright (night), UnityCheck 0 errors | Yes (CI). Rechecked live: "ROOMS" and "FUNCTIONS" read in full beside the lit windows, and the OPEN LATE board hangs by the street lamp |
+| Sat 28 Nov 21:55 | D8 + handover | The `qa=` links now go through `GameRunner.QaHook(name)`, controlled by `QaHooksEnabled` (true for now; set false before a wider launch). The handover draft is updated for outdoor seating, all 6 prestige builds, 49 tests, year-end cash and the QA switch. | UnityCheck 0 errors | Yes (CI) |
