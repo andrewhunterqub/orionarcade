@@ -88,10 +88,40 @@ namespace Loab.Game
             col.Add(Btn("Scenarios", () => ShowScenarios(), "title-btn"));
             col.Add(Btn("Sandbox (unlimited cash)", () => _run.NewSandbox(), "title-btn"));
             col.Add(Btn("How to play", () => ShowHelp(true), "title-btn"));
+            // What's new (task Z7): flagged for returning players until they've read this version's notes.
+            bool unread = _run.HasSave && PlayerPrefs.GetInt("loab_news_seen", 0) < NewsVersion;
+            col.Add(Btn(unread ? "What's new  ●" : "What's new", () => ShowNews(), unread ? "btn-primary" : "btn", "title-btn"));
             var foot = Lbl("An Orion Arcade original. Progress saves automatically in your browser.", "hint");
             foot.style.marginTop = 24;
             col.Add(foot);
             _overlay.Add(col);
+        }
+
+        const int NewsVersion = 1;
+        static readonly (string title, string text)[] News =
+        {
+            ("Beer gardens", "Turn the yard into a beer garden from the Build tab: 40 more customers and a big summer draw. Rain empties it; in winter you'll want heaters."),
+            ("A second bar", "Win Bar of the Year (or reach reputation 85) and the Money tab lets you open a second bar in the Old Harbour, the University Quarter or the Financial District, each with its own crowd, while a manager runs the first. Act 4 goals follow you there."),
+            ("Cocktail Lab", "Invent up to three signature cocktails in the Drinks tab. They sell better than anything off the shelf."),
+            ("Staff rota and door staff", "Give people nights off, hire door security for crowded weekends, and follow the bartender recommendation in the Staff tab."),
+            ("New scenarios", "The Sun Trap and Quayside join the list, along with Match Day, Dry January and The Inheritance."),
+            ("Phones and tablets", "Bigger buttons on phones, a portrait layout for tablets held upright, and pinch to zoom."),
+            ("Career stats and shortcuts", "Your lifetime numbers are in the Money tab. Keys 1 to 8 open the tabs while you prepare."),
+            ("Looks", "Soft glows on lamps at night, rounded edges on the furniture, a paper-grain finish, and a colour-blind friendly palette in the menu."),
+        };
+
+        void ShowNews()
+        {
+            PlayerPrefs.SetInt("loab_news_seen", NewsVersion);
+            var m = Modal("What's new", "The latest changes to the bar.");
+            foreach (var (title, text) in News)
+            {
+                var c = El("card");
+                c.Add(Lbl(title, "card-title"));
+                c.Add(Lbl(text, "card-sub"));
+                m.Add(c);
+            }
+            m.Add(Btn("Back", () => ShowTitle(), "btn-primary", "option"));
         }
 
         void ShowNewCareer()
