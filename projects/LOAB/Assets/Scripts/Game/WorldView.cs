@@ -1061,6 +1061,9 @@ namespace Loab.Game
             }
             if (_eventLive && c.watching && (c.state == CState.Seated || c.state == CState.Standing))
                 face = (_stagePos - pos).normalized;
+            // Bobbing along when the music's good (stretch goal: live music you can hear).
+            if (c.watching && c.state == CState.Standing && svc.LiveGenre != null && svc.EventPerf > 50)
+                pos.y += Mathf.Abs(Mathf.Sin(Time.time * 6f + c.id * 1.7f)) * 0.05f * Mathf.Clamp01((svc.EventPerf - 50f) / 30f);
             bool moving = c.state is CState.ToBar or CState.ToSeat or CState.ToGame or CState.ToToilet or CState.Leaving or CState.Standing;
             v.Place(pos, face, moving, seated ? seatH : 0, seated);
             v.SetDrink(c.drink != null && c.state != CState.Ordering);

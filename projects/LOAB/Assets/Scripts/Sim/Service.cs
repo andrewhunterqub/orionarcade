@@ -34,6 +34,33 @@ namespace Loab.Sim
         /// Named sound cues for the presentation layer to play (task V2): "chime", "laugh", "applause", "riff", "keychange", "goal".
         public readonly List<string> SoundCues = new List<string>();
         void Cue(string id) { if (SoundCues.Count < 8) SoundCues.Add(id); }
+
+        // ---- Live music you can hear (stretch goal) ----
+        /// The music style to play while a musical act is on (null when none is): bands by their genre,
+        /// karaoke as pop, open mic as folk.
+        public string LiveGenre
+        {
+            get
+            {
+                if (Event == null || EventPhase < 1 || EventPhase > 3) return null;
+                if (Event.kind == EventKinds.Karaoke) return "pop";
+                if (Event.kind == EventKinds.OpenMic) return "folk";
+                if (Event.kind != EventKinds.LiveMusic) return null;
+                switch (Event.act.style)
+                {
+                    case "indie": return "indie";
+                    case "folk": return "folk";
+                    case "blues": return "blues";
+                    case "jazz trio": return "jazz";
+                    case "covers band": return "pop";
+                    case "soul": return "soul";
+                    case "ska": return "ska";
+                    case "rock": return "rock";
+                    default: return "indie";
+                }
+            }
+        }
+        float _nextSongEnd = -1;
         public readonly List<Customer> Customers = new List<Customer>();
         public readonly List<StaffAgent> Staff = new List<StaffAgent>();
         public readonly List<BarPoint> BarPoints = new List<BarPoint>();
@@ -1393,6 +1420,17 @@ namespace Loab.Sim
                 return;
             }
             float into = T - EventStart;
+            // Songs end every 9 to 14 minutes during a band's sets; the room's reaction follows how it's going.
+            if (Event.kind == EventKinds.LiveMusic && (EventPhase == 1 || EventPhase == 3))
+            {
+                if (_nextSongEnd < 0) _nextSongEnd = T + R.Range(9f, 14f);
+                else if (T >= _nextSongEnd)
+                {
+                    _nextSongEnd = T + R.Range(9f, 14f);
+                    float roll = EventPerf + R.Gaussian() * 12f;
+                    if (roll > 70) Cue("cheer"); else if (roll > 45) Cue("applause");
+                }
+            }
             if (Event.kind == 0)
             {
                 int round = (int)(into / 20f);

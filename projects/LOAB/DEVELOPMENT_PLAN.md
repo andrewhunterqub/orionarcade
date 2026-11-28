@@ -244,20 +244,20 @@ In priority order:
 - [x] **Z7 · What's new (S).** A title-screen "What's new" list of this weekend's features, flagged for returning players until they've read it.
 - [x] **Z8 · Winter decorations (S).** In winter only: a tree with baubles on the pavement and coloured bulbs strung from the lamp to the sign. Visual only.
 
-### Phase 6: stretch goals (proposed Sat 28 Nov 22:00, waiting for the owner's pick)
+### Phase 6: stretch goals (owner picked Sat 28 Nov 23:20: rival bars, regulars with stories, hands-on rush hour, live music, city-wide seasons, the ceremony)
 
-Ranked by my recommendation; nothing here starts until the owner chooses.
+Work order: S6 live music, S7 ceremony, S2 regulars, S1 rivals, S8 seasons, S5 rush hour. Not picked this time: S3, S4, S9, S10.
 
 - [ ] **S1 · Rival bars that fight back (M, 4–6 sessions).** An AI pub across the street that copies your themes, undercuts you on match nights, poaches staff and competes for Bar of the Year.
 - [ ] **S2 · Regulars with stories (M, 3–4).** Named regulars with week-by-week arcs: a first date that becomes an engagement party, the quiz team's league, a musician's rise.
-- [ ] **S3 · Postcard photo mode (S, 1–2).** Filters, a caption and a postcard frame, saved for sharing.
-- [ ] **S4 · Daily challenge with an arcade leaderboard (M, 3–4).** The same seeded night for everyone; uses the arcade's Firebase sign-in.
+- [ ] ~~**S3 · Postcard photo mode (S, 1–2).** Filters, a caption and a postcard frame, saved for sharing.
+- [ ] ~~**S4 · Daily challenge with an arcade leaderboard (M, 3–4).** The same seeded night for everyone; uses the arcade's Firebase sign-in.
 - [ ] **S5 · Hands-on rush hour (M, 3–5).** An optional tap-to-pour mini-game at the 9pm peak.
-- [ ] **S6 · Live music you can hear (S–M, 2–3).** Booked acts play their genre through the synth engine; the crowd reacts.
+- [x] **S6 · Live music you can hear (S–M, 2–3).** Booked acts play their genre through the synth engine; the crowd reacts.
 - [ ] **S7 · Bar of the Year ceremony scene (S–M, 2).** An animated awards night instead of a card.
 - [ ] **S8 · City-wide seasons (M, 3).** Festival week, Christmas markets, snow; week-long footfall shifts.
-- [ ] **S9 · Visit other players' bars (M–L, 5–6).** Upload, browse and rate layouts in the arcade.
-- [ ] **S10 · A chain of bars (L, 8–12).** 3–5 bars on one map, run directly.
+- [ ] ~~**S9 · Visit other players' bars (M–L, 5–6).** Upload, browse and rate layouts in the arcade.
+- [ ] ~~**S10 · A chain of bars (L, 8–12).** 3–5 bars on one map, run directly.
 
 **Explicitly out of scope this weekend:** multiplayer and social, monetisation, the food system, outdoor space, localisation, and real art assets.
 
@@ -473,3 +473,4 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 | Sat 28 Nov 21:26 | Owner: models for the last 3 builds | **Late licence:** a dark board edged with pink neon tubes and a halo, worded "OPEN LATE". **Function room:** next door's ground-floor windows glow warm, worded "FUNCTIONS". **Rooms upstairs:** next door's upper windows glow, worded "ROOMS". The words are screen labels pinned to world points, like the pub sign; they hide on the title and in photo mode. The position of the next-door building is recorded in BuildRoom, so the windows follow it after an expansion. `?qa=prestige` now includes all six builds. **Checked live:** the windows glow at night and the neon board shows. **Fixed from the check:** the labels were clipped to "ROOM" and "FUNCTIO", so they're now wider and don't wrap; the board floated over the cut-away front wall, so it now hangs from the street lamp on an arm. | Live Playwright (night), UnityCheck 0 errors | Yes (CI). Rechecked live: "ROOMS" and "FUNCTIONS" read in full beside the lit windows, and the OPEN LATE board hangs by the street lamp |
 | Sat 28 Nov 21:52 | D8 + handover | The `qa=` links now go through `GameRunner.QaHook(name)`, controlled by `QaHooksEnabled` (true for now; set false before a wider launch). The handover draft is updated for outdoor seating, all 6 prestige builds, 49 tests, year-end cash and the QA switch. | UnityCheck 0 errors | Yes (CI) |
 | Sat 28 Nov 22:53 | Report polish | **Night report check** (`?qa=prestige`, one night skipped to close): (1) "Who came" labels ran into their bars ("Young Professionals", "After-Work Crowd"), so those rows now use the 140px clipped label and a right-aligned count; (2) the money breakdown hid the prestige builds: takings included food, trade, hire and rooms, and "Utilities" (£1,216) included every build's running costs. **Now itemised:** NightRecord gets `sideIncome` and `buildUpkeep`; the night report shows "Takings at the bar (inc. tickets)", "Food, trade, hire and rooms", "Cost of drinks and food" and "Running the garden and builds"; the weekly statement adds "of which food, trade, hire and rooms" and "Running the garden and builds". Totals, cash and profit are unchanged. Old nights show the new lines as zero (hidden). | 49/49, UnityCheck 0 errors | Yes (CI). Rechecked live: bar takings £856, food, trade, hire and rooms £2,364, running the garden and builds −£1,120, utilities −£92, profit £1,452; the crowd labels fit with their counts |
+| Sat 28 Nov 23:35 | S6 Live music | **The owner picked 6 stretch goals** (from the chat list): rival bars, regulars with stories, hands-on rush hour, live music, city-wide seasons, the Bar of the Year ceremony. **S6 done:** while a musical act is on (`Service.LiveGenre`), the bar's music gives way to the act's genre at 0.55 + quality × 0.4 volume. Band styles map to music recipes (indie, folk, blues, jazz trio → jazz, covers band → pop, soul, ska, rock); karaoke plays pop and open mic plays folk. New recipes: **blues** (84 bpm, walking bass, sevenths) and **ska** (150 bpm, off-beat stabs, a new voice 6). During a band's sets a song ends every 9–14 minutes, and the room cheers (roll over 70), applauds (over 45) or stays quiet, following how the act is going (`EventPerf`). Watchers standing during a good gig bob in time. | New test: a booked blues band plays blues, at least 4 song endings, and the music stops after the night. 50/50, balance 14/15, UnityCheck 0 errors | Yes (CI). **Needs a listen** (headless checks can't hear) |

@@ -355,7 +355,10 @@ namespace Loab.Game
             Audio.Ambience(svc.Inside / (float)Mathf.Max(1, svc.Capacity));
             // The bar's own music under the crowd, scaled by its volume setting (task V1). Bands and the match take over.
             bool liveAct = svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && (svc.Event.kind == Sim.EventKinds.LiveMusic || svc.Event.kind == Sim.EventKinds.Match);
-            Audio.Music(G.S.music, liveAct ? 0.15f : 0.35f + G.S.volume / 100f * 0.65f);
+            // A musical act plays its own genre, loud, over the room (stretch goal: live music you can hear).
+            var liveGenre = svc.LiveGenre;
+            if (liveGenre != null) Audio.Music(liveGenre, 0.55f + (svc.Event?.act?.quality ?? 50) / 100f * 0.4f);
+            else Audio.Music(G.S.music, liveAct ? 0.15f : 0.35f + G.S.volume / 100f * 0.65f);
             G.EndServiceIfDone();
             if (G.Phase == Phase.Report) { Audio.Ambience(0); Audio.Music(G.S.music, 0.2f); Audio.Play("till"); ClearInteraction(); Ui.OnReport(); }
         }

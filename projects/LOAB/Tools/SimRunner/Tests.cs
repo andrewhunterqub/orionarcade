@@ -48,6 +48,7 @@ public static class Tests
         Test("owner decisions: prestige builds, expansion in instalments, value pricing builds a name, fame slows at the top", OwnerDecisions);
         Test("outdoor seating: garden and rooftop customers walk out, sit, and come back in for drinks", OutdoorSeating);
         Test("more prestige builds: late licence, function room and rooms upstairs pay their way", MorePrestige);
+        Test("live music you can hear: the act plays its genre and songs end in cheers or applause", LiveMusicSound);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -554,6 +555,31 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void LiveMusicSound()
+    {
+        var g = Game.NewSandbox(33);
+        g.S.unlockedItems.AddRange(new[] { "stage", "speakers" });
+        Program.TryPlace(g, "stage"); Program.TryPlace(g, "speakers");
+        g.Recompute();
+        var act = g.S.agency.Find(a => a.kind == EventKinds.LiveMusic);
+        act.style = "blues";
+        Assert(g.BookEvent(act.uid, 0, 150, EventKinds.DefaultTicket(EventKinds.LiveMusic)) == null, "couldn't book the band");
+        g.OpenDoors();
+        var svc = g.Svc;
+        bool heardBlues = false; int songEnds = 0, t = 0;
+        while (g.Phase == Phase.Service && t++ < 20000)
+        {
+            svc.Step();
+            if (svc.LiveGenre == "blues") heardBlues = true;
+            songEnds += svc.SoundCues.Count(c => c == "cheer" || c == "applause");
+            svc.SoundCues.Clear();
+            g.EndServiceIfDone();
+        }
+        Assert(heardBlues, "the blues band never played blues");
+        Assert(songEnds >= 4, $"only {songEnds} song endings");
+        Assert(svc.LiveGenre == null, "still playing after the night");
     }
 
     static void MorePrestige()

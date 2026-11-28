@@ -153,6 +153,9 @@ namespace Loab.Game
             { "electronic", new Recipe { Bpm = 124, Prog = new[] { 0, 0, 8, 10 }, Minor = true, Voice = 2, ArpRate = 1, Kick = P(0, 4, 8, 12), Snare = P(4, 12), Hat = P(2, 6, 10, 14), Bass = P(2, 6, 10, 14) } },
             { "folk",       new Recipe { Bpm = 96,  Prog = new[] { 0, 5, 7, 0 }, Voice = 1, Kick = P(0), Bass = P(0, 8) } },
             { "soul",       new Recipe { Bpm = 94,  Prog = new[] { 0, 5, 2, 7 }, Sevenths = true, Voice = 4, Kick = P(0, 3, 10), Snare = P(4, 12), Hat = P(0, 2, 4, 6, 8, 10, 12, 14), Bass = P(0, 3, 6, 10) } },
+            // Live music (stretch goal: bands you can hear): genres the bar's music menu doesn't have.
+            { "blues",      new Recipe { Bpm = 84,  Prog = new[] { 0, 5, 0, 7 }, Sevenths = true, Voice = 4, Kick = P(0, 8), Snare = P(4, 12), Hat = P(0, 3, 4, 7, 8, 11, 12, 15), Walking = true } },
+            { "ska",        new Recipe { Bpm = 150, Prog = new[] { 0, 5, 7, 5 }, Voice = 6, Kick = P(0, 8), Snare = P(4, 12), Hat = P(2, 6, 10, 14), Bass = P(0, 4, 8, 12) } },
             { "chiptune",   new Recipe { Bpm = 140, Prog = new[] { 0, 8, 10, 7 }, Voice = 3, ArpRate = 1, Kick = P(0, 8), Snare = P(4, 12), Bass = P(0, 4, 8, 12) } },
         };
 
@@ -198,6 +201,9 @@ namespace Loab.Game
                     case 4:
                         if (s16 == 4 || s16 == 12 || s16 == 7) { float e = Mathf.Exp(-st * 5f); foreach (var k in tones) v += 0.05f * e * (Sin(t, root * 2 * k) + 0.3f * Sin(t, root * 4 * k)); }
                         else foreach (var k in tones) v += 0.012f * Sin(t, root * 2 * k);
+                        break;
+                    case 6: // ska: chord stabs on the off-beats
+                        if (s16 % 4 == 2) { float e = Mathf.Exp(-st * 9f); foreach (var k in tones) v += 0.06f * e * (Sin(t, root * 2 * k) + 0.4f * Sin(t, root * 4 * k)); }
                         break;
                     case 5:
                         if (s16 % 2 == 0) { float e = Mathf.Exp(-st * 7f); foreach (var k in tones) v += 0.06f * e * Mathf.Clamp(Square(t, root * k) * 0.8f + (2f * ((t * root * k) % 1f) - 1f) * 0.4f, -1, 1); }
