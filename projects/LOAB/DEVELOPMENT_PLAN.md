@@ -197,7 +197,7 @@ Sizes: S (under 1 session), M (1–2 sessions), L (3 or more sessions).
 
 - [x] **V1 · Ambient music (M).** Synthesised ambient loops per music style, built on the `Sfx.cs` approach, with volume tied to the bar volume setting.
 - [x] **V2 · Event moments (S).** Applause and laughter swells, a quiz round chime and a karaoke key change.
-- [ ] **V3 · Visual brief extras (M).** Bevelled edges on hero props, a soft bloom on glowing items, a paper-grain overlay. Gate each one by quality level.
+- [x] **V3 · Visual brief extras (M).** _(Done in Phase 2, see below.)_ Bevelled edges on hero props, a soft bloom on glowing items, a paper-grain overlay. Gate each one by quality level.
 
 ### R: Responsible design (all the time, brief 18.2)
 
@@ -207,7 +207,7 @@ Sizes: S (under 1 session), M (1–2 sessions), L (3 or more sessions).
 
 In priority order. The same rules apply: test-first where the logic is in the simulation, and the quality gate on every push.
 
-- [ ] **B1 · Service capacity (M).** Fix the last two balance bands at the root. "Slow service" is still the top complaint (about 65% on busy nights), and cheap pricing fails because the bar can't serve the crowd it draws. Measure bartender throughput against arrival peaks; consider a second bar counter as a clearer upgrade path, a "bar back" efficiency for a second bartender at the same counter, and queue-jumping table service by floor staff on quiet tables. *Done when:* top complaint is under 60% and the premium/cheap cash ratio is within 70–140% over 10 seeds, with no other band lost.
+- [x] **B1 · Service capacity (M).** _(Closed: top complaint is in band at 53–59%; the pricing band is settled by owner decision D1(c), see section 8.)_ Fix the last two balance bands at the root. "Slow service" is still the top complaint (about 65% on busy nights), and cheap pricing fails because the bar can't serve the crowd it draws. Measure bartender throughput against arrival peaks; consider a second bar counter as a clearer upgrade path, a "bar back" efficiency for a second bartender at the same counter, and queue-jumping table service by floor staff on quiet tables. *Done when:* top complaint is under 60% and the premium/cheap cash ratio is within 70–140% over 10 seeds, with no other band lost.
 - [x] **O1 · Beer garden (L, brief 6.5).** An outdoor extension behind the bar with seasonal demand (big in summer, closed in winter unless you buy heaters), outdoor seating and festoon lights, and weather that matters (rain empties it). Model it as a second small grid zone reachable from a back door. *Done when:* tested in the simulation, with a footfall uplift only in good weather and costs that make it a real decision.
 - [x] **V3 · Visual brief extras (M).** Carried over from the original backlog: bevelled hero props, soft bloom on glowing items, a paper-grain overlay, each gated by quality level. Visual QA in the live build is a must.
 - [x] **Q1 · Colour-blind coverage (S).** Move the remaining inline red and green colours in the older panels to the `good-text` and `bad-text` classes so the palette covers everything.
@@ -322,9 +322,33 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 
 ---
 
-## 9. Handover (written Monday morning)
+## 9. Handover (draft kept current from Saturday evening; finalised Monday morning)
 
-_To be written by the final session._
+**Where to play:** https://arcade.oriondesign.xyz/play.html?game=loab. Every push to `main` that touches `projects/LOAB/Assets`, `Packages` or `ProjectSettings` is built for WebGL in CI (`.github/workflows/loab-build.yml`, about 8 minutes), committed to `site/games/loab` and deployed.
+
+### What shipped this weekend (high level)
+- **Core game:** an 8-crowd simulation, 7 themes, 86 items, 47 drinks plus a Cocktail Lab with 48 hidden signatures, events (quiz, comedy, open mic, live music, karaoke, the big match), a staff rota and door security, a 16-night calendar of special nights, 31 morning cards, weather and seasons, and the Act 1–4 career ending in Bar of the Year.
+- **Progression:** the beer garden; knocking through next door (or **in instalments**); a **second bar** in 3 districts with a manager running the first; and **prestige builds** (kitchen, rooftop terrace, microbrewery) with running costs; 8 scenarios; sandbox.
+- **Presentation:** a night-time lighting curtain, halos on glowing kit, bevelled hero props, paper grain, winter street decorations, models for the beer garden and prestige builds, and synthesised music and sound.
+- **Accessibility and devices:** a colour-blind palette, large text, keyboard shortcuts (tabs on 1–8), a phone layout (larger buttons, pinch zoom), aspect-ratio aware scaling with a portrait layout for tablets, and a "What's new" screen.
+- **Robustness:** save migration (old saves load), saves trimmed to about 73 KB, career stats that outlive the 42-night history.
+
+### How it's verified
+- `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test`: **47 tests**.
+- `... -- balance 84 10`: **14/15 bands** (only the 12-week premium-vs-cheap band is out, by design under D1(c)).
+- `... -- soak 52 5 [difficulty]`: a year-long career on 5 seeds, with invariants checked every night, a second bar, prestige builds and save size. OK on Relaxed, Standard and Hardcore.
+- `... -- venue2 10`: second-bar districts (spread 1.30×). `... -- scencal <id>`: scenario calibration.
+- `dotnet build projects/LOAB/Tools/UnityCheck`: compiles the game scripts against the Unity API (0 errors).
+- **Visual QA URLs** (append to the play URL): `&quality=high` (pin full quality on slow machines), `&qa=late` (week 20, reputation 88, £50k, half the furniture worn), `&qa=winter`, `&qa=prestige` (summer, beer garden and all 3 prestige builds).
+
+### Owner decisions
+Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented. D2–D4, D6 and D8 stand as they were done unless you say otherwise.
+
+### Known limits and ideas for next time
+- Garden and rooftop customers aren't pathed separately; those areas show up as extra capacity and footfall.
+- In a full bar, discounting pays off only over a long career (D1).
+- Strong play still ends year one with £170–400k; more money sinks would help (more prestige builds, a third act).
+- Exact draw-call counts haven't been measured (no profiler in CI); the merged-mesh estimate is about 4 draws per item.
 
 ---
 
@@ -427,3 +451,4 @@ _To be written by the final session._
 | Sat 28 Nov 18:04 | D7a visuals | **Prestige builds in the 3D bar:** a kitchen pass in the back wall (steel shelf and lintel, plates, 3 heat lamps with halos); a rooftop terrace on the building behind (decking, railings, 3 tables with parasols, festoon bulbs); a microbrewery of 3 copper tanks with domes and pipework beside the bar. Buying one rebuilds the scene. `?qa=prestige` starts a summer career with the garden and all three. **Checked live:** the terrace reads well, with its lights on at night. **Fixed from the check:** the kitchen hatch sat inside the back wall (only the lamps showed), so it's now just in front; the brewery tanks floated off the plinth at x = -3.1, so they're now slimmer tanks on the strip between the left wall and the plinth edge. | Live Playwright (day and night), UnityCheck 0 errors | Yes (CI). Rechecked live (18:40): the kitchen pass shows as a dark hatch with heat lamps above the back bar, and the copper tanks stand on the plinth beside the left wall |
 | Sat 28 Nov 18:55 | Z7 + X4 follow-up | "What's new" is now version 2 (players with a save see the dot again), with 5 new notes at the top: kitchen, rooftop and brewery; expand in instalments; good value travels; the top is harder; winter on the street. Maggie has a one-time "prestige" tip when the kitchen is first affordable (reputation 50 and £25k). | 47/47, UnityCheck 0 errors | Yes (CI) |
 | Sat 28 Nov 19:00 | Balance | Rerun with all owner decisions in: **14/15 bands** (best so far). Week-12 Standard cash is back in band, so the earlier £39k was the scripted player's early instalment expansion before the day-112 rule. Only the 12-week premium/cheap band is out (876%), as expected under D1(c): discounting pays off over a longer career. | `balance 84 10` | No |
+| Sat 28 Nov 19:55 | Handover draft | Section 9 drafted now so it can be read early, and updated by the final session on Monday. Closed two leftover boxes: V3 in the original backlog (done in Phase 2) and B1 (top complaint in band; pricing settled by D1(c)). | n/a | No |
