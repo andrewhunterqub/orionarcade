@@ -379,7 +379,8 @@ namespace Loab.Game
         // next door's ground-floor windows lit for the function room, and its upper windows for the rooms.
         // The words are screen labels pinned to these points (see Hud), like the pub sign.
         public static Vector3 RightMassCentre, RightMassSize;
-        public static Vector3 LateSignPos(GameState s) => new Vector3(s.doorX - 1.6f, 2.15f, -0.8f);
+        // Hung from the street lamp on a short arm (the front wall is cut away when it faces the camera).
+        public static Vector3 LateSignPos(GameState s) => new Vector3(s.doorX - 2.2f, 2.0f, -2.6f);
         public static Vector3 FunctionSignPos(GameState s) => new Vector3(RightMassCentre.x, -0.755f + 1.85f, RightMassCentre.z - RightMassSize.z / 2f - 0.05f);
         public static Vector3 RoomsSignPos(GameState s) => new Vector3(RightMassCentre.x, -0.755f + RightMassSize.y + 0.25f, RightMassCentre.z - RightMassSize.z / 2f - 0.05f);
 
@@ -388,6 +389,7 @@ namespace Loab.Game
             if (s.lateLicence)
             {
                 var p = LateSignPos(s);
+                Part(st, PrimitiveType.Cube, new Vector3(s.doorX - 2.65f, 2.3f, -2.6f), new Vector3(0.9f, 0.05f, 0.05f), ModelFactory.Mat(0x2b2b2b)); // arm off the lamp post
                 Part(st, PrimitiveType.Cube, p + new Vector3(0, 0, 0.03f), new Vector3(1.3f, 0.42f, 0.04f), ModelFactory.Mat(0x15151c));
                 var neon = ModelFactory.Glow(0xFF4FA3, 2.2f);
                 Part(st, PrimitiveType.Cube, p + new Vector3(0, 0.2f, 0), new Vector3(1.3f, 0.03f, 0.03f), neon);

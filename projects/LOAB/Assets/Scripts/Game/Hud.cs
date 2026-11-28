@@ -507,7 +507,8 @@ namespace Loab.Game
                 lbl.text = text;
                 lbl.style.left = bp.x; lbl.style.top = bp.y;
                 lbl.style.fontSize = Mathf.Clamp(size * ppu, 5, 26);
-                lbl.style.width = 1.6f * ppu;
+                lbl.style.width = 3f * ppu;
+                lbl.style.whiteSpace = WhiteSpace.NoWrap;
                 lbl.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
             }
             _sign.style.display = showSign ? DisplayStyle.Flex : DisplayStyle.None;
