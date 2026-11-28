@@ -92,6 +92,7 @@ namespace Loab.Game
                 for (int i = 0; i < g.S.items.Count; i += 2) g.S.items[i].wear = 80; // half the furniture well worn, to check wear tinting
                 g.Recompute();
             }
+            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
             G = g;
             Ui.Tip("welcome");
             Load(g);

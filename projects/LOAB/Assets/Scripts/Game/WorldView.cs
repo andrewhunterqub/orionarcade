@@ -194,6 +194,36 @@ namespace Loab.Game
                 Part(st, PrimitiveType.Sphere, new Vector3(px - 0.15f, 0.5f, -1.15f), new Vector3(0.38f, 0.32f, 0.38f), ModelFactory.Mat(0x6CC070));
                 Part(st, PrimitiveType.Sphere, new Vector3(px + 0.17f, 0.52f, -1.12f), new Vector3(0.34f, 0.36f, 0.34f), ModelFactory.Mat(0x5aab5e));
             }
+            // Winter decorations (task Z8): a tree on the pavement and coloured bulbs strung from the lamp to the
+            // sign. Not batched, so LateUpdate can show them only in winter.
+            _festive = new GameObject("Festive").transform;
+            _festive.SetParent(_roomRoot, false);
+            {
+                float tx = Mathf.Min(dx + 4.3f, maxX - 0.6f);
+                Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.15f, -2.3f), new Vector3(0.18f, 0.15f, 0.18f), ModelFactory.Mat(0x6b4226));
+                float[] tiers = { 0.95f, 0.75f, 0.52f };
+                for (int i = 0; i < tiers.Length; i++)
+                {
+                    var cone = Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.55f + i * 0.42f, -2.3f), new Vector3(tiers[i], 0.22f, tiers[i]), ModelFactory.Mat(i % 2 == 0 ? 0x1f6b3a : 0x23784a));
+                }
+                Part(_festive, PrimitiveType.Sphere, new Vector3(tx, 1.62f, -2.3f), new Vector3(0.18f, 0.18f, 0.18f), ModelFactory.Glow(0xFFD166, 2f));
+                Halo(_festive, new Vector3(tx, 1.62f, -2.3f), 0.8f, 0xFFD166, 0.8f);
+                uint[] bauble = { 0xE63946, 0xFFD166, 0x4CC9F0, 0xF4A261 };
+                for (int i = 0; i < 8; i++)
+                {
+                    float ang = i * 2.4f, r = 0.32f - (i % 3) * 0.06f;
+                    Part(_festive, PrimitiveType.Sphere, new Vector3(tx + Mathf.Cos(ang) * r, 0.5f + (i % 3) * 0.4f, -2.3f + Mathf.Sin(ang) * r), Vector3.one * 0.08f, ModelFactory.Glow(bauble[i % 4], 1.2f));
+                }
+                // Bulbs from the lamp to the sign post.
+                Vector3 a0 = new Vector3(dx - 3f, 2.6f, -2.6f), a1 = new Vector3(dx + 1.4f, 2.7f, -0.75f);
+                for (int i = 1; i < 12; i++)
+                {
+                    float k = i / 12f;
+                    var p = Vector3.Lerp(a0, a1, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.35f;
+                    Part(_festive, PrimitiveType.Sphere, p, Vector3.one * 0.09f, ModelFactory.Glow(bauble[i % 4], 1.8f));
+                }
+            }
+
             var lampLight = new GameObject("StreetLamp").AddComponent<Light>();
             lampLight.transform.SetParent(_roomRoot);
             lampLight.transform.localPosition = new Vector3(dx - 3f, 2.6f, -2.6f);
@@ -214,6 +244,7 @@ namespace Loab.Game
         }
 
         Light _practicalLamp;
+        Transform _festive; // winter decorations (task Z8)
         Transform _staticRoot;
         Renderer _plinth, _plaqueMount, _plaqueCard;
         int _plinthTier = -1;
@@ -656,6 +687,7 @@ namespace Loab.Game
         void LateUpdate()
         {
             if (_g == null) return;
+            if (_festive != null) { bool winter = _g.S.Season == 1; if (_festive.gameObject.activeSelf != winter) _festive.gameObject.SetActive(winter); }
             SyncStyle();
             SyncItems();
             var svc = _g.Phase == Phase.Service ? _g.Svc : null;

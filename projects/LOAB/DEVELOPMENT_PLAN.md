@@ -242,6 +242,7 @@ In priority order:
 - [x] **Z5 · Card variety over a long career (S).** Fewer repeats of the same morning card in year one.
 - [x] **Z6 · Aspect-ratio aware UI (S, owner request).** Scale by the tighter side; portrait layout for tablets held upright; check desktop, phone landscape and tablet portrait.
 - [x] **Z7 · What's new (S).** A title-screen "What's new" list of this weekend's features, flagged for returning players until they've read it.
+- [ ] **Z8 · Winter decorations (S).** In winter only: a tree with baubles on the pavement and coloured bulbs strung from the lamp to the sign. Visual only.
 
 **Explicitly out of scope this weekend:** multiplayer and social, monetisation, the food system, outdoor space, localisation, and real art assets.
 
