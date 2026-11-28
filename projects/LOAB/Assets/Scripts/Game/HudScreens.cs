@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Loab.Sim;
 using UnityEngine;
@@ -257,9 +258,11 @@ namespace Loab.Game
                 var o = card.Options[i];
                 var b = Btn("", () =>
                 {
+                    bool ceremony = card.Id == "awards" && idx == 0;
                     var err = G.ChooseCard(idx);
                     if (err != null) { Flash(err); return; }
                     _run.Audio.Play("click");
+                    if (ceremony) { ShowCeremony(); return; } // the Bar of the Year night (stretch goal S7)
                     CloseOverlay();
                     Tip("card");
                     MarkDirty();
@@ -269,6 +272,79 @@ namespace Loab.Game
                 var why = o.CanChoose?.Invoke(G);
                 if (why != null) { b.SetEnabled(false); b.Add(Lbl(why, "option-detail")); }
                 m.Add(b);
+            }
+        }
+
+        // ---- The Bar of the Year ceremony (stretch goal S7): nominees, a drumroll and the envelope ----
+        static readonly string[] RivalBars = { "The Gilded Lily", "Hops & Glory", "The Velvet Fox", "Barrel & Bone", "The Night Owl", "Copper & Cask", "The Rusty Anchor", "Salt & Smoke", "The Lantern Rooms", "Ginger's" };
+
+        void ShowCeremony()
+        {
+            var s = G.S;
+            int score = s.GetFlag("awards_score");
+            bool won = score >= Director.AwardsWinScore;
+            var rng = new System.Random((int)(s.seed % 100000) + s.day);
+            var rivals = RivalBars.OrderBy(_ => rng.Next()).Take(3).ToList();
+            var nominees = new List<string>(rivals) { s.barName };
+            nominees = nominees.OrderBy(_ => rng.Next()).ToList();
+            string winner = won ? s.barName : rivals[0];
+
+            var m = Modal("The City Bar Awards", null);
+            _overlayKind = "card";
+            var col = El("col"); col.style.alignItems = Align.Center;
+            m.Add(col);
+            var sub = Lbl("Bar of the Year", "section"); col.Add(sub);
+            var steps = new List<(long at, System.Action act)>();
+            void At(long ms, System.Action a) => steps.Add((ms, a));
+            At(0, () => _run.Audio.Play("bell"));
+            At(900, () => col.Add(Lbl("The nominees are...", "body")));
+            for (int i = 0; i < nominees.Count; i++)
+            {
+                string n = nominees[i];
+                At(1700 + i * 700, () => { var l = Lbl(n, "card-title"); if (n == s.barName) l.AddToClassList("good-text"); col.Add(l); _run.Audio.Play("click"); });
+            }
+            long envelope = 1700 + nominees.Count * 700 + 400;
+            At(envelope, () => { col.Add(Lbl("And the winner is...", "body")); _run.Audio.Play("drumroll", 0.7f); });
+            At(envelope + 2300, () =>
+            {
+                var big = Lbl(winner, "big-num"); big.style.fontSize = 30; big.style.color = new Color(1f, 0.82f, 0.4f);
+                col.Add(big);
+                if (won) { _run.Audio.Play("fanfare", 0.6f); _run.Audio.Play("cheer", 0.8f); Confetti(m); }
+                else _run.Audio.Play("applause", 0.6f);
+            });
+            At(envelope + 3300, () =>
+            {
+                col.Add(Lbl(won ? "Maggie, in tears at your table: \"Thirty years I ran that bar and never got near this. Go and get it, love.\""
+                                : $"Not this year. The judges scored you {score}; you needed {Director.AwardsWinScore}. Maggie squeezes your arm: \"Next summer.\"", "body"));
+                var back = Btn("Back to the bar", () => { CloseOverlay(); MarkDirty(); }, "btn-primary", "option");
+                col.Add(back);
+            });
+            foreach (var (at, act) in steps) m.schedule.Execute(act).StartingIn(at);
+        }
+
+        // A burst of confetti over the ceremony card.
+        void Confetti(VisualElement host)
+        {
+            uint[] cols = { 0xFFD166, 0xEF476F, 0x06D6A0, 0x118AB2, 0xF78C6B };
+            var rng = new System.Random(7);
+            for (int i = 0; i < 60; i++)
+            {
+                var p = new VisualElement { pickingMode = PickingMode.Ignore };
+                p.style.position = Position.Absolute;
+                p.style.width = 6; p.style.height = 10;
+                p.style.backgroundColor = Col(cols[i % cols.Length]);
+                float x = (float)rng.NextDouble() * 100f, speed = 120f + (float)rng.NextDouble() * 160f, spin = (float)rng.NextDouble() * 360f;
+                p.style.left = Length.Percent(x); p.style.top = -12;
+                host.Add(p);
+                float y = -12, born = Time.unscaledTime;
+                p.schedule.Execute(() =>
+                {
+                    float age = Time.unscaledTime - born;
+                    y = -12 + age * speed;
+                    p.style.top = y;
+                    p.style.rotate = new Rotate(spin + age * 300f);
+                    if (age > 3.5f) p.RemoveFromHierarchy();
+                }).Every(16).Until(() => p.parent == null);
             }
         }
 

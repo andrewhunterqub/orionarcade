@@ -98,6 +98,7 @@ namespace Loab.Game
                 g.Recompute();
             }
             if (QaHook("prestige")) { g.S.garden = g.S.kitchen = g.S.rooftop = g.S.brewery = g.S.lateLicence = g.S.functionRoom = g.S.rooms = true; g.S.day = 3 * 28 + 3; g.S.weather = "Sunny"; g.Recompute(); } // visual check of the prestige builds
+            if (QaHook("awards")) { g.S.day = 3 * 28 + 22; g.S.rating = 4.8f; g.S.reputation = 90; g.S.tags.AddRange(new[] { "Great Service", "Hidden Gem", "Best Comedy Night" }); g.S.pendingCard = "awards"; g.Recompute(); } // the ceremony, won
             if (QaHook("winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
             G = g;
             Ui.Tip("welcome");

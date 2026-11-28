@@ -40,6 +40,13 @@ namespace Loab.Game
                 float whoop = (t > 0.2f && t < 0.6f ? 0.15f * Sin(t, 520 + 400 * (t - 0.2f)) : 0) + (t > 0.5f && t < 0.9f ? 0.12f * Sin(t, 700 - 200 * (t - 0.5f)) : 0);
                 return (lp * 1.3f + whoop) * env;
             });
+            // Drumroll for the awards ceremony (stretch goal S7): fast snare hits that swell, then a cymbal crash.
+            _clips["drumroll"] = Make(2.2f, (t, i) =>
+            {
+                if (t > 1.9f) return Noise(i) * 0.5f * Mathf.Exp(-(t - 1.9f) * 6f);       // crash
+                float hit = (t * 22f) % 1f;                                                  // 22 hits a second
+                return Noise(i) * 0.35f * Mathf.Exp(-hit * 8f) * (0.25f + 0.75f * t / 1.9f);
+            });
             // ---- Event moments (task V2) ----
             // Applause: dozens of short clap bursts, thick in the middle, thinning out.
             var ar = new System.Random(11);
