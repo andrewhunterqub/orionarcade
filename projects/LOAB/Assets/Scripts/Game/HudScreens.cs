@@ -97,9 +97,11 @@ namespace Loab.Game
             _overlay.Add(col);
         }
 
-        const int NewsVersion = 2;
+        const int NewsVersion = 3;
         static readonly (string title, string text)[] News =
         {
+            ("Sitting outside", "Garden and rooftop customers now head out through the back door and sit at the tables. Watch them come back in for the next round."),
+            ("More to build", "A late licence (busier Fridays and Saturdays), a function room (private hire on Mondays and Tuesdays) and rooms upstairs for guests."),
             ("Kitchen, rooftop and brewery", "Big late-game builds in the Build tab: a kitchen (food on every bill), a rooftop terrace (50 more in good weather) and a microbrewery (sells to other pubs). Each costs money every night to run."),
             ("Expand in instalments", "Can't find £15,000 to knock through next door? Pay a £4,000 deposit and the rest over 40 nights."),
             ("Good value travels", "Pricing below normal now spreads the word faster and slowly builds your reputation, as long as people are enjoying themselves."),
