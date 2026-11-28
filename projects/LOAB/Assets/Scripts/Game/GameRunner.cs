@@ -92,6 +92,7 @@ namespace Loab.Game
                 for (int i = 0; i < g.S.items.Count; i += 2) g.S.items[i].wear = 80; // half the furniture well worn, to check wear tinting
                 g.Recompute();
             }
+            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=prestige")) { g.S.garden = g.S.kitchen = g.S.rooftop = g.S.brewery = true; g.S.day = 3 * 28 + 3; g.S.weather = "Sunny"; g.Recompute(); } // visual check of the prestige builds
             if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
             G = g;
             Ui.Tip("welcome");

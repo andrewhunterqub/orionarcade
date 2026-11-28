@@ -174,6 +174,7 @@ namespace Loab.Game
                 Massing(new Vector3(maxX + 4.6f, 0, (h - 1) / 2f + 1.2f), new Vector3(5f, 2.8f, h), dx);
             Massing(new Vector3((w - 1) / 2f - 2f, 0, maxZ + 4.2f + (s.garden ? 3.4f : 0f)), new Vector3(9f, 2.4f, 4.5f), dx);
             if (s.garden) BuildGarden(st, w, maxZ);
+            BuildPrestige(st, s, w, h, maxZ);
 
             // ---- Pavement furniture
             Part(st, PrimitiveType.Cube, new Vector3(dx, 0.005f, -0.25f), new Vector3(0.9f, 0.02f, 0.5f), ModelFactory.Mat(0xA8573A));
@@ -309,6 +310,62 @@ namespace Loab.Game
                 if (!inside) return new Vector3(x, anyHeight ? Random.Range(0.1f, b.max.y) : b.max.y, z);
             }
             return new Vector3(b.min.x + 0.3f, b.max.y, b.min.z + 0.3f);
+        }
+
+        // Prestige builds made visible (owner decision D7a): a kitchen pass in the back wall, a terrace on the
+        // roof of the building behind, and copper brewing tanks beside the bar.
+        void BuildPrestige(Transform st, GameState s, float w, float h, float maxZ)
+        {
+            if (s.kitchen)
+            {
+                float kx = w / 2f + 1.5f, kz = h - 0.45f;
+                var steel = ModelFactory.Mat(0xB8BEC4);
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.75f, kz), new Vector3(1.6f, 0.9f, 0.06f), ModelFactory.Mat(0x2a2a2a));        // the hatch
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.27f, kz - 0.12f), new Vector3(1.75f, 0.06f, 0.3f), steel);                    // the pass shelf
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 2.24f, kz - 0.05f), new Vector3(1.75f, 0.08f, 0.16f), steel);                   // lintel
+                for (int i = -1; i <= 1; i++)
+                {
+                    var lamp = new Vector3(kx + i * 0.5f, 2.1f, kz - 0.12f);
+                    Part(st, PrimitiveType.Cube, lamp, new Vector3(0.22f, 0.05f, 0.12f), ModelFactory.Glow(0xFF9A3C, 1.8f));                // heat lamps
+                    Halo(st, lamp + Vector3.down * 0.1f, 0.6f, 0xFF9A3C, 0.6f);
+                    Part(st, PrimitiveType.Cylinder, new Vector3(kx + i * 0.5f, 1.33f, kz - 0.14f), new Vector3(0.28f, 0.02f, 0.28f), ModelFactory.Mat(0xF5F1E8)); // plates
+                }
+            }
+            if (s.rooftop)
+            {
+                // The building behind: centre and size as in BuildRoom's massing call.
+                var c = new Vector3((w - 1) / 2f - 2f, 0, maxZ + 4.2f + (s.garden ? 3.4f : 0f));
+                float top = -0.755f + 2.4f;
+                Part(st, PrimitiveType.Cube, new Vector3(c.x, top + 0.03f, c.z), new Vector3(8.4f, 0.06f, 3.9f), ModelFactory.Mat(0x9C6B44)); // decking
+                var rail = ModelFactory.Mat(0x2b2b2b);
+                Part(st, PrimitiveType.Cube, new Vector3(c.x, top + 0.5f, c.z - 1.95f), new Vector3(8.4f, 0.05f, 0.05f), rail);
+                Part(st, PrimitiveType.Cube, new Vector3(c.x - 4.2f, top + 0.5f, c.z), new Vector3(0.05f, 0.05f, 3.9f), rail);
+                Part(st, PrimitiveType.Cube, new Vector3(c.x + 4.2f, top + 0.5f, c.z), new Vector3(0.05f, 0.05f, 3.9f), rail);
+                for (int i = 0; i < 3; i++)
+                {
+                    float x = c.x - 2.8f + i * 2.8f;
+                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 0.38f, c.z), new Vector3(0.7f, 0.04f, 0.7f), ModelFactory.Mat(0x6b4a2e));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 0.9f, c.z), new Vector3(0.04f, 0.55f, 0.04f), ModelFactory.Mat(0xeeeeee));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 1.45f, c.z), new Vector3(1.3f, 0.03f, 1.3f), ModelFactory.Mat(i == 1 ? 0xF4A261u : 0x264653u));
+                }
+                for (int i = 0; i <= 8; i++)
+                {
+                    var p = new Vector3(c.x - 4f + i, top + 1.7f - Mathf.Sin(i / 8f * Mathf.PI) * 0.25f, c.z - 1.8f);
+                    Part(st, PrimitiveType.Sphere, p, Vector3.one * 0.1f, ModelFactory.Glow(0xFFD27A, 2f));
+                }
+            }
+            if (s.brewery)
+            {
+                var copper = ModelFactory.Mat(0xB87333);
+                for (int i = 0; i < 3; i++)
+                {
+                    var p = new Vector3(-3.1f, 0, 2.5f + i * 1.6f);
+                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 1.0f, new Vector3(1.1f, 0.85f, 1.1f), copper);
+                    Part(st, PrimitiveType.Sphere, p + Vector3.up * 1.85f, new Vector3(1.1f, 0.5f, 1.1f), copper);
+                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 0.08f, new Vector3(0.9f, 0.08f, 0.9f), ModelFactory.Mat(0x3a3a3a));
+                }
+                Part(st, PrimitiveType.Cube, new Vector3(-3.1f, 2.35f, 4.1f), new Vector3(0.08f, 0.08f, 3.4f), ModelFactory.Mat(0x8a5a2b)); // pipework
+            }
         }
 
         void Massing(Vector3 centre, Vector3 size, float doorX)

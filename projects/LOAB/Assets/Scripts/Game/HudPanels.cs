@@ -102,7 +102,7 @@ namespace Loab.Game
                 {
                     pc.Add(Lbl(blurb + $" Needs reputation {rep}.", "card-sub"));
                     var bid = id;
-                    var pb = Btn($"Build it ({Money(cost)})", () => { var e = G.BuyPrestige(bid); if (e != null) Flash(e); else _run.Audio.Play("fanfare", 0.4f); }, "btn-primary");
+                    var pb = Btn($"Build it ({Money(cost)})", () => { var e = G.BuyPrestige(bid); if (e != null) Flash(e); else { _run.Audio.Play("fanfare", 0.4f); _run.World.Bind(G); } }, "btn-primary");
                     pb.SetEnabled(G.S.reputation >= rep || G.S.mode == 1);
                     pc.Add(pb);
                 }
