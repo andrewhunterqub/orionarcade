@@ -89,6 +89,7 @@ namespace Loab.Game
             if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=late"))
             {
                 g.S.day = 7 * 19; g.S.reputation = 88; g.S.cash = 50000;
+                for (int i = 0; i < g.S.items.Count; i += 2) g.S.items[i].wear = 80; // half the furniture well worn, to check wear tinting
                 g.Recompute();
             }
             G = g;
