@@ -169,12 +169,18 @@ namespace Loab.Game
 
             // ---- Neighbouring buildings as white-card massing models (brief 9.2)
             if (s.gridW + Sim.Game.ExpandCols <= Sim.Game.MaxWidth)
-                Massing(new Vector3(maxX + 0.2f + Sim.Game.ExpandCols / 2f, 0, (h - 1) / 2f + 0.5f), new Vector3(Sim.Game.ExpandCols - 0.4f, 2.9f, h + 0.6f), dx);
+            {
+                RightMassCentre = new Vector3(maxX + 0.2f + Sim.Game.ExpandCols / 2f, 0, (h - 1) / 2f + 0.5f); RightMassSize = new Vector3(Sim.Game.ExpandCols - 0.4f, 2.9f, h + 0.6f);
+            }
             else
-                Massing(new Vector3(maxX + 4.6f, 0, (h - 1) / 2f + 1.2f), new Vector3(5f, 2.8f, h), dx);
+            {
+                RightMassCentre = new Vector3(maxX + 4.6f, 0, (h - 1) / 2f + 1.2f); RightMassSize = new Vector3(5f, 2.8f, h);
+            }
+            Massing(RightMassCentre, RightMassSize, dx);
             Massing(new Vector3((w - 1) / 2f - 2f, 0, maxZ + 4.2f + (s.garden ? 3.4f : 0f)), new Vector3(9f, 2.4f, 4.5f), dx);
             if (s.garden) BuildGarden(st, w, maxZ);
             BuildPrestige(st, s, w, h, maxZ);
+            BuildLateFunctionRooms(st, s);
 
             // ---- Pavement furniture
             Part(st, PrimitiveType.Cube, new Vector3(dx, 0.005f, -0.25f), new Vector3(0.9f, 0.02f, 0.5f), ModelFactory.Mat(0xA8573A));
@@ -366,6 +372,43 @@ namespace Loab.Game
                     Part(st, PrimitiveType.Cylinder, p + Vector3.up * 0.08f, new Vector3(0.7f, 0.08f, 0.7f), ModelFactory.Mat(0x3a3a3a));
                 }
                 Part(st, PrimitiveType.Cube, new Vector3(-1.25f, 2.2f, 3.9f), new Vector3(0.07f, 0.07f, 2.9f), ModelFactory.Mat(0x8a5a2b)); // pipework
+            }
+        }
+
+        // ---- The last three prestige builds, made visible (owner request): a neon "open late" board by the door;
+        // next door's ground-floor windows lit for the function room, and its upper windows for the rooms.
+        // The words are screen labels pinned to these points (see Hud), like the pub sign.
+        public static Vector3 RightMassCentre, RightMassSize;
+        public static Vector3 LateSignPos(GameState s) => new Vector3(s.doorX - 1.6f, 2.15f, -0.8f);
+        public static Vector3 FunctionSignPos(GameState s) => new Vector3(RightMassCentre.x, -0.755f + 1.85f, RightMassCentre.z - RightMassSize.z / 2f - 0.05f);
+        public static Vector3 RoomsSignPos(GameState s) => new Vector3(RightMassCentre.x, -0.755f + RightMassSize.y + 0.25f, RightMassCentre.z - RightMassSize.z / 2f - 0.05f);
+
+        void BuildLateFunctionRooms(Transform st, GameState s)
+        {
+            if (s.lateLicence)
+            {
+                var p = LateSignPos(s);
+                Part(st, PrimitiveType.Cube, p + new Vector3(0, 0, 0.03f), new Vector3(1.3f, 0.42f, 0.04f), ModelFactory.Mat(0x15151c));
+                var neon = ModelFactory.Glow(0xFF4FA3, 2.2f);
+                Part(st, PrimitiveType.Cube, p + new Vector3(0, 0.2f, 0), new Vector3(1.3f, 0.03f, 0.03f), neon);
+                Part(st, PrimitiveType.Cube, p + new Vector3(0, -0.2f, 0), new Vector3(1.3f, 0.03f, 0.03f), neon);
+                Halo(st, p, 1.6f, 0xFF4FA3, 0.5f);
+            }
+            float baseY = -0.755f, zf = RightMassCentre.z - RightMassSize.z / 2f - 0.025f;
+            var warm = ModelFactory.Glow(0xFFC870, 1.1f);
+            for (int i = 0; i < 2; i++)
+            {
+                float x = RightMassCentre.x - RightMassSize.x / 4f + i * RightMassSize.x / 2f;
+                if (s.functionRoom)
+                {
+                    Part(st, PrimitiveType.Cube, new Vector3(x, baseY + 1.2f, zf), new Vector3(RightMassSize.x / 4f, 0.7f, 0.02f), warm);
+                    Halo(st, new Vector3(x, baseY + 1.2f, zf - 0.1f), 1.2f, 0xFFC870, 0.5f);
+                }
+                if (s.rooms)
+                {
+                    Part(st, PrimitiveType.Cube, new Vector3(x, baseY + 2.5f, zf), new Vector3(RightMassSize.x / 4f, 0.7f, 0.02f), warm);
+                    Halo(st, new Vector3(x, baseY + 2.5f, zf - 0.1f), 1.2f, 0xFFC870, 0.5f);
+                }
             }
         }
 

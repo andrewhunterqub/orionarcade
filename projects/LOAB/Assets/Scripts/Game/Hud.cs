@@ -17,6 +17,7 @@ namespace Loab.Game
         // Persistent chrome
         VisualElement _top, _tabs, _side, _sideBody, _feed, _goal, _mentor, _actions, _inspector, _overlay;
         Label _tooltip, _thought, _sign, _plaque;
+        (Label lbl, string text, float size)[] _buildSigns = new (Label, string, float)[0];
         ScrollView _sideScroll;
         Label _goalLabel;
         Label _barName, _dayText, _cash, _rating, _rep, _custLabel, _custVal, _clock, _goalText, _hint;
@@ -182,6 +183,8 @@ namespace Loab.Game
             _plaque = Lbl("", "sign", "plaque");
             _plaque.pickingMode = PickingMode.Ignore;
             _root.Add(_plaque);
+            _buildSigns = new (Label, string, float)[] { (Lbl("", "sign", "sign-neon"), "OPEN LATE", 0.17f), (Lbl("", "sign", "sign-warm"), "FUNCTIONS", 0.16f), (Lbl("", "sign", "sign-warm"), "ROOMS", 0.18f) };
+            foreach (var (l, _, _) in _buildSigns) { l.pickingMode = PickingMode.Ignore; l.style.display = DisplayStyle.None; _root.Add(l); }
 
             _top = El("topbar");
             _barName = Lbl("", "barname");
@@ -490,6 +493,22 @@ namespace Loab.Game
                 _plaque.style.width = 3.3f * ppu;
                 _plaque.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
                 _sign.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+            }
+            // Words on the late-licence board and next door's windows (prestige builds).
+            for (int i = 0; i < _buildSigns.Length; i++)
+            {
+                var (lbl, text, size) = _buildSigns[i];
+                bool on = showSign && (i == 0 ? s.lateLicence : i == 1 ? s.functionRoom : s.rooms);
+                lbl.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!on) continue;
+                var wp = i == 0 ? WorldView.LateSignPos(s) : i == 1 ? WorldView.FunctionSignPos(s) : WorldView.RoomsSignPos(s);
+                var bp = WorldToPanel(wp);
+                float ppu = _root.layout.height / _run.Rig.VisibleHeight;
+                lbl.text = text;
+                lbl.style.left = bp.x; lbl.style.top = bp.y;
+                lbl.style.fontSize = Mathf.Clamp(size * ppu, 5, 26);
+                lbl.style.width = 1.6f * ppu;
+                lbl.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
             }
             _sign.style.display = showSign ? DisplayStyle.Flex : DisplayStyle.None;
             _plaque.style.display = showSign ? DisplayStyle.Flex : DisplayStyle.None;
