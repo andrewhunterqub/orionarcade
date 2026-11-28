@@ -318,7 +318,7 @@ namespace Loab.Game
         {
             if (s.kitchen)
             {
-                float kx = w / 2f + 1.5f, kz = h - 0.45f;
+                float kx = w / 2f + 1.5f, kz = h - 0.53f; // just in front of the back wall's inner face (h - 0.5)
                 var steel = ModelFactory.Mat(0xB8BEC4);
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 1.75f, kz), new Vector3(1.6f, 0.9f, 0.06f), ModelFactory.Mat(0x2a2a2a));        // the hatch
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 1.27f, kz - 0.12f), new Vector3(1.75f, 0.06f, 0.3f), steel);                    // the pass shelf
@@ -359,12 +359,13 @@ namespace Loab.Game
                 var copper = ModelFactory.Mat(0xB87333);
                 for (int i = 0; i < 3; i++)
                 {
-                    var p = new Vector3(-3.1f, 0, 2.5f + i * 1.6f);
-                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 1.0f, new Vector3(1.1f, 0.85f, 1.1f), copper);
-                    Part(st, PrimitiveType.Sphere, p + Vector3.up * 1.85f, new Vector3(1.1f, 0.5f, 1.1f), copper);
-                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 0.08f, new Vector3(0.9f, 0.08f, 0.9f), ModelFactory.Mat(0x3a3a3a));
+                    // On the plinth strip between the left wall (outer face x = -0.75) and the edge (x = -1.75).
+                    var p = new Vector3(-1.25f, 0, 2.5f + i * 1.4f);
+                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 1.0f, new Vector3(0.8f, 0.85f, 0.8f), copper);
+                    Part(st, PrimitiveType.Sphere, p + Vector3.up * 1.85f, new Vector3(0.8f, 0.4f, 0.8f), copper);
+                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 0.08f, new Vector3(0.7f, 0.08f, 0.7f), ModelFactory.Mat(0x3a3a3a));
                 }
-                Part(st, PrimitiveType.Cube, new Vector3(-3.1f, 2.35f, 4.1f), new Vector3(0.08f, 0.08f, 3.4f), ModelFactory.Mat(0x8a5a2b)); // pipework
+                Part(st, PrimitiveType.Cube, new Vector3(-1.25f, 2.2f, 3.9f), new Vector3(0.07f, 0.07f, 2.9f), ModelFactory.Mat(0x8a5a2b)); // pipework
             }
         }
 
