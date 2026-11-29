@@ -20,7 +20,7 @@ namespace Loab.Sim
 
         // ---- Difficulty and running costs (task T5) ---------------------------------------------------
         /// Supplier prices: Relaxed 0.92x, Hardcore 1.05x.
-        public static float CostMult(GameState s) => s.difficulty == 0 ? 0.92f : s.difficulty == 2 ? 1.05f : 1f;
+        public static float CostMult(GameState s) => s.difficulty == 0 ? 0.92f : s.difficulty == 2 ? 1.08f : 1f;
         /// Footfall: Relaxed 1.08x, Hardcore 0.96x.
         public static float FootfallMult(GameState s) => (s.difficulty == 0 ? 1.08f : s.difficulty == 2 ? 0.96f : 1f) * (Content.District(s.district)?.FootMult ?? 1f);
         /// The district's pull on each crowd (second venue, task P5); 1 for the original bar.

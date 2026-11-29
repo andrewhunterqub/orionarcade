@@ -232,6 +232,47 @@ namespace Loab.Game
                 }
             }
 
+            // City-wide weeks (stretch goal S8): bunting (rainbow for Pride) and Christmas market stalls,
+            // shown by LateUpdate only while the week is on.
+            _cityDress.Clear();
+            foreach (var kind in new[] { "bunting", "pride", "market" })
+            {
+                var root = new GameObject("City_" + kind).transform;
+                root.SetParent(_roomRoot, false);
+                _cityDress[kind] = root;
+                if (kind == "market")
+                {
+                    foreach (var (sx, col) in new[] { (dx - 5.2f, 0xC0392Bu), (dx + 6.3f, 0x1E8449u) }) // clear of the winter tree at dx + 4.3
+                    {
+                        if (sx < minX + 0.6f || sx > maxX - 0.6f) continue;
+                        Part(root, PrimitiveType.Cube, new Vector3(sx, 0.45f, -2.3f), new Vector3(1.4f, 0.9f, 0.7f), ModelFactory.Mat(0x8a5a3a));       // counter
+                        Part(root, PrimitiveType.Cube, new Vector3(sx - 0.65f, 1.1f, -2.3f), new Vector3(0.06f, 1.3f, 0.06f), ModelFactory.Mat(0x5a3a22));
+                        Part(root, PrimitiveType.Cube, new Vector3(sx + 0.65f, 1.1f, -2.3f), new Vector3(0.06f, 1.3f, 0.06f), ModelFactory.Mat(0x5a3a22));
+                        for (int k = 0; k < 4; k++) // striped awning
+                            Part(root, PrimitiveType.Cube, new Vector3(sx - 0.56f + k * 0.375f, 1.78f, -2.3f), new Vector3(0.375f, 0.06f, 0.9f), ModelFactory.Mat(k % 2 == 0 ? col : 0xF5F1E8u));
+                        for (int k = 0; k < 5; k++)
+                            Part(root, PrimitiveType.Sphere, new Vector3(sx - 0.6f + k * 0.3f, 1.72f, -2.75f), Vector3.one * 0.07f, ModelFactory.Glow(0xFFD27A, 1.8f));
+                    }
+                    continue;
+                }
+                uint[] cols = kind == "pride" ? new[] { 0xE40303u, 0xFF8C00u, 0xFFED00u, 0x008026u, 0x004DFFu, 0x750787u }
+                                              : new[] { 0xE63946u, 0xF1FAEEu, 0x457B9Du, 0xFFD166u };
+                // Flags strung from the street lamp to the pub sign, then along the front of the building.
+                var runs = new[] { (new Vector3(dx - 3f, 2.7f, -2.6f), new Vector3(dx + 1.4f, 2.9f, -0.75f)), (new Vector3(minX + 0.3f, 2.9f, -0.85f), new Vector3(maxX - 0.3f, 2.9f, -0.85f)) };
+                int n = 0;
+                foreach (var (a, b) in runs)
+                {
+                    int count = Mathf.Max(6, Mathf.RoundToInt(Vector3.Distance(a, b) / 0.45f));
+                    for (int i = 0; i <= count; i++)
+                    {
+                        float k = i / (float)count;
+                        var p = Vector3.Lerp(a, b, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.3f;
+                        var flag = Part(root, PrimitiveType.Cube, p + Vector3.down * 0.1f, new Vector3(0.16f, 0.2f, 0.01f), ModelFactory.Mat(cols[n++ % cols.Length]));
+                        flag.transform.rotation = Quaternion.LookRotation(b - a) * Quaternion.Euler(0, 90, 45);
+                    }
+                }
+            }
+
             var lampLight = new GameObject("StreetLamp").AddComponent<Light>();
             lampLight.transform.SetParent(_roomRoot);
             lampLight.transform.localPosition = new Vector3(dx - 3f, 2.6f, -2.6f);
@@ -253,11 +294,13 @@ namespace Loab.Game
 
         Light _practicalLamp;
         Transform _festive; // winter decorations (task Z8)
+        readonly Dictionary<string, Transform> _cityDress = new Dictionary<string, Transform>(); // city-wide weeks (S8)
         Transform _staticRoot;
         Renderer _plinth, _plaqueMount, _plaqueCard;
         int _plinthTier = -1;
         Bounds _rainBox;
         readonly List<Transform> _rain = new List<Transform>();
+        bool _snowing;
         public bool EventLive => _eventLive;
         public Vector3 StagePos => _stagePos;
 
@@ -281,12 +324,20 @@ namespace Loab.Game
         {
             bool wet = (_g.S.weather == "Rain" || _g.S.weather == "Storm") && _g.Phase != Phase.Report;
             int want = wet ? (_g.S.weather == "Storm" ? 140 : 80) : 0;
+            // In winter the rain falls as snow (stretch goal S8): slow white flakes that drift.
+            bool snow = _g.S.Season == 1;
+            if (snow != _snowing)
+            {
+                _snowing = snow;
+                var mat = snow ? ModelFactory.Mat(0xF4F7FB) : ModelFactory.Mat(0xBFD4E6);
+                foreach (var t in _rain) { t.localScale = snow ? Vector3.one * 0.05f : new Vector3(0.012f, 0.32f, 0.012f); t.GetComponent<Renderer>().sharedMaterial = mat; }
+            }
             if (_rain.Count < want)
             {
                 var m = ModelFactory.Mat(0xBFD4E6);
                 while (_rain.Count < want)
                 {
-                    var d = Part(_fxRoot, PrimitiveType.Cube, RandomRainPos(true), new Vector3(0.012f, 0.32f, 0.012f), m);
+                    var d = Part(_fxRoot, PrimitiveType.Cube, RandomRainPos(true), _snowing ? Vector3.one * 0.05f : new Vector3(0.012f, 0.32f, 0.012f), _snowing ? ModelFactory.Mat(0xF4F7FB) : m);
                     d.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     _rain.Add(d.transform);
                 }
@@ -298,7 +349,8 @@ namespace Loab.Game
                 if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
                 if (!on) continue;
                 var p = t.position;
-                p.y -= Time.deltaTime * 9f;
+                if (_snowing) { p.y -= Time.deltaTime * 1.1f; p.x += Mathf.Sin(Time.time * 1.3f + i) * Time.deltaTime * 0.3f; }
+                else p.y -= Time.deltaTime * 9f;
                 if (p.y < 0.05f) p = RandomRainPos(false);
                 t.position = p;
             }
@@ -792,6 +844,8 @@ namespace Loab.Game
         {
             if (_g == null) return;
             if (_festive != null) { bool winter = _g.S.Season == 1; if (_festive.gameObject.activeSelf != winter) _festive.gameObject.SetActive(winter); }
+            var cityWeek = Calendar.Today(_g.S)?.City;
+            foreach (var kv in _cityDress) if (kv.Value != null && kv.Value.gameObject.activeSelf != (kv.Key == cityWeek)) kv.Value.gameObject.SetActive(kv.Key == cityWeek);
             SyncStyle();
             SyncItems();
             var svc = _g.Phase == Phase.Service ? _g.Svc : null;

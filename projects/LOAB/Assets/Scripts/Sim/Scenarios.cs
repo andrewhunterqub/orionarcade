@@ -54,14 +54,14 @@ namespace Loab.Sim
             {
                 Id = "freshers", Name = "Freshers' Fortnight", Days = 14,
                 Blurb = "Term starts Monday and twenty thousand students are about to arrive. Cheap drinks, loud music, games and quizzes: get them through your door.",
-                GoalText = "Serve 80 students in a single night within 2 weeks",
+                GoalText = "Serve 72 students in a single night within 2 weeks",
                 Setup = s => { s.cash = 5000; s.awareness[(int)Seg.Students] = 0.35f; s.barName = "The Union Jack"; },
-                Won = g => g.S.history.Exists(h => h.segCounts.Count > 0 && h.segCounts[(int)Seg.Students] >= 80),
+                Won = g => g.S.history.Exists(h => h.segCounts.Count > 0 && h.segCounts[(int)Seg.Students] >= 72),
                 Progress = g =>
                 {
                     int best = 0;
                     foreach (var h in g.S.history) if (h.segCounts.Count > 0) best = Math.Max(best, h.segCounts[(int)Seg.Students]);
-                    return $"Best night: {best}/80 students";
+                    return $"Best night: {best}/72 students";
                 },
             },
             // ---- More scenarios (task P3) ------------------------------------------------------------------
@@ -130,15 +130,15 @@ namespace Loab.Sim
             {
                 Id = "quayside", Name = "Quayside", Days = 28, StartDay = 2 * 28, // spring, as the boats come back
                 Blurb = "A bare unit on the Old Harbour quay, rent to match, and the day-trippers are about to arrive. Tourists and couples are your crowd. Win them over before summer.",
-                GoalText = "Serve 130 tourists and couples in a single night, within 4 weeks",
+                GoalText = "Serve 125 tourists and couples in a single night, within 4 weeks",
                 Setup = s =>
                 {
                     var d = Content.District("harbour");
                     s.district = d.Id; s.floor = d.Floor; s.wall = d.Wall;
                     s.cash = 14000; s.reputation = 20; s.barName = "The Quayside";
                 },
-                Won = g => BestTouristsAndCouples(g) >= 130,
-                Progress = g => $"Best night: {BestTouristsAndCouples(g)}/130 tourists and couples",
+                Won = g => BestTouristsAndCouples(g) >= 125,
+                Progress = g => $"Best night: {BestTouristsAndCouples(g)}/125 tourists and couples",
             },
         };
 

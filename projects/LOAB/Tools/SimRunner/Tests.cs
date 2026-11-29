@@ -247,7 +247,7 @@ public static class Tests
         var g = Game.NewCareer(14, 1);
         g.S.day = 2 * 28 + 8; // the day before St Patrick's
         var up = Calendar.Upcoming(g.S, 3);
-        Assert(up.Count == 1 && up[0].def.Id == "st_patricks", "Upcoming didn't find St Patrick's Day");
+        Assert(up.Count >= 1 && up[0].def.Id == "st_patricks", "Upcoming didn't find St Patrick's Day");
         float normal = Economy.ExpectedTotal(g.S, g.V);
         g.S.day++;
         Assert(Calendar.Today(g.S)?.Id == "st_patricks", "St Patrick's isn't today");

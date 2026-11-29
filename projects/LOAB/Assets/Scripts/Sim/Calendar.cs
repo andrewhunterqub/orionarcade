@@ -14,6 +14,7 @@ namespace Loab.Sim
         public DrinkCat? Drink; public float DrinkBoost = 1f; // a drink people want more of tonight
         public int SuggestEvent = -1; // event kind that fits (0 quiz, 1 comedy, 2 open mic), -1 none
         public bool NeedsScreens;   // the boost for sports fans only applies if you have screens
+        public string City;         // city-wide week (stretch goal S8): "bunting", "pride" or "market" dresses the street
         public bool Contains(int dayOfYear) => dayOfYear / 28 == Season && dayOfYear % 28 >= From && dayOfYear % 28 <= To;
     }
 
@@ -33,11 +34,16 @@ namespace Loab.Sim
             // Autumn
             new CalendarDef { Id = "freshers", Name = "Freshers' Week", Season = 0, From = 0, To = 6, Footfall = 1f, SegBoost = Segs(1.45f, 1, 1, 1, 1.1f), SuggestEvent = 0,
                 Blurb = "Freshers' week: students are out in force, and they love a quiz." },
+            // City-wide weeks (stretch goal S8): longer, gentler than special nights, and the street dresses up.
+            new CalendarDef { Id = "beer_fest", Name = "City Beer Festival", Season = 0, From = 8, To = 14, Footfall = 1.04f, SegBoost = Segs(1, 1, 1.1f, 1.05f, 1, 1.08f), Drink = DrinkCat.Craft, DrinkBoost = 1.4f, City = "bunting",
+                Blurb = "The City Beer Festival: a week of tasting tents, and everyone wants a pint of something interesting." },
             new CalendarDef { Id = "halloween", Name = "Halloween", Season = 0, From = 20, To = 20, Footfall = 1.08f, SegBoost = Segs(1.25f, 1.05f, 1, 1, 1.35f), Drink = DrinkCat.Cocktail, DrinkBoost = 1.4f, SuggestEvent = 2,
                 Blurb = "Halloween: fancy dress, spooky cocktails and an open mic full of ghouls." },
             new CalendarDef { Id = "bonfire", Name = "Bonfire Night", Season = 0, From = 25, To = 25, Footfall = 1.1f, SegBoost = Segs(1, 1, 1.25f, 1, 1), Drink = DrinkCat.Hot, DrinkBoost = 1.8f,
                 Blurb = "Bonfire Night: locals drop in after the fireworks for something warm." },
             // Winter
+            new CalendarDef { Id = "xmas_markets", Name = "Christmas markets", Season = 1, From = 0, To = 13, Footfall = 1.05f, SegBoost = Segs(1, 1, 1.1f, 1, 1, 1, 1.3f, 1.1f), Drink = DrinkCat.Hot, DrinkBoost = 1.6f, City = "market",
+                Blurb = "The Christmas markets are up: stalls, mulled wine and crowds of shoppers looking for somewhere warm." },
             new CalendarDef { Id = "xmas_parties", Name = "Christmas party season", Season = 1, From = 14, To = 19, Footfall = 1.12f, SegBoost = Segs(1, 1.3f, 1.05f, 1, 1, 1.6f, 1.1f, 1f), Drink = DrinkCat.Wine, DrinkBoost = 1.3f,
                 Blurb = "Christmas party season: office parties book out tables. Expect big crowds." },
             new CalendarDef { Id = "xmas_eve", Name = "Christmas Eve", Season = 1, From = 20, To = 20, Footfall = 1.2f, SegBoost = Segs(0.8f, 1.05f, 1.35f, 1, 1), Drink = DrinkCat.Hot, DrinkBoost = 1.6f,
@@ -51,6 +57,8 @@ namespace Loab.Sim
                 Blurb = "Valentine's: couples want somewhere intimate. Booths and candles pay off." },
             new CalendarDef { Id = "st_patricks", Name = "St Patrick's Day", Season = 2, From = 9, To = 9, Footfall = 1.3f, SegBoost = Segs(1.1f, 1.05f, 1.2f, 1.05f, 1.05f), Drink = DrinkCat.Stout, DrinkBoost = 2.5f, SuggestEvent = 2,
                 Blurb = "St Patrick's Day: the stout will flow. Make sure you've plenty in." },
+            new CalendarDef { Id = "food_fest", Name = "Food & Drink Festival", Season = 2, From = 10, To = 16, Footfall = 1.06f, SegBoost = Segs(1, 1.2f, 1, 1, 1.1f, 1, 1.3f, 1.1f), Drink = DrinkCat.Cocktail, DrinkBoost = 1.25f, City = "bunting",
+                Blurb = "The Food & Drink Festival: street food on every corner and visitors hunting for the city's best bars." },
             new CalendarDef { Id = "easter", Name = "Easter weekend", Season = 2, From = 18, To = 20, Footfall = 1.12f, SegBoost = Segs(0.9f, 1, 1.25f, 1, 1),
                 Blurb = "Easter weekend: long lunches and families out in the evening." },
             new CalendarDef { Id = "may_bank", Name = "Bank holiday", Season = 2, From = 27, To = 27, Footfall = 1.2f, SegBoost = Segs(1.1f, 1.2f, 1.1f, 1, 1),
@@ -64,6 +72,10 @@ namespace Loab.Sim
                 Blurb = "Semi-final night! The whole street's watching." },
             new CalendarDef { Id = "tournament_4", Name = "The Big Tournament: final", Season = 3, From = 21, To = 21, Footfall = 1.25f, SegBoost = Segs(1.2f, 1.3f, 1.3f, 3f, 1.1f), NeedsScreens = true, SuggestEvent = 5, Drink = DrinkCat.Lager, DrinkBoost = 1.5f,
                 Blurb = "The final. If you've got screens, you'll be rammed." },
+            new CalendarDef { Id = "pride", Name = "Pride week", Season = 3, From = 10, To = 14, Footfall = 1.1f, SegBoost = Segs(1.2f, 1.1f, 1, 1, 1.4f, 1, 1.15f, 1.3f), Drink = DrinkCat.Cocktail, DrinkBoost = 1.3f, City = "pride",
+                Blurb = "Pride week: the parade goes past the door and the whole city's out celebrating." },
+            new CalendarDef { Id = "summer_fest", Name = "Summer Festival", Season = 3, From = 16, To = 20, Footfall = 1.08f, SegBoost = Segs(1.3f, 1, 1, 1, 1.15f, 1, 1.4f, 1), Drink = DrinkCat.Cider, DrinkBoost = 1.4f, City = "bunting",
+                Blurb = "The Summer Festival: music in the park all week, and the crowds spill out into the bars after." },
             new CalendarDef { Id = "solstice", Name = "Midsummer", Season = 3, From = 25, To = 25, Footfall = 1.12f, SegBoost = Segs(1.1f, 1, 1, 1, 1.4f), Drink = DrinkCat.Cider, DrinkBoost = 1.3f,
                 Blurb = "Midsummer: the longest evening of the year. Creatives come out to play." },
         };
