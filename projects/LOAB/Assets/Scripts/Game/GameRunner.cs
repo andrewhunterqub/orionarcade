@@ -76,7 +76,7 @@ namespace Loab.Game
         // =====================================================================================
 
         // Career, scenario and sandbox each get their own save slot, so trying one never wipes another.
-        public static string KeyFor(int mode) => mode == 0 ? SaveKey : mode == 2 ? "loab_save_scenario" : "loab_save_sandbox";
+        public static string KeyFor(int mode) => mode == 0 ? SaveKey : mode == 2 ? "loab_save_scenario" : mode == 3 ? "loab_save_daily" : "loab_save_sandbox";
         public int LastMode => PlayerPrefs.GetInt("loab_last_mode", 0);
         public bool HasSaveFor(int mode) => PlayerPrefs.HasKey(KeyFor(mode));
         public bool HasSave => HasSaveFor(LastMode);
@@ -121,6 +121,9 @@ namespace Loab.Game
             G = g;
             Load(g);
         }
+
+        /// Today's daily challenge (E8), by the UTC date so everyone plays the same night.
+        public void NewDaily() { var g = Sim.Game.NewDaily(DateTime.UtcNow.Date); G = g; Load(g); }
 
         public void NewSandbox() => Load(Sim.Game.NewSandbox((ulong)DateTime.Now.Ticks));
 

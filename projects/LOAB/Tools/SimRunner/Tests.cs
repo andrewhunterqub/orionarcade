@@ -65,6 +65,7 @@ public static class Tests
         Test("crises: each kind starts, resolves and reports (E7)", Crises);
         Test("mini-games: pint, shake and ID check scoring (E12)", MiniGames);
         Test("design your own drinks: quality, names, house beers, the drinks writer (E3)", DesignDrinks);
+        Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -1074,5 +1075,21 @@ public static class Tests
         Assert(reviewed > 0, "the drinks writer should review a selling creation within three weeks");
         Assert(g.S.reviews.Exists(r => r.author.StartsWith("Hamish Gill")), "the review should be on the Reviews tab");
         Check(g);
+    }
+
+    static void Daily()
+    {
+        var day = new DateTime(2026, 11, 29);
+        var a = Game.NewDaily(day); var b = Game.NewDaily(day);
+        Assert(Snapshot(a) == Snapshot(b), "the same day should give the same challenge");
+        var twists = new HashSet<int>(); var names = new HashSet<string>();
+        for (int i = 0; i < 30; i++) { var g = Game.NewDaily(day.AddDays(i)); twists.Add(g.S.GetFlag("daily_twist")); names.Add(g.S.barName); Assert(g.S.DayOfWeek == 4, "a Friday"); Assert(g.IsDaily && g.Scenario != null, "daily mode"); }
+        Assert(twists.Count >= 5 && names.Count >= 4, "a month of dailies should vary");
+        PlayDay(a, true, null, g => Assert(g.ScenarioJustEnded && g.S.scenarioResult == 1, "one night should end the challenge"));
+        PlayDay(b, true);
+        var na = a.S.history[a.S.history.Count - 1]; var nb = b.S.history[b.S.history.Count - 1];
+        Assert(Scenarios.DailyScore(na) == Scenarios.DailyScore(nb), "the same play should score the same");
+        Assert(Scenarios.DailyScore(na) > 0, $"a sensible night should score ({Scenarios.DailyScoreText(na)})");
+        Check(a);
     }
 }

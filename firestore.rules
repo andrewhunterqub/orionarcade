@@ -5,6 +5,10 @@ rules_version = '2';
 //
 // Each signed-in player can read, write and delete only their own saves:
 //   users/{uid}/games/{slug} = { save: bytes, compressed: bool, updatedAt: number, format: 1, savedAt: timestamp }
+//
+// Leaderboards (LOAB daily challenge): anyone can read; each signed-in player keeps one entry per
+// board, and it can only go up:
+//   leaderboards/{board}/scores/{uid} = { name: string, score: int, detail: string, at: timestamp }
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/games/{slug} {
@@ -20,6 +24,24 @@ service cloud.firestore {
         && request.resource.data.updatedAt is number
         && request.resource.data.format == 1
         && request.resource.data.savedAt == request.time;
+    }
+
+    function validScore() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'score', 'detail', 'at'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 24
+        && d.score is int && d.score >= 0 && d.score <= 10000000
+        && d.detail is string && d.detail.size() <= 200
+        && d.at == request.time;
+    }
+
+    match /leaderboards/{board}/scores/{uid} {
+      allow read: if board.matches('^[a-z0-9][a-z0-9-]{0,80}$');
+      allow create: if request.auth != null && request.auth.uid == uid
+        && board.matches('^[a-z0-9][a-z0-9-]{0,80}$') && validScore();
+      allow update: if request.auth != null && request.auth.uid == uid
+        && validScore() && request.resource.data.score > resource.data.score;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
   }
 }

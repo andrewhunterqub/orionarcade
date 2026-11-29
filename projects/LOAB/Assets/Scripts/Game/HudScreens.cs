@@ -86,6 +86,7 @@ namespace Loab.Game
             if (_run.LastMode != 0 && _run.HasSaveFor(0))
                 col.Add(Btn("Continue career", () => { if (!_run.Continue(0)) Flash("Couldn't load your career"); }, "title-btn"));
             col.Add(Btn("New career", () => ShowNewCareer(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
+            col.Add(Btn("Daily challenge", () => ShowDaily(), "title-btn"));
             col.Add(Btn("Scenarios", () => ShowScenarios(), "title-btn"));
             col.Add(Btn("Sandbox (unlimited cash)", () => _run.NewSandbox(), "title-btn"));
             col.Add(Btn("How to play", () => ShowHelp(true), "title-btn"));
@@ -163,6 +164,71 @@ namespace Loab.Game
             hard.Add(Lbl("Hardcore", "option-label")); hard.Add(Lbl("Impatient punters, rowdier nights, no mercy.", "option-detail"));
             m.Add(hard);
             m.Add(Btn("Back", () => ShowTitle(), "option"));
+        }
+
+        // ---- Daily challenge and leaderboard (E8) ----
+        string DailyBoard => Scenarios.DailyId(System.DateTime.UtcNow.Date);
+
+        void ShowDaily()
+        {
+            var def = Scenarios.Get(DailyBoard);
+            var m = Modal(def.Name, "A new night every day, the same for everyone. One Friday: make as much as you can and keep people happy.");
+            m.Add(Lbl(def.Blurb, "body"));
+            var goal = Lbl("Score: " + def.GoalText.Replace("Score as high as you can in one night: ", ""), "body");
+            goal.style.color = new Color(1f, 0.82f, 0.4f);
+            m.Add(goal);
+            m.Add(Btn("Play tonight's challenge", () => _run.NewDaily(), "btn-primary", "option"));
+            m.Add(Lbl("TODAY'S LEADERBOARD", "section"));
+            var board = El("col"); m.Add(board);
+            board.Add(Lbl("Loading...", "card-sub"));
+            LoabBoard.Fetch(DailyBoard, r => FillBoard(board, r));
+            m.Add(Btn("Back", () => ShowTitle(), "option"));
+        }
+
+        void FillBoard(VisualElement into, LoabBoard.Result r)
+        {
+            into.Clear();
+            if (r.error != null) { into.Add(Lbl(r.error, "card-sub")); return; }
+            if (r.top.Count == 0) { into.Add(Lbl("No scores yet today. Be the first!", "card-sub")); return; }
+            for (int i = 0; i < r.top.Count; i++)
+            {
+                var e = r.top[i];
+                var row = Row(Lbl($"{i + 1}.", "card-sub"), Lbl(e.name, e.me ? "card-title" : "body"), Spacer(), Lbl($"{e.score:#,0}", e.me ? "card-title" : "body"));
+                row.tooltip = e.detail;
+                into.Add(row);
+            }
+        }
+
+        VisualElement DailyResultCard(NightRecord n)
+        {
+            var c = El("card");
+            int score = Scenarios.DailyScore(n);
+            var head = Lbl($"TONIGHT'S SCORE: {score:#,0}", "big-num"); head.style.fontSize = 24; head.AddToClassList("good-text");
+            c.Add(head);
+            c.Add(Lbl(Scenarios.DailyScoreText(n), "card-sub"));
+            var board = El("col");
+            string detail = $"{G.S.barName}: £{n.profit:#,0} profit, {n.customers} customers, {n.satisfaction:0}% happy";
+            void Post()
+            {
+                board.Clear(); board.Add(Lbl("Posting your score...", "card-sub"));
+                LoabBoard.Submit(DailyBoard, score, detail, r =>
+                {
+                    FillBoard(board, r);
+                    if (r.error == null && r.best > score) board.Insert(0, Lbl($"Your best today is still {r.best:#,0}.", "card-sub"));
+                    else if (r.error == null) _run.Audio.Play("coin", 0.5f);
+                });
+            }
+            if (LoabBoard.SignedIn) Post();
+            else
+            {
+                board.Add(Lbl("Sign in to the arcade to put your score on today's leaderboard.", "card-sub"));
+                board.Add(Row(Btn("Sign in", () => LoabBoard.SignIn(), "btn-small"), Btn("I've signed in: post it", () => { if (LoabBoard.SignedIn) Post(); else Flash("Not signed in yet"); }, "btn-small")));
+                LoabBoard.Fetch(DailyBoard, r => { if (!LoabBoard.SignedIn) { var keep = new List<VisualElement>(board.Children()); FillBoard(board, r); foreach (var k in keep) board.Insert(0, k); } });
+            }
+            c.Add(Lbl("TODAY'S LEADERBOARD", "section"));
+            c.Add(board);
+            c.Add(Row(Btn("Back to title", () => { _run.NextDay(); ShowTitle(); }, "btn-small"), Btn("Try again", () => _run.NewDaily(), "btn-small")));
+            return c;
         }
 
         void ShowScenarios()
@@ -506,7 +572,8 @@ namespace Loab.Game
             m.Add(cols);
 
             var sc = G.Scenario;
-            if (sc != null && G.ScenarioJustEnded)
+            if (sc != null && G.ScenarioJustEnded && G.IsDaily) left.Add(DailyResultCard(n));
+            else if (sc != null && G.ScenarioJustEnded)
             {
                 var c = El("card");
                 bool won = s.scenarioResult == 1;

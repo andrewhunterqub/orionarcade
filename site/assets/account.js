@@ -137,6 +137,41 @@ export async function putCloudSave(slug, { bytes, compressed, updatedAt }) {
   });
 }
 
+// ---------------------------------------------------------------------------------------------
+// Shared leaderboards: leaderboards/{board}/scores/{uid}. Anyone can read; each signed-in player
+// keeps one entry per board, which only ever goes up (see firestore.rules).
+
+const BOARD_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
+
+function boardScores(board) {
+  if (!BOARD_ID.test(board)) throw new Error("Bad leaderboard name");
+  return fb.F.collection(fb.db, "leaderboards", board, "scores");
+}
+
+/** Submit a score; keeps the player's best. Resolves with { best }. */
+export async function submitScore(board, score, detail = "") {
+  await ready;
+  if (!fb || !user) throw new Error("Not signed in");
+  const { F } = fb;
+  const ref = F.doc(boardScores(board), user.uid);
+  const prev = await F.getDoc(ref);
+  const best = prev.exists() ? Number(prev.data().score) || 0 : -1;
+  score = Math.max(0, Math.min(10_000_000, Math.floor(Number(score) || 0)));
+  if (score <= best) return { best };
+  const name = (user.displayName || (user.email || "").split("@")[0] || "Player").slice(0, 24);
+  await F.setDoc(ref, { name, score, detail: String(detail).slice(0, 200), at: F.serverTimestamp() });
+  return { best: score };
+}
+
+/** The top n scores on a board, highest first. Works signed out. */
+export async function topScores(board, n = 10) {
+  await ready;
+  if (!fb) throw new Error("Leaderboards are unavailable");
+  const { F } = fb;
+  const snap = await F.getDocs(F.query(boardScores(board), F.orderBy("score", "desc"), F.limit(Math.min(50, n))));
+  return snap.docs.map((d) => ({ name: String(d.data().name || "Player"), score: Number(d.data().score) || 0, detail: String(d.data().detail || ""), me: Boolean(user && d.id === user.uid) }));
+}
+
 async function deleteAllCloudSaves() {
   const { F, db } = fb;
   const snap = await F.getDocs(F.collection(db, "users", user.uid, "games"));

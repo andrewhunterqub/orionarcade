@@ -491,5 +491,9 @@ function installApi(s) {
     keys: () => Object.keys(s.record.kv),
     /** Upload now instead of waiting (e.g. at a checkpoint). */
     flush: () => upload(s),
+    /** Leaderboards, namespaced to this game: board "daily-20261129" is stored as "<slug>-daily-20261129". */
+    submitScore: (board, score, detail) => account.submitScore(`${s.slug}-${board}`, score, detail),
+    topScores: (board, n) => account.topScores(`${s.slug}-${board}`, n),
+    signIn: () => account.openSignIn("Sign in to put your score on the leaderboard."),
   });
 }

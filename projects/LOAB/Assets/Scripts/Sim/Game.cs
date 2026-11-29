@@ -187,7 +187,21 @@ namespace Loab.Sim
             return g;
         }
 
-        public ScenarioDef Scenario => S.mode == 2 ? Scenarios.Get(S.scenario) : null;
+        /// Today's daily challenge (E8): the same seeded Friday night for everyone.
+        public static Game NewDaily(DateTime date)
+        {
+            string id = Scenarios.DailyId(date);
+            var def = Scenarios.Get(id);
+            var g = NewCareer((ulong)(date.Year * 10000 + date.Month * 100 + date.Day) * 7919UL + 3UL, 1);
+            g.S.mode = 3; g.S.scenario = id; g.S.day = def.StartDay;
+            def.Setup(g.S);
+            g.S.SetFlag("start_cash", (int)g.S.cash);
+            g.Recompute();
+            return g;
+        }
+
+        public ScenarioDef Scenario => S.mode == 2 || S.mode == 3 ? Scenarios.Get(S.scenario) : null;
+        public bool IsDaily => S.mode == 3;
         public int ScenarioDaysLeft => Scenario == null ? 0 : Math.Max(0, Scenario.Days - (S.day - Scenario.StartDay));
         /// Days played in the current scenario (scenarios can start mid-year, task P3).
         public int ScenarioDay => Scenario == null ? S.day : S.day - Scenario.StartDay;

@@ -158,6 +158,69 @@ namespace Loab.Sim
             return n;
         }
 
-        public static ScenarioDef Get(string id) => string.IsNullOrEmpty(id) ? null : All.Find(s => s.Id == id);
+        public static ScenarioDef Get(string id) => string.IsNullOrEmpty(id) ? null : id.StartsWith("daily-") ? Daily(id) : All.Find(s => s.Id == id);
+
+        // ---- The daily challenge (E8): one Friday night, the same for everyone that day ----------------
+        public static string DailyId(DateTime date) => $"daily-{date:yyyyMMdd}";
+        static readonly string[] DailyBars = { "The Lamplighter", "The Brass Monkey", "The Night Owl", "The Old Ferry", "The Copper Kettle", "The Last Tram", "The Foghorn", "The Gilded Pig" };
+        public static readonly string[] DailyTwists = { "critic", "hen", "stag", "inspector", "storm", "heatwave", "broke", "famous" };
+        static readonly string[] DailyTwistText =
+        {
+            "Fenella Crisp, the critic, is coming tonight.",
+            "A hen party of twelve has booked for 8pm.",
+            "A stag do is heading your way. Lock up the karaoke machine.",
+            "Word is the licensing inspector is doing the rounds.",
+            "A storm is rolling in. Who'll brave it?",
+            "A heatwave: everyone's thirsty, and the staff will wilt.",
+            "The bank account is nearly empty. Every penny counts.",
+            "You're the talk of the town: a big name and a bigger crowd.",
+        };
+
+        static readonly Dictionary<string, ScenarioDef> _daily = new Dictionary<string, ScenarioDef>();
+
+        public static ScenarioDef Daily(string id)
+        {
+            if (_daily.TryGetValue(id, out var cached)) return cached;
+            if (!DateTime.TryParseExact(id.Substring(6), "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var date)) return null;
+            var r = new Rng((ulong)(date.Year * 10000 + date.Month * 100 + date.Day) * 2654435761UL + 99UL);
+            int season = date.Month >= 9 && date.Month <= 11 ? 0 : date.Month == 12 || date.Month <= 2 ? 1 : date.Month <= 5 ? 2 : 3;
+            int startDay = season * 28 + Math.Min(3, (date.Day - 1) / 8) * 7 + 4; // a Friday
+            int twist = r.Range(0, DailyTwists.Length);
+            if (DailyTwists[twist] == "heatwave" && season != 3) twist = 4; // only summer gets a heatwave
+            string bar = DailyBars[r.Range(0, DailyBars.Length)];
+            float cash = 2500 + r.Range(0, 8) * 500, rep = 25 + r.Range(0, 7) * 5;
+            var def = new ScenarioDef
+            {
+                Id = id, Days = 1, StartDay = startDay,
+                Name = $"Daily challenge: {date:ddd d MMM}",
+                Blurb = $"{bar}, one Friday night. {DailyTwistText[twist]} Everyone plays the same night today; make the most of it.",
+                GoalText = "Score as high as you can in one night: profit, plus a bonus for happy customers",
+                Setup = s =>
+                {
+                    s.cash = cash; s.reputation = rep; s.barName = bar; s.pendingCard = null;
+                    s.weather = season == 3 ? "Sunny" : season == 1 ? "Cloudy" : "Mild";
+                    switch (DailyTwists[twist])
+                    {
+                        case "critic": s.SetFlag("critic", s.day + 1); break;
+                        case "hen": s.SetFlag("hen_day", s.day + 1); break;
+                        case "stag": s.SetFlag("hen_day", s.day + 1); s.SetFlag("stag", s.day + 1); break;
+                        case "inspector": s.SetFlag("inspector", s.day + 1); break;
+                        case "storm": s.weather = "Storm"; break;
+                        case "heatwave": s.weather = "Sunny"; break;
+                        case "broke": s.cash = 600; break;
+                        case "famous": s.reputation = Math.Min(80, rep + 30); for (int i = 0; i < s.awareness.Length; i++) s.awareness[i] = Math.Min(1f, s.awareness[i] + 0.15f); break;
+                    }
+                    s.SetFlag("daily_twist", twist + 1);
+                },
+                Won = g => g.S.history.Count > 0,
+                Progress = g => g.S.history.Count > 0 ? $"Score {DailyScore(g.S.history[g.S.history.Count - 1]):#,0}" : "One night: make it count",
+            };
+            _daily[id] = def;
+            return def;
+        }
+
+        /// The night's score: profit, plus up to 1,000 for happy customers, plus 5 a head.
+        public static int DailyScore(NightRecord n) => Math.Max(0, (int)Math.Round(n.profit + Math.Max(0, n.satisfaction - 40) * 20f + n.customers * 5));
+        public static string DailyScoreText(NightRecord n) => $"Profit £{n.profit:#,0}  +  happiness {Math.Max(0, n.satisfaction - 40) * 20f:#,0}  +  {n.customers} customers × 5";
     }
 }
