@@ -99,9 +99,15 @@ namespace Loab.Game
             _overlay.Add(col);
         }
 
-        const int NewsVersion = 5;
+        const int NewsVersion = 6;
         static readonly (string title, string text)[] News =
         {
+            ("Daily challenge", "A new Friday night every day, the same for everyone. Make the most of it and see how you rank on today's leaderboard (sign in to the arcade to post a score)."),
+            ("Things go wrong", "The inspector walks in, the cellar floods, the power cuts out, a keg bursts in the second half of the final. Decide fast: a candlelit acoustic set might be the best night you ever have."),
+            ("Hands on", "In rush hour, pull the perfect pint and shake cocktails on the beat. Work the door yourself and check IDs: get it right and trouble stays outside."),
+            ("Your own drinks", "Name your Cocktail Lab creations, see what your bartender thinks of a recipe, and brew house beers once you've built the microbrewery. The drinks writer will review them."),
+            ("Your street", "Shops open and close around you. As the street goes upmarket the crowds change and the rent goes up; the council and the regulars will have their say. See the Promote tab."),
+            ("Listen", "The crowd murmurs, then roars on a big night. Rain on the windows, thunder in a storm, glasses clinking at the bar."),
             ("Make it yours", "Paint any piece of furniture from a 16-colour chart (click it in the bar), lay a different floor around the bar, give the back wall a feature finish, and choose your sign and awning colours on the Promote tab. Six new floors and six new wall finishes too."),
             ("Rush hour", "When the queue gets long, hit RUSH HOUR and pour drinks yourself for 30 seconds. Pick the right one and they're served on the spot."),
             ("The bar across the road", "A rival opens in week four. It copies your look, undercuts your match nights and poaches unhappy staff. Fight back from the Promote tab."),
