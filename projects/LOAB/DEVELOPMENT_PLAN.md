@@ -243,6 +243,10 @@ In priority order:
 - [x] **Z6 · Aspect-ratio aware UI (S, owner request).** Scale by the tighter side; portrait layout for tablets held upright; check desktop, phone landscape and tablet portrait.
 - [x] **Z7 · What's new (S).** A title-screen "What's new" list of this weekend's features, flagged for returning players until they've read it.
 - [x] **Z8 · Winter decorations (S).** In winter only: a tree with baubles on the pavement and coloured bulbs strung from the lamp to the sign. Visual only.
+- [x] **Z9 · Paint any item (owner request).** 16-colour paint chart, £30 a coat; looks only.
+- [x] **Z10 · More finishes.** 6 more floors and 6 more walls (13 of each).
+- [ ] **Z11 · Zones.** A second floor finish around the bar and a feature wall.
+- [ ] **Z12 · Frontage.** Sign board colours and an awning colour.
 
 ### Phase 6: stretch goals (owner picked Sat 28 Nov 23:05: rival bars, regulars with stories, hands-on rush hour, live music, city-wide seasons, the ceremony)
 
@@ -483,3 +487,4 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 | Sun 29 Nov 05:52 | Handover | Handover draft updated for the 6 stretch goals, 53 tests, balance 13/15 (and why) and the new QA links. | n/a | No |
 | Sun 29 Nov 08:20 | Health check | Sunday baseline: **53/53** tests; **balance 13/15** (week-12 Standard cash £36.1k and the pricing band, both known); year-long soaks: Relaxed and Standard 0/5 bankrupt, Hardcore 1/5; second-bar districts spread 1.17× (OK). No regressions from the stretch goals. | full suite | No |
 | Sun 29 Nov 09:00 | Phone QA + polish | Phone check (iPhone 13 landscape, `?qa=awards`): the awards invitation and the full ceremony fit, and the long modal scrolls. **Fixed:** detail text on highlighted (orange) option buttons ("Put on your best shirt...", "Standard: the intended challenge...") was pale on orange and nearly unreadable, so `.btn-primary .option-detail` is now dark brown. The `mobile.cjs` QA script takes a `QA=` environment variable for the `qa=` links. | Live Playwright (phone) | Yes (CI, stylesheet) |
+| Sun 29 Nov 09:35 | Z9 + Z10 Customisation | **The owner asked for all four customisation items.** **Z9 Paint any item:** `PlacedItem.tint` (0 = original). The selected-item panel has a PAINT row: "as it came" plus a 16-colour chart (woods, neutrals, navy, teal, greens, gold, orange, red, purple, pink); £30 a coat (free in sandbox). The model is rebuilt with the painted main colour (`ItemDef.Painted`); vibe and stats unchanged. **Z10 More finishes:** floors Terrazzo, Victorian Tiles, Slate Flags, Cosmic Carpet, Reclaimed Scaffold Boards and Marble Check; walls Gold Damask Wallpaper, Glazed Green Tiles, Whitewashed Brick, Street-Art Mural, Dark Oak Panelling and Peacock Teal, each with vibe and theme tags (13 floors and 13 walls). | 53/53, UnityCheck 0 errors | Yes (CI) |

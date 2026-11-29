@@ -12,6 +12,7 @@ namespace Loab.Sim
         public string id;
         public int x, y, rot; // rot 0..3, footprint swaps W/H on odd rotations
         public float wear;    // 0 = new, 100 = knackered
+        public uint tint;     // painted colour (0 = as it came); owner request: make the place your own
     }
 
     [Serializable]

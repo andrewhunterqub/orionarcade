@@ -664,6 +664,7 @@ namespace Loab.Game
         }
 
         readonly Dictionary<int, int> _wearBand = new Dictionary<int, int>();
+        readonly Dictionary<int, uint> _itemTint = new Dictionary<int, uint>(); // painted colour each model was built with
         static MaterialPropertyBlock _mpb;
 
         /// <summary>Worn furniture looks faded and a bit grubby (visual brief 8: simplified wear cues, not grime).</summary>
@@ -700,6 +701,13 @@ namespace Loab.Game
                 seen.Add(it.uid);
                 string key = $"{it.id}:{it.x}:{it.y}:{it.rot}";
                 int wearBand = it.wear >= 70 ? 2 : it.wear >= 45 ? 1 : 0;
+                // A repaint rebuilds the model in its new colour.
+                if (_items.TryGetValue(it.uid, out var painted) && (!_itemTint.TryGetValue(it.uid, out uint tt) || tt != it.tint))
+                {
+                    foreach (var l in painted.GetComponentsInChildren<Light>()) _lights.Remove(l);
+                    ModelFactory.DestroyModel(painted);
+                    _items.Remove(it.uid); _itemKey.Remove(it.uid); _wearBand.Remove(it.uid);
+                }
                 if (_items.TryGetValue(it.uid, out var go))
                 {
                     if (!_wearBand.TryGetValue(it.uid, out int wb) || wb != wearBand) ApplyWear(go, wearBand, it.uid);
@@ -711,7 +719,8 @@ namespace Loab.Game
                     continue;
                 }
                 var d = Content.Item(it.id);
-                go = ModelFactory.Build(d);
+                go = ModelFactory.Build(it.tint != 0 ? d.Painted(it.tint) : d);
+                _itemTint[it.uid] = it.tint;
                 go.transform.SetParent(_itemRoot);
                 go.transform.position = ItemCentre(it);
                 go.transform.rotation = Quaternion.Euler(0, 90f * it.rot, 0);

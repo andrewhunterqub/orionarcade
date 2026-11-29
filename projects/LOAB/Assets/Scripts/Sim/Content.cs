@@ -30,6 +30,8 @@ namespace Loab.Sim
 
     public sealed class ItemDef
     {
+        /// A copy with its main colour painted (looks only; the item plays the same).
+        public ItemDef Painted(uint color) { var c = (ItemDef)MemberwiseClone(); c.Color = color; return c; }
         public string Id, Name, Model, Blurb;
         public ItemFn Fn;
         public int W, H, Cost, Capacity, Comfort, Ent, UnlockRep;
@@ -133,6 +135,13 @@ namespace Loab.Sim
 
     public static class Content
     {
+        /// The paint chart for furniture and decor: woods, neutrals, deep and bright colours.
+        public static readonly uint[] Paints =
+        {
+            0x2b1d14, 0x6b4226, 0xA8573A, 0xC9A26B, 0xF5F1E8, 0x8C8C8C, 0x222222, 0x1f3b5c,
+            0x2a9d8f, 0x3D8A7A, 0x6CC070, 0xFFD166, 0xF4A261, 0xE63946, 0x9B5DE5, 0xE5989B,
+        };
+        public const int PaintCost = 30;
         // Districts for a second bar. Segment order: students, young pros, locals, sports, creatives,
         // after-work, tourists, couples.
         public static readonly List<DistrictDef> Districts = new List<DistrictDef>
@@ -419,6 +428,13 @@ namespace Loab.Sim
             Floors.Add(new StyleDef { Id = "carpet", Name = "Plush Carpet", Cost = 1000, Vibe = V(-3, 3, -3, 5, 0), Themes = T("speakeasy", "lounge"), Color = 0x6a1e2a, Color2 = 0x601a26 });
             Floors.Add(new StyleDef { Id = "parquet", Name = "Herringbone Parquet", Cost = 1400, Vibe = V(-2, 7, -2, 4, 1), Themes = T("lounge"), Color = 0x7a4a2a, Color2 = 0x6a3f22 });
             Floors.Add(new StyleDef { Id = "sticky", Name = "Sticky Carpet", Cost = 300, Vibe = V(1, -8, -4, 1, 4), Themes = T("dive", "pub"), Color = 0x5a2a4a, Color2 = 0x4e2440 });
+            // More finishes (owner request: make the place your own).
+            Floors.Add(new StyleDef { Id = "terrazzo", Name = "Terrazzo", Cost = 1300, Vibe = V(1, 5, 6, -1, 2), Themes = T("lounge", "craft"), Color = 0xd9d2c5, Color2 = 0xcfc6b8 });
+            Floors.Add(new StyleDef { Id = "victorian", Name = "Victorian Tiles", Cost = 1100, Vibe = V(0, 4, -6, 2, 2), Themes = T("pub", "speakeasy"), Color = 0x2f5d50, Color2 = 0xe8e0cf });
+            Floors.Add(new StyleDef { Id = "slate", Name = "Slate Flags", Cost = 1000, Vibe = V(-1, 3, -2, 1, 0), Themes = T("pub", "craft"), Color = 0x4a4f55, Color2 = 0x41464c });
+            Floors.Add(new StyleDef { Id = "cosmic", Name = "Cosmic Carpet", Cost = 600, Vibe = V(5, -3, 3, -1, 8), Themes = T("arcade"), Color = 0x1a1240, Color2 = 0x2a1f63 });
+            Floors.Add(new StyleDef { Id = "scaffold", Name = "Reclaimed Scaffold Boards", Cost = 700, Vibe = V(1, -2, 2, 0, 3), Themes = T("craft", "dive"), Color = 0x8a7356, Color2 = 0x7d6849 });
+            Floors.Add(new StyleDef { Id = "marble", Name = "Marble Check", Cost = 2200, Vibe = V(-1, 9, 1, 1, 1), Themes = T("speakeasy", "lounge"), Color = 0xeeeeea, Color2 = 0x2b2b2b });
 
             Walls.Add(new StyleDef { Id = "cream", Name = "Peach Plaster", Cost = 0, Vibe = V(0, -4, -3, 0, 0), Themes = T("pub", "dive"), Color = 0xF2B38A });
             Walls.Add(new StyleDef { Id = "panelling", Name = "Terracotta Panelling", Cost = 1500, Vibe = V(-2, 5, -4, 5, 0), Themes = T("pub", "speakeasy"), Color = 0xD98A63 });
@@ -427,6 +443,12 @@ namespace Loab.Sim
             Walls.Add(new StyleDef { Id = "pink", Name = "Hot Pink & Neon", Cost = 700, Vibe = V(6, -1, 4, -2, 7), Themes = T("arcade", "dive"), Color = 0xc2185b });
             Walls.Add(new StyleDef { Id = "plum", Name = "Velvet Plum", Cost = 900, Vibe = V(-3, 6, 0, 6, 2), Themes = T("lounge"), Color = 0x4a1f3d });
             Walls.Add(new StyleDef { Id = "navy", Name = "Club Navy", Cost = 700, Vibe = V(3, 1, 2, -1, -1), Themes = T("sports"), Color = 0x1d3557 });
+            Walls.Add(new StyleDef { Id = "damask", Name = "Gold Damask Wallpaper", Cost = 1200, Vibe = V(-2, 7, -5, 5, 3), Themes = T("speakeasy", "lounge"), Color = 0x6b4f1d });
+            Walls.Add(new StyleDef { Id = "tiles", Name = "Glazed Green Tiles", Cost = 1300, Vibe = V(0, 4, -5, 2, 2), Themes = T("pub"), Color = 0x2f6b55 });
+            Walls.Add(new StyleDef { Id = "whitewash", Name = "Whitewashed Brick", Cost = 900, Vibe = V(1, 2, 3, -2, 0), Themes = T("craft", "sports"), Color = 0xe8e2d6 });
+            Walls.Add(new StyleDef { Id = "mural", Name = "Street-Art Mural", Cost = 1100, Vibe = V(5, -2, 5, -1, 9), Themes = T("arcade", "dive"), Color = 0x3a86ff });
+            Walls.Add(new StyleDef { Id = "darkoak", Name = "Dark Oak Panelling", Cost = 1600, Vibe = V(-3, 6, -6, 6, 0), Themes = T("pub", "speakeasy"), Color = 0x4a2e1a });
+            Walls.Add(new StyleDef { Id = "teal", Name = "Peacock Teal", Cost = 700, Vibe = V(-1, 5, 2, 3, 4), Themes = T("lounge"), Color = 0x0f5c63 });
 
             // ---- Music ------------------------------------------------------------------------------
             //                                                                          Stu   YP    Loc   Spt   Cre

@@ -191,6 +191,27 @@ namespace Loab.Game
                 Btn("Rotate (R)", () => _run.RotateSelectedOrGhost()),
                 Btn($"Sell (+{Money(G.SellValue(it))})", () => _run.SellSelected(), "btn-bad"),
                 Btn("Close", () => { _run.ClearInteraction(); MarkDirty(); })));
+            // Paint it (owner request: make the place uniquely yours). Looks only.
+            p.Add(Lbl($"PAINT ({Money(Content.PaintCost)} a coat)", "section"));
+            var paints = Row(); paints.AddToClassList("wrap");
+            void Swatch(uint c, string tip)
+            {
+                var sw = new VisualElement { tooltip = tip };
+                sw.style.width = 26; sw.style.height = 26; sw.style.marginRight = 4; sw.style.marginBottom = 4;
+                sw.style.borderTopLeftRadius = sw.style.borderTopRightRadius = sw.style.borderBottomLeftRadius = sw.style.borderBottomRightRadius = 13;
+                sw.style.backgroundColor = Col(c == 0 ? d.Color : c);
+                bool cur = it.tint == c;
+                float bw = cur ? 3 : 1;
+                sw.style.borderTopWidth = sw.style.borderBottomWidth = sw.style.borderLeftWidth = sw.style.borderRightWidth = bw;
+                var bc = cur ? Col(0xffd166) : new Color(1, 1, 1, 0.3f);
+                sw.style.borderTopColor = sw.style.borderBottomColor = sw.style.borderLeftColor = sw.style.borderRightColor = bc;
+                uint cc = c;
+                sw.RegisterCallback<ClickEvent>(_ => { var e = G.PaintItem(it.uid, cc); if (e != null) Flash(e); else { _run.Audio.Play("place"); MarkDirty(); } });
+                paints.Add(sw);
+            }
+            Swatch(0, "As it came");
+            foreach (var c in Content.Paints) Swatch(c, "Paint it");
+            p.Add(paints);
             p.Add(Lbl("VIBE CONTRIBUTION", "section"));
             for (int a = 0; a < Axis.Count; a++)
             {

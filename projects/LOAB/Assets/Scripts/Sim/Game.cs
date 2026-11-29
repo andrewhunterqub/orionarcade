@@ -652,6 +652,19 @@ namespace Loab.Sim
             return null;
         }
 
+        /// Paint a placed item (0 = back to its original colours). Looks only.
+        public string PaintItem(int uid, uint tint)
+        {
+            var it = S.Item(uid);
+            if (it == null) return Fail("Nothing to paint");
+            if (it.tint == tint) return null;
+            if (tint != 0 && S.cash < Content.PaintCost && S.difficulty > 0 && S.mode != 1) return Fail("Not enough cash for paint");
+            if (tint != 0 && S.mode != 1) Spend(Content.PaintCost, "Paint");
+            it.tint = tint;
+            Changed?.Invoke();
+            return null;
+        }
+
         public string BuyGardenHeaters()
         {
             if (!S.garden) return Fail("Build the beer garden first");
