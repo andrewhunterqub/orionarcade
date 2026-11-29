@@ -422,6 +422,23 @@ namespace Loab.Game
             var st = Lbl(status, "card-sub");
             if (tier > 0 && chefs == 0) st.AddToClassList("bad-text");
             c.Add(st);
+            if (tier > 0)
+            {
+                // Prep and produce (F4).
+                bool auto = G.S.prepCovers < 0;
+                int covers = Food.CoversTonight(G.S);
+                var prep = Row(Lbl("Prep for", "slider-label"),
+                    Btn("-", () => { G.SetPrepCovers(Math.Max(0, Food.CoversTonight(G.S) - 5)); MarkDirty(); }, "btn-small"),
+                    Lbl($"{covers} plates", "price"),
+                    Btn("+", () => { G.SetPrepCovers(Food.CoversTonight(G.S) + 5); MarkDirty(); }, "btn-small"),
+                    Toggle(auto ? "Auto" : "Auto (off)", auto, () => { G.SetPrepCovers(auto ? Food.SuggestedCovers(G.S) : -1); MarkDirty(); }));
+                prep.tooltip = $"Fresh food is prepped each morning. Run out and hot food is off for the night; prep too much and it's thrown away (about £{Food.WastePerPortion(G.S):0.00} a plate). Auto suggests {Food.SuggestedCovers(G.S)} tonight from recent demand.";
+                c.Add(prep);
+                var prod = Row(Lbl("Ingredients", "slider-label"));
+                for (int i = 0; i < 3; i++) { int k = i; prod.Add(Toggle(Food.ProduceNames[i], G.S.produce == i, () => { G.SetProduce(k); MarkDirty(); })); }
+                c.Add(prod);
+                c.Add(Lbl(Food.ProduceBlurb[Math.Max(0, Math.Min(2, G.S.produce))], "hint"));
+            }
             var last = G.LastNight;
             Course? lastCourse = null;
             foreach (var f in G.S.food)

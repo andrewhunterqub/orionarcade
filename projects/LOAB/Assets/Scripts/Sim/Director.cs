@@ -197,6 +197,19 @@ namespace Loab.Sim
                     Opt("Candlelit opening", "Open an hour late by candlelight. Couples love it; everyone else is confused.", g => { g.S.SetFlag("late_open", g.S.day + 1); g.S.awareness[(int)Seg.Couples] += 0.03f; }),
                 },
             });
+            // ---- Dining (Phase 8, F5): a restaurant critic ----
+            Cards.Add(new CardDef
+            {
+                Id = "food_critic", Title = "A table for one", Art = "phone", Weight = 1.4f,
+                Text = "Marguerite Bell, who writes the city's restaurant column, wants a table tonight. She doesn't do drinks reviews. She's here for the food.",
+                When = s => Food.Tier(s) > 0 && s.staff.Exists(m => m.role == Roles.Chef) && s.coversAvg >= 8 && s.day - s.GetFlag("food_critic_last") > 35,
+                Options =
+                {
+                    Opt("Book her the best table", "Tonight's food will be judged in print. Make sure the chef's on.", g => { g.S.SetFlag("food_critic", g.S.day + 1); g.S.SetFlag("food_critic_last", g.S.day); }),
+                    Opt("Sorry, we're fully booked", "No review this time.", g => g.S.SetFlag("food_critic_last", g.S.day)),
+                },
+            });
+
             // ---- The living neighbourhood (E4): the council and the locals have their say ----
             Cards.Add(new CardDef
             {

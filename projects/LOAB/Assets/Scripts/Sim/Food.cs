@@ -45,6 +45,23 @@ namespace Loab.Sim
         /// Hot dishes on the menu at once.
         public static int MaxHot(GameState s) => Tier(s) == 2 ? 14 : Tier(s) == 1 ? 6 : 0;
 
+        // ---- Prep and produce (F4) ----
+        public static readonly string[] ProduceNames = { "Basic", "Local", "Premium" };
+        public static readonly float[] ProduceCost = { 0.85f, 1f, 1.3f };
+        public static readonly float[] ProduceQuality = { -7f, 0f, 7f };
+        public static readonly string[] ProduceBlurb = { "Cash and carry: cheaper, and it shows.", "A local butcher and grocer: the sensible choice.", "Heritage veg and dry-aged beef: costs more, tastes it." };
+        /// Suggested hot portions to prep tonight, from recent demand (busier at weekends).
+        public static int SuggestedCovers(GameState s)
+        {
+            float b = s.coversAvg > 0 ? s.coversAvg : 12;
+            if (s.DayOfWeek >= 4) b *= 1.3f;
+            if (s.DayOfWeek == 6 && Tier(s) == 2) b *= 1.2f; // roast day
+            return Math.Max(6, (int)Math.Ceiling(b * 1.15f + 4));
+        }
+        public static int CoversTonight(GameState s) => s.prepCovers < 0 ? SuggestedCovers(s) : s.prepCovers;
+        /// What a prepped-but-unsold portion costs you (about half can't be saved for tomorrow).
+        public static float WastePerPortion(GameState s) => 2.0f * ProduceCost[Math.Max(0, Math.Min(2, s.produce))] * Economy.CostMult(s);
+
         /// How likely each crowd is to eat at all, at the peak of the evening (order of Content.Segments).
         public static readonly float[] Appetite = { 0.28f, 0.5f, 0.42f, 0.45f, 0.38f, 0.55f, 0.62f, 0.7f };
 

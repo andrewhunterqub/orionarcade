@@ -393,6 +393,9 @@ namespace Loab.Sim
             return null;
         }
 
+        public void SetPrepCovers(int n) { S.prepCovers = n < 0 ? -1 : Math.Max(0, Math.Min(400, n)); Changed?.Invoke(); }
+        public void SetProduce(int tier) { S.produce = Math.Max(0, Math.Min(2, tier)); Changed?.Invoke(); }
+
         public string ToggleMenu(string id)
         {
             var m = S.Menu(id);
@@ -1188,6 +1191,26 @@ namespace Loab.Sim
             if (sigSold > 0)
             {
                 S.SetFlag("sig_sold", S.GetFlag("sig_sold") + sigSold);
+            }
+            // Food's reputation (Phase 8, F5): loved plates add up to a "Great Food" tag; the critic judges tonight's kitchen.
+            if (svc != null)
+            {
+                int loved = svc.NoteCounts[(int)Note.LovedFood];
+                if (loved > 0) S.SetFlag("food_loved", S.GetFlag("food_loved") + loved);
+                if (S.GetFlag("food_loved") >= 150 && !S.tags.Contains("Great Food")) { AddTag("Great Food"); rec.moments.Add("People are talking about your food. Couples and tourists are booking tables."); }
+                if (S.GetFlag("food_critic") == S.day + 1)
+                {
+                    float q = svc.Covers == 0 ? 20 : svc.AvgFoodQuality - (svc.Covers > 0 ? svc.PlatesCold * 30f / svc.Covers : 0);
+                    int stars = q >= 80 ? 5 : q >= 68 ? 4 : q >= 55 ? 3 : q >= 40 ? 2 : 1;
+                    string txt = svc.Covers == 0 ? "I came for dinner. There was no dinner. Extraordinary." : stars == 5 ? $"I would cross the city for the food at {S.barName}. I may move closer." : stars == 4 ? $"Unpretentious, generous, properly cooked. {S.barName} is a pub that takes its kitchen seriously."
+                        : stars == 3 ? "Perfectly decent pub grub. You won't regret it; you won't remember it." : stars == 2 ? "The kitchen tries. The plate, sadly, does not." : "I have eaten better at a motorway services, and I have eaten at a lot of them.";
+                    S.reputation += (stars - 3) * 3f;
+                    if (stars >= 4) { S.awareness[(int)Seg.Couples] = Math.Min(1f, S.awareness[(int)Seg.Couples] + 0.03f * (stars - 3)); S.awareness[(int)Seg.Tourists] = Math.Min(1f, S.awareness[(int)Seg.Tourists] + 0.02f * (stars - 3)); }
+                    if (stars == 5) AddTag("Great Food");
+                    var crv = new Review { day = S.day, stars = stars, author = "Marguerite Bell (restaurant critic)", segment = "Critic", text = txt };
+                    rec.reviews.Insert(0, crv); S.reviews.Insert(0, crv); S.reviewCount++;
+                    rec.moments.Insert(0, $"Marguerite Bell reviewed the food: {stars} star{(stars == 1 ? "" : "s")}. \"{txt}\"");
+                }
                 if (S.GetFlag("sig_sold") >= 120 && !S.tags.Contains("Signature Cocktails")) { AddTag("Signature Cocktails"); rec.moments.Add("People are coming in just for your signature cocktails."); }
             }
 

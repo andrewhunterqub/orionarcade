@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("dining: prep runs out or goes to waste, produce matters, the restaurant critic (F4, F5)", FoodPrep);
         Test("dining: snacks from night one, a kitchen and chef cook, plates reach tables, the money adds up (Phase 8)", Dining);
 
         Console.WriteLine();
@@ -1173,6 +1174,46 @@ public static class Tests
         Assert(Math.Abs(n.takings - n.costs - n.profit) < 1f, "the night's money adds up");
         var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
         Assert(Food.Entry(copy.S, "burger").onMenu && copy.S.galley, "the menu survives save and load");
+        Check(g);
+    }
+
+    static Game KitchenGame(ulong seed)
+    {
+        var g = Game.NewCareer(seed, 1);
+        PlayDay(g, true);
+        g.S.cash = 50000; g.S.reputation = 30; g.BuyPrestige("galley");
+        foreach (var id in new[] { "burger", "fish_chips", "pie", "loaded_fries", "wings", "curry" }) g.ToggleDish(id);
+        var a = g.S.applicants[0]; a.role = Roles.Chef; g.Hire(a.uid);
+        var f = g.S.applicants[0]; f.role = Roles.Floor; g.Hire(f.uid);
+        return g;
+    }
+
+    static void FoodPrep()
+    {
+        var g = KitchenGame(51);
+        g.SetPrepCovers(2);
+        int covers = 0; float waste = -1;
+        PlayDay(g, false, (game, t) => { if (game.Svc.Finished) covers = game.Svc.Covers; });
+        Assert(covers <= 2, $"only 2 plates prepped, {covers} served");
+        Assert(g.S.food.Exists(x => x.missedTonight > 0) || covers < 2, "people should miss out when the kitchen runs out");
+        g.SetPrepCovers(80);
+        PlayDay(g, false, (game, t) => { if (game.Svc.Finished) waste = game.Svc.FoodWaste; });
+        Assert(waste > 0, "over-prepping should waste food");
+        g.SetPrepCovers(-1);
+        Assert(Food.CoversTonight(g.S) == Food.SuggestedCovers(g.S) && g.S.coversAvg > 0, "auto prep follows demand");
+        // Premium produce makes better plates than basic.
+        float qb = 0, qp = 0;
+        for (int k = 0; k < 2; k++)
+        {
+            var h = KitchenGame(61); h.SetProduce(k == 0 ? 0 : 2);
+            float q = 0; for (int d = 0; d < 3; d++) PlayDay(h, false, (game, t) => { if (game.Svc.Finished && game.Svc.Covers > 0) q += game.Svc.AvgFoodQuality; });
+            if (k == 0) qb = q; else qp = q;
+        }
+        Assert(qp > qb, $"premium produce should taste better ({qp:0} vs {qb:0})");
+        // The critic.
+        g.S.SetFlag("food_critic", g.S.day + 1);
+        PlayDay(g, false);
+        Assert(g.S.reviews.Exists(r => r.author.StartsWith("Marguerite Bell")), "the restaurant critic should publish");
         Check(g);
     }
 }

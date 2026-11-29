@@ -34,8 +34,12 @@ namespace Loab.Sim
             foreach (var m in S.staff)
                 if (m.role == Roles.Chef && !m.OffOn(S.DayOfWeek)) Chefs.Add(m);
             if (Chefs.Count == 0 && Food.OnMenuHot(S) > 0) Say("No chef on tonight: hot food is off. Bar snacks only.", 2);
+            _portions = Chefs.Count > 0 && Food.OnMenuHot(S) > 0 ? Food.CoversTonight(S) : 0;
         }
 
+        int _portions, _hotWanted;
+        public int PortionsLeft => Math.Max(0, _portions - Covers);
+        public float FoodWaste;
         public bool KitchenOpen => Chefs.Count > 0 && Food.Tier(S) > 0 && T < LastOrdersAt - 30;
 
         /// How hungry people are at this point in the evening: dinner peaks 7–8.30pm, a late snack after the pub.
@@ -73,8 +77,20 @@ namespace Loab.Sim
             int i = R.WeightedIndex(weights);
             if (i < 0) return;
             var fe = options[i]; var dish = Food.Dish(fe.id);
+            if (dish.Hot)
+            {
+                _hotWanted++;
+                if (Covers >= _portions)
+                {
+                    fe.missedTonight++; c.Mark(Note.OutOfStock);
+                    if (Covers == _portions) { Say("The kitchen's run out of food for tonight! Prep more tomorrow (Drinks tab).", 2); _portions--; }
+                    return;
+                }
+            }
+            float pc = Food.ProduceCost[Math.Max(0, Math.Min(2, S.produce))];
             c.spent += fe.price; FoodTakings += fe.price; Takings += fe.price;
-            FoodCogs += dish.Cost * Economy.CostMult(S); Cogs += dish.Cost * Economy.CostMult(S);
+            float cost = dish.Cost * Economy.CostMult(S) * (dish.Hot ? pc : 1f);
+            FoodCogs += cost; Cogs += cost;
             fe.soldTonight++;
             if (!dish.Hot)
             {
@@ -98,6 +114,7 @@ namespace Loab.Sim
             q += (CleanlinessNow - 65f) * 0.15f;
             if (d.Season >= 0 && d.Season == S.Season) q += 4;
             if (Food.Tier(S) == 2) q += 3; // a proper kitchen
+            q += Food.ProduceQuality[Math.Max(0, Math.Min(2, S.produce))];
             return Math.Max(10, Math.Min(98, q));
         }
 
@@ -185,6 +202,17 @@ namespace Loab.Sim
             }
             if (c.foodState == 1 && T - c.foodOrderedAt > LongWaitForFood) return -3; // where's my food?
             return 0;
+        }
+
+        /// After closing: throw away what wasn't sold, and learn how much to prep next time.
+        void FoodWrap()
+        {
+            if (_portions <= 0 && _hotWanted == 0) return;
+            int unsold = Math.Max(0, _portions - Covers);
+            FoodWaste = unsold * Food.WastePerPortion(S);
+            if (FoodWaste > 0) { FoodCogs += FoodWaste; Cogs += FoodWaste; }
+            S.coversAvg = S.coversAvg <= 0 ? _hotWanted : S.coversAvg * 0.6f + _hotWanted * 0.4f;
+            if (unsold >= 8) Moments.Add($"{unsold} prepped portions went in the bin (£{FoodWaste:0}). Prep a bit less (Drinks tab), or leave it on Auto.");
         }
 
         /// A customer is leaving: food they never got is a complaint (they paid for it).

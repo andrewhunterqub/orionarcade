@@ -108,6 +108,7 @@ namespace Loab.Sim
         /// End of night: letting underage drinkers in can come back to bite you.
         void DoorConsequences()
         {
+            FoodWrap();
             if (Covers + SnacksSold > 0)
                 Moments.Add(Covers > 0
                     ? $"The kitchen sent out {Covers} plate{(Covers == 1 ? "" : "s")} (average {AvgFoodQuality:0}/100)" + (SnacksSold > 0 ? $" and you sold {SnacksSold} bar snack{(SnacksSold == 1 ? "" : "s")}" : "") + $": £{FoodTakings:#,0} of food." + (PlatesCold > 0 ? $" {PlatesCold} went cold on the pass." : "") + (FoodWalkouts > 0 ? $" {FoodWalkouts} left before their food came." : "")
