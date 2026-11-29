@@ -24,8 +24,8 @@ namespace Loab.Sim
         public const int DoorShiftsPerNight = 3;
         public int DoorShifts;
 
-        /// Tonight's date on the ID-check calendar: the career starts on 1 March 2026.
-        public DateTime Today => new DateTime(2026, 3, 1).AddDays(S.day);
+        /// Tonight's date on the ID-check calendar: the career starts on Monday 7 September 2026 (autumn, like the game).
+        public DateTime Today => new DateTime(2026, 9, 7).AddDays(S.day);
 
         // ---- The perfect pint: the glass fills while you hold; let go with the head just right ----
         public const float PintSweetLow = 0.88f, PintSweetHigh = 0.97f;

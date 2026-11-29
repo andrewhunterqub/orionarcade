@@ -188,9 +188,9 @@
 .ar-wide .mentor { left: 30%; }
 /* Hands-on rush hour (stretch goal S5): the pouring panel sits above the action buttons. */
 .rush { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; width: 460px; padding: 10px; align-items: center; border-color: rgb(255, 209, 102); border-width: 2px; }
-.crisis { position: absolute; left: 50%; top: 64px; translate: -50% 0; width: 560px; padding: 12px; align-items: center; border-color: rgb(255, 107, 107); border-width: 2px; }
+.crisis { position: absolute; left: 50%; top: 64px; translate: -50% 0; width: 590px; padding: 12px; align-items: center; border-color: rgb(255, 107, 107); border-width: 2px; }
 .crisis .body { white-space: normal; -unity-text-align: middle-center; margin-bottom: 6px; }
-.crisis-choice { width: 250px; min-height: 64px; margin: 4px; white-space: normal; flex-direction: column; justify-content: center; }
+.crisis-choice { width: 262px; min-height: 64px; margin: 4px; padding: 6px 8px; white-space: normal; flex-direction: column; justify-content: center; }
 .crisis-choice .option-detail { white-space: normal; font-size: 12px; }
 .crisis-compact { width: auto; max-width: 620px; padding: 6px 12px; border-width: 1px; }
 .pint-glass { width: 54px; height: 110px; border-width: 3px; border-top-width: 0; border-color: rgb(220, 230, 240); border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; margin: 6px 16px; overflow: hidden; }
