@@ -24,7 +24,7 @@ namespace Loab.Game
         Label _goalLabel;
         Label _barName, _dayText, _cash, _rating, _rep, _custLabel, _custVal, _clock, _goalText, _hint;
         Button _openBtn;
-        VisualElement _speedBox, _stats, _camBox, _walkHint; Button _walkBtn;
+        VisualElement _speedBox, _stats, _camBox, _walkHint, _repStat, _ratingStat; Button _walkBtn;
 
         /// First-person walkabout (E13) switched on or off.
         public void OnWalkChanged(bool on)
@@ -228,8 +228,8 @@ namespace Loab.Game
             _stats = El("row");
             _custVal = Lbl("", "stat-value"); _custLabel = Lbl("customers", "stat-label");
             _stats.Add(Stat(_custVal, _custLabel));
-            _rep = Lbl("", "stat-value"); _stats.Add(Stat(_rep, Lbl("reputation", "stat-label")));
-            _rating = Lbl("", "stat-value", "stars"); _stats.Add(Stat(_rating, Lbl("BarHopper", "stat-label")));
+            _rep = Lbl("", "stat-value"); _repStat = Stat(_rep, Lbl("reputation", "stat-label")); _stats.Add(_repStat);
+            _rating = Lbl("", "stat-value", "stars"); _ratingStat = Stat(_rating, Lbl("BarHopper", "stat-label")); _stats.Add(_ratingStat);
             _cash = Lbl("", "stat-value", "cash"); _stats.Add(Stat(_cash, Lbl("cash", "stat-label")));
             _top.Add(_stats);
             var menuBtn = Btn("Menu", () => ShowPause(), "btn-small");
@@ -365,6 +365,10 @@ namespace Loab.Game
             _actions.style.display = service ? DisplayStyle.Flex : DisplayStyle.None;
             _camBox.style.display = prep || service ? DisplayStyle.Flex : DisplayStyle.None;
             _speedBox.style.display = service ? DisplayStyle.Flex : DisplayStyle.None;
+            // Phones: the clock and speed buttons need the room during service, so reputation and rating step aside.
+            bool squeeze = service && _root.ClassListContains("mobile");
+            _repStat.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
+            _ratingStat.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
             bool sideOpen = prep && (_tab != null || _run.Selected != null);
             bool hasGoal = G.CurrentGoal != null || (G.Scenario != null && G.S.scenarioResult == 0);
             _goal.style.display = (prep || service) && hasGoal && !sideOpen && !(service && _tall) ? DisplayStyle.Flex : DisplayStyle.None;
