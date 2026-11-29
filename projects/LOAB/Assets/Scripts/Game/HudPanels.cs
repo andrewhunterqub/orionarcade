@@ -342,7 +342,7 @@ namespace Loab.Game
 
         void BuildDrinks(VisualElement p)
         {
-            Title(p, "Drinks & stock", "Tick what's on the menu, set prices and keep it stocked. A keg is about 88 pints.");
+            Title(p, "Drinks, food & stock", "Tick what's on the menu, set prices and keep it stocked. A keg is about 88 pints.");
             float restock = G.RestockCost();
             var topRow = Row(
                 Btn(restock > 0 ? $"Restock all ({Money(restock)})" : "Stock looks healthy", () => { var e = G.RestockAll(); if (e != null) Flash(e); else _run.Audio.Play("coin"); }, "btn-primary"),
@@ -364,8 +364,8 @@ namespace Loab.Game
             p.Add(Row(resp));
             p.Add(hh);
 
+            p.Add(FoodMenu());   // food first: on a phone the Lab is a long scroll
             p.Add(CocktailLab());
-            p.Add(FoodMenu());
 
             DrinkCat? lastCat = null;
             foreach (var m in G.S.menu)
