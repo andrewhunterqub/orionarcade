@@ -78,9 +78,13 @@ namespace Loab.Game
             col.style.alignItems = Align.Center;
             col.Add(Lbl("Let's Open A Bar!", "title-logo"));
             col.Add(Lbl("Build the bar you've always talked about,\nand find out if you'd actually be any good at running it.", "title-tag"));
+            var menu = col; // the buttons go in a grid: one column on big screens, two on a phone
+            var grid = El("title-grid");
+            col.Add(grid);
+            col = grid;
             if (_run.HasSave)
             {
-                string what = _run.LastMode == 2 ? "Continue scenario" : _run.LastMode == 1 ? "Continue sandbox" : "Continue";
+                string what = _run.LastMode == 3 ? "Continue daily challenge" : _run.LastMode == 2 ? "Continue scenario" : _run.LastMode == 1 ? "Continue sandbox" : "Continue";
                 col.Add(Btn(what, () => { if (!_run.Continue()) Flash("Couldn't load your save"); }, "btn-primary", "title-btn"));
             }
             if (_run.LastMode != 0 && _run.HasSaveFor(0))
@@ -96,7 +100,8 @@ namespace Loab.Game
             col.Add(Btn(unread ? "What's new  ●" : "What's new", () => ShowNews(), unread ? "btn-primary" : "btn", "title-btn"));
             var foot = Lbl("An Orion Arcade original. Progress saves automatically in your browser.", "hint");
             foot.style.marginTop = 24;
-            col.Add(foot);
+            menu.Add(foot);
+            col = menu;
             _overlay.Add(col);
         }
 
