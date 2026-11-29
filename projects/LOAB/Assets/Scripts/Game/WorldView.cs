@@ -390,8 +390,23 @@ namespace Loab.Game
 
         // Prestige builds made visible (owner decision D7a): a kitchen pass in the back wall, a terrace on the
         // roof of the building behind, and copper brewing tanks beside the bar.
+        GameObject _chefFig;
+
+        /// A chef in the hatch (Phase 8, F8): whites and a tall hat, framed by the pass.
+        void BuildChef(Transform st, float kx, float kz)
+        {
+            _chefFig = new GameObject("Chef");
+            _chefFig.transform.SetParent(st, false);
+            var t = _chefFig.transform;
+            Part(t, PrimitiveType.Cylinder, new Vector3(kx - 0.15f, 1.55f, kz - 0.02f), new Vector3(0.34f, 0.22f, 0.12f), ModelFactory.Mat(0xF2F2F2));  // whites
+            Part(t, PrimitiveType.Sphere, new Vector3(kx - 0.15f, 1.86f, kz - 0.04f), new Vector3(0.24f, 0.24f, 0.16f), ModelFactory.Mat(0xE0AC69)); // head
+            Part(t, PrimitiveType.Cylinder, new Vector3(kx - 0.15f, 2.02f, kz - 0.04f), new Vector3(0.2f, 0.1f, 0.14f), ModelFactory.Mat(0xFFFFFF));  // toque
+            _chefFig.SetActive(false);
+        }
+
         void BuildPrestige(Transform st, GameState s, float w, float h, float maxZ)
         {
+            _chefFig = null;
             if (s.galley && !s.kitchen)
             {
                 // The galley kitchen (Phase 8): a small hatch in the back wall with one heat lamp.
@@ -403,10 +418,12 @@ namespace Loab.Game
                 var lamp = new Vector3(kx, 1.98f, kz - 0.1f);
                 Part(st, PrimitiveType.Cube, lamp, new Vector3(0.24f, 0.05f, 0.1f), ModelFactory.Glow(0xFF9A3C, 1.6f));
                 Halo(st, lamp + Vector3.down * 0.1f, 0.5f, 0xFF9A3C, 0.5f);
+                BuildChef(st, kx, kz);
             }
             if (s.kitchen)
             {
                 float kx = w / 2f + 1.5f, kz = h - 0.53f; // just in front of the back wall's inner face (h - 0.5)
+                BuildChef(st, kx, kz);
                 var steel = ModelFactory.Mat(0xB8BEC4);
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 1.75f, kz), new Vector3(1.6f, 0.9f, 0.06f), ModelFactory.Mat(0x2a2a2a));        // the hatch
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 1.27f, kz - 0.12f), new Vector3(1.75f, 0.06f, 0.3f), steel);                    // the pass shelf
@@ -1010,6 +1027,7 @@ namespace Loab.Game
                 v.SetMood(-1, false, a.serving != null);
             }
             SyncPerformer(svc);
+            if (_chefFig != null) _chefFig.SetActive(svc.Chefs.Count > 0 && !svc.Finished);
             // Incidents
             var live = new HashSet<int>();
             foreach (var inc in svc.Incidents)
@@ -1222,7 +1240,8 @@ namespace Loab.Game
                 pos.y += Mathf.Abs(Mathf.Sin(Time.time * 6f + c.id * 1.7f)) * 0.05f * Mathf.Clamp01((svc.EventPerf - 50f) / 30f);
             bool moving = c.state is CState.ToBar or CState.ToSeat or CState.ToGame or CState.ToToilet or CState.Leaving or CState.Standing;
             v.Place(pos, face, moving, seated ? seatH : 0, seated);
-            v.SetDrink(c.drink != null && c.state != CState.Ordering);
+            v.SetDrink(c.drink != null && c.state != CState.Ordering && c.foodState != 2);
+            v.SetPlate(c.foodState == 2 && (c.state == CState.Seated || c.state == CState.Standing) ? c.dish : null);
             v.SetMood(c.mood, c.rowdy, false);
         }
 
@@ -1232,6 +1251,7 @@ namespace Loab.Game
         {
             public GameObject Root;
             public AgentTag Tag;
+            Transform _plate, _plateFood; Renderer _plateFoodR; uint _plateCol;
             Transform _body, _head, _hair, _apron, _drink, _marker, _alert, _backpack, _tie, _cap, _scarf, _beanie;
             Renderer _shirtR, _headR, _hairR, _markerR;
             Vector3 _pos, _lastTarget;
@@ -1259,6 +1279,11 @@ namespace Loab.Game
                 v._drink = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0.24f, 0.78f, -0.12f), new Vector3(0.1f, 0.1f, 0.1f), ModelFactory.Mat(0xE39B2E)).transform;
                 // Beer reads by its cream foam cap from above (brief 8)
                 Part(v._drink, PrimitiveType.Cylinder, new Vector3(0, 1.05f, 0), new Vector3(1.08f, 0.22f, 1.08f), ModelFactory.Mat(0xFFF1C9));
+                // A plate of food in front of them while they eat (Phase 8, F8).
+                v._plate = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.74f, -0.46f), new Vector3(0.36f, 0.015f, 0.36f), ModelFactory.Mat(0xF5F1E8)).transform;
+                v._plateFood = Part(v._plate, PrimitiveType.Sphere, new Vector3(0f, 2.5f, 0f), new Vector3(0.55f, 4.5f, 0.5f), ModelFactory.Mat(0xB5651D)).transform;
+                v._plateFoodR = v._plateFood.GetComponent<Renderer>();
+                v._plate.gameObject.SetActive(false);
                 // Segment silhouettes (brief 11.2): backpack, tie, flat cap, scarf, beanie
                 v._backpack = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.7f, 0.2f), new Vector3(0.32f, 0.36f, 0.16f), ModelFactory.Mat(0x34345a)).transform;
                 v._tie = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.82f, -0.165f), new Vector3(0.07f, 0.28f, 0.02f), ModelFactory.Mat(0x1a1a1a)).transform;
@@ -1295,6 +1320,15 @@ namespace Loab.Game
             }
 
             public void SetDrink(bool on) => _drink.gameObject.SetActive(on);
+
+            public void SetPlate(DishDef dish)
+            {
+                bool on = dish != null;
+                if (_plate.gameObject.activeSelf != on) _plate.gameObject.SetActive(on);
+                if (!on) return;
+                uint col = dish.Course == Course.Dessert ? 0x7B3F2Au : dish.Veg ? 0x8FB339u : dish.Course == Course.Small ? 0xE0B040u : 0xB5651Du;
+                if (col != _plateCol) { _plateCol = col; _plateFoodR.sharedMaterial = ModelFactory.Mat(col); }
+            }
 
             public void SetMood(float mood, bool rowdy, bool busy)
             {
