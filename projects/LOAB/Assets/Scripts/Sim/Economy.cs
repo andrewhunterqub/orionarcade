@@ -108,7 +108,7 @@ namespace Loab.Sim
         /// <summary>Expected customers per segment tonight, plus extra event-driven arrivals.</summary>
         public static void ExpectedArrivals(GameState s, VibeReport v, float[] outExpected, BookedEvent ev, out float eventExtra)
         {
-            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * (1f - s.rivalPressure * 0.3f);
+            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * Rivals.FootfallMult(s, v) * (1f - s.rivalPressure * 0.3f);
             if (s.day == 0) foot *= 1.5f; // opening-night curiosity
             float rep = 0.35f + s.reputation / 100f * 1.25f;
             float ratio = VibeCalc.PriceRatio(s);
@@ -135,7 +135,7 @@ namespace Loab.Sim
                     float draw = EventKinds.BaseDraw(ev.kind) * (ev.kind == EventKinds.Match && Calendar.Today(s)?.NeedsScreens == true ? 2.2f : 1f)
                                  + ev.act.following * 0.25f + ev.promo * 0.06f;
                     float ticketDrag = ev.ticket > 0 ? (float)Math.Exp(-ev.ticket * 0.05f * d.PriceSensitivity) : 1f;
-                    eventExtra += draw * aff2 * d.Share * DistrictShare(s, i) * (0.4f + v.SegMatch[i]) * rep * ticketDrag * 1.6f;
+                    eventExtra += draw * aff2 * d.Share * DistrictShare(s, i) * (0.4f + v.SegMatch[i]) * rep * ticketDrag * 1.6f * (ev.kind == EventKinds.Match && Rivals.Active(s) && s.rival.matchUndercut ? 0.8f : 1f);
                 }
             }
         }

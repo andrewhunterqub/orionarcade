@@ -118,6 +118,7 @@ namespace Loab.Sim
             if (!s.agency.Exists(a => a.kind == 2)) Economy.AddOpenMicActs(s, new Rng(s.seed + 99)); // saves from before Open Mic
             if (!s.agency.Exists(a => a.kind == EventKinds.LiveMusic)) Economy.AddNewEventActs(s, new Rng(s.seed + 98)); // saves from before K6
             s.menu ??= new List<MenuEntry>(); s.staff ??= new List<StaffMember>(); s.events ??= new List<BookedEvent>();
+            s.rival ??= new RivalBar();
             if (s.stats == null || (s.stats.nights == 0 && s.history != null && s.history.Count > 0))
             {
                 // Saves from before career stats: start from what history remembers.
@@ -1009,6 +1010,7 @@ namespace Loab.Sim
                 rec.moments.Add($"Weekly rent paid: £{rent:0}. Profit this week: £{week:#,0}.");
             }
             if ((S.day + 1) % 28 == 0) rec.moments.Add($"{Content.Seasons[(S.Season + 1) % 4]} starts tomorrow.");
+            Rivals.Weekly(this, _r, rec.moments); // the bar across the road (S1)
 
             // Reviews & rating
             foreach (var rv in rec.reviews) { S.reviews.Insert(0, rv); S.reviewCount++; }
@@ -1078,9 +1080,9 @@ namespace Loab.Sim
             if (S.GetFlag("awards_tried") == S.day && S.GetFlag("awards_score") > 0)
             {
                 int score = S.GetFlag("awards_score");
-                rec.moments.Insert(0, S.GetFlag("bar_of_year") > 0 && S.tags.Contains("Bar of the Year") && score >= Director.AwardsWinScore
+                rec.moments.Insert(0, S.GetFlag("bar_of_year") > 0 && S.tags.Contains("Bar of the Year") && score >= Rivals.AwardsNeeded(S)
                     ? $"BAR OF THE YEAR! The judges scored you {score}. The trophy's on the bar and £5,000 is in the bank."
-                    : $"Bar of the Year went elsewhere. The judges scored you {score} (the winner needed {Director.AwardsWinScore}). There's always next summer.");
+                    : $"Bar of the Year went elsewhere. The judges scored you {score} (the winner needed {Rivals.AwardsNeeded(S)}). There's always next summer.");
                 S.SetFlag("awards_score", 0);
             }
 

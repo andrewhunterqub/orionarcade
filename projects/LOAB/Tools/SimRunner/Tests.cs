@@ -50,6 +50,7 @@ public static class Tests
         Test("more prestige builds: late licence, function room and rooms upstairs pay their way", MorePrestige);
         Test("live music you can hear: the act plays its genre and songs end in cheers or applause", LiveMusicSound);
         Test("regulars with stories: arcs start, advance with visits, pay off once, and appear over a career", RegularStories);
+        Test("rival bar: opens in week 4, moves weekly, takes footfall, can be pushed back, raises the awards bar", RivalBarTest);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -556,6 +557,35 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void RivalBarTest()
+    {
+        var g = Game.NewCareer(67, 1);
+        for (int d = 0; d < 20; d++) PlayDay(g, false);
+        Assert(!Rivals.Active(g.S), "rival opened before week 4");
+        for (int d = 0; d < 2; d++) PlayDay(g, false);
+        Assert(Rivals.Active(g.S) && g.S.rival.opened >= Rivals.OpensOnDay, "rival didn't open");
+        // It takes a share of the street.
+        float with = Economy.ExpectedTotal(g.S, g.V);
+        float strength = g.S.rival.strength; g.S.rival.strength = 0;
+        float without = Economy.ExpectedTotal(g.S, g.V); g.S.rival.strength = strength;
+        Assert(with < without, $"rival took no footfall ({with:0} vs {without:0})");
+        // Weekly moves happen on rent nights.
+        int movesBefore = 0;
+        for (int d = 0; d < 28; d++) { PlayDay(g, false); movesBefore += g.LastNight.moments.Count(m => m.Contains(g.S.rival.name)); }
+        Assert(movesBefore >= 3, $"only {movesBefore} rival moves in 4 weeks");
+        // A counter-campaign knocks them back, once a week.
+        g.S.cash = 5000; g.S.rival.strength = 70;
+        Assert(Rivals.Counter(g) == null && g.S.rival.strength == 58, "counter-campaign failed");
+        Assert(Rivals.Counter(g) != null, "two campaigns in a week");
+        // A strong rival raises the awards bar; a weak one doesn't.
+        g.S.rival.strength = 100; Assert(Rivals.AwardsNeeded(g.S) == 135, $"awards needed {Rivals.AwardsNeeded(g.S)}");
+        g.S.rival.strength = 20; Assert(Rivals.AwardsNeeded(g.S) == Director.AwardsWinScore, "weak rival changed the awards bar");
+        // Scenarios have no rival.
+        var sc = Game.NewScenario("rescue", 3);
+        for (int d = 0; d < 21 && PlayDay(sc, false); d++) { }
+        Assert(!Rivals.Active(sc.S), "a rival opened in a scenario");
     }
 
     static void RegularStories()

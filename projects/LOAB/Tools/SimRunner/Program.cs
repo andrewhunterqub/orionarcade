@@ -141,6 +141,8 @@ public static class Program
         {
             if (g.Expand() == null) { Console.WriteLine($"   expanded to {s.gridW} wide on day {s.day}"); for (int i = 0; i < 3; i++) TryPlace(g, "long_table"); TryPlace(g, "bar_counter"); }
         }
+        // Push back on a strong rival (S1).
+        if (Rivals.Active(s) && s.rival.strength > 50 && s.cash > 4000) Rivals.Counter(g);
         // Prestige builds when comfortably rich (D7 option a).
         foreach (var (id, cost, rep) in new[] { ("kitchen", Economy.KitchenCost, Economy.KitchenRep), ("rooftop", Economy.RooftopCost, Economy.RooftopRep), ("brewery", Economy.BreweryCost, Economy.BreweryRep),
             ("latelicence", Economy.LateLicenceCost, Economy.LateLicenceRep), ("function", Economy.FunctionRoomCost, Economy.FunctionRoomRep), ("rooms", Economy.RoomsCost, Economy.RoomsRep) })

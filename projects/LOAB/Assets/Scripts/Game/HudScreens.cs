@@ -282,9 +282,11 @@ namespace Loab.Game
         {
             var s = G.S;
             int score = s.GetFlag("awards_score");
-            bool won = score >= Director.AwardsWinScore;
+            int needed = Rivals.AwardsNeeded(s);
+            bool won = score >= needed;
             var rng = new System.Random((int)(s.seed % 100000) + s.day);
-            var rivals = RivalBars.OrderBy(_ => rng.Next()).Take(3).ToList();
+            var rivals = RivalBars.Where(n => n != s.rival?.name).OrderBy(_ => rng.Next()).Take(3).ToList();
+            if (Rivals.Active(s)) rivals[0] = s.rival.name; // the bar across the road is always in the running (S1)
             var nominees = new List<string>(rivals) { s.barName };
             nominees = nominees.OrderBy(_ => rng.Next()).ToList();
             string winner = won ? s.barName : rivals[0];
@@ -315,7 +317,7 @@ namespace Loab.Game
             At(envelope + 3300, () =>
             {
                 col.Add(Lbl(won ? "Maggie, in tears at your table: \"Thirty years I ran that bar and never got near this. Go and get it, love.\""
-                                : $"Not this year. The judges scored you {score}; you needed {Director.AwardsWinScore}. Maggie squeezes your arm: \"Next summer.\"", "body"));
+                                : $"Not this year. The judges scored you {score}; you needed {needed}. Maggie squeezes your arm: \"Next summer.\"", "body"));
                 var back = Btn("Back to the bar", () => { CloseOverlay(); MarkDirty(); }, "btn-primary", "option");
                 col.Add(back);
             });

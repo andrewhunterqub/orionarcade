@@ -627,7 +627,26 @@ namespace Loab.Game
             for (int i = 0; i < Content.Segments.Count && i < G.S.awareness.Length; i++)
             {
                 var seg = Content.Segments[i];
-                p.Add(Row(Lbl(seg.Plural, "slider-label"), Bar(G.S.awareness[i], Col(seg.Color)), Lbl($" {G.S.awareness[i] * 100:0}%", "card-sub")));
+                p.Add(Row(Lbl(seg.Plural, "row-label"), Bar(G.S.awareness[i], Col(seg.Color)), Pct(G.S.awareness[i])));
+            }
+            // The rival across the road (stretch goal S1).
+            if (Rivals.Active(G.S))
+            {
+                var rv = G.S.rival;
+                p.Add(Lbl("ACROSS THE ROAD", "section"));
+                var rc = El("card");
+                rc.Add(Lbl(rv.name, "card-title"));
+                rc.Add(Row(Lbl("Their pull", "row-label"), Bar(rv.strength / 100f, rv.strength > 60 ? BadCol : Col(0xffd166)), Pct(rv.strength / 100f)));
+                var th = string.IsNullOrEmpty(rv.theme) ? null : Content.Themes.Find(t => t.Id == rv.theme);
+                rc.Add(Lbl($"About {rv.strength / 100f * 10f:0}% of the street drinks there instead"
+                    + (th != null ? $", and they've copied your {th.Name} look" : "") + (rv.matchUndercut ? ". £2 pints on match nights." : ".")
+                    + $" They're rated {Rivals.Rating(G.S):0.0}★; beat that and they'll lose ground each week.", "card-sub"));
+                bool ran = G.S.day - rv.lastCampaign < 7;
+                var cb = Btn(ran ? "Campaign running this week" : $"Counter-campaign ({Money(Rivals.CampaignCost)})", () => { var e = Rivals.Counter(G); if (e != null) Flash(e); else { _run.Audio.Play("coin"); MarkDirty(); } }, "btn-small");
+                cb.SetEnabled(!ran);
+                cb.tooltip = "Flyers, a loyalty card and a word with their regulars: knocks their pull back by 12 and ends their match-night offer. Once a week.";
+                rc.Add(cb);
+                p.Add(rc);
             }
             p.Add(Lbl("CAMPAIGNS", "section"));
             var post = El("card");

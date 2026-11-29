@@ -449,7 +449,7 @@ namespace Loab.Sim
                         g.S.SetFlag("awards_tried", g.S.day);
                         int score = AwardsScore(g.S);
                         g.S.SetFlag("awards_score", score);
-                        if (score >= AwardsWinScore)
+                        if (score >= Rivals.AwardsNeeded(g.S))
                         {
                             g.S.SetFlag("bar_of_year", 1);
                             if (g.S.venues > 1) g.S.SetFlag("bar_of_year_2", 1);

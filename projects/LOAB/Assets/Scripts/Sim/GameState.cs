@@ -219,6 +219,7 @@ namespace Loab.Sim
         public string pendingCard;  // director card awaiting a choice
         public List<string> cardHistory = new List<string>();
         public float rivalPressure; // 0..1, reduces footfall
+        public RivalBar rival = new RivalBar(); // the bar across the road (stretch goal S1); empty name = not open yet
         public int rivalDays;
         public float socialPostBoost;
         public bool postedToday;
