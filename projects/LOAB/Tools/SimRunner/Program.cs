@@ -29,6 +29,7 @@ public static class Program
             Environment.Exit(0); return;
         }
         if (args.Length > 0 && args[0] == "soak") { Environment.Exit(Balance.Soak(args.Length > 1 ? int.Parse(args[1]) : 52, args.Length > 2 ? int.Parse(args[2]) : 5, args.Length > 3 ? int.Parse(args[3]) : 1)); return; }
+        if (args.Length > 0 && args[0] == "foodcal") { Balance.FoodCal(args.Length > 1 ? int.Parse(args[1]) : 3); return; }
         if (args.Length > 0 && args[0] == "venue2") { Environment.Exit(Balance.SecondVenue(args.Length > 1 ? int.Parse(args[1]) : 10)); return; }
         if (args.Length > 0 && args[0] == "test") { Environment.Exit(Tests.Run()); return; }
         int days = args.Length > 0 ? int.Parse(args[0]) : 28;
@@ -126,7 +127,8 @@ public static class Program
         if (last != null && last.thoughts.Any(t => t.Contains("dirty")) && s.cleanliness < 80 && s.cash > 4000) g.DeepClean();
         bool dirtyComplaints = last != null && last.thoughts.Any(t => t.Contains("dirty"));
         // Hire floor staff once open a few nights, and add more if the report keeps saying it's dirty.
-        if (((floor == 0 && s.day > 4) || (dirtyComplaints && floor < 3 && floor * 2 < bartenders + 1)) && s.cash > 2500)
+        bool foodComplaints = last != null && last.thoughts.Any(t => t.Contains("food took") || t.Contains("nowhere to sit and eat"));
+        if (((floor == 0 && s.day > 4) || (dirtyComplaints && floor < 3 && floor * 2 < bartenders + 1) || (foodComplaints && floor < 5)) && s.cash > 2500)
         {
             var a = s.applicants.FirstOrDefault(x => x.role == 1) ?? s.applicants.FirstOrDefault();
             if (a != null) { a.role = 1; g.Hire(a.uid); }
@@ -244,6 +246,7 @@ public static class Program
         var s = g.S;
         if (Food.Tier(s) == 0 && s.reputation >= Food.GalleyRep && s.cash > Food.GalleyCost + 6000 && g.BuyPrestige("galley") == null) Console.WriteLine($"   built the galley on day {s.day}");
         if (Food.Tier(s) == 0) return;
+        foreach (var ch in s.staff.Where(m => m.role == Roles.Chef && m.daysOff == 0 && s.staff.Count(x => x.role == Roles.Chef) == 1)) ch.daysOff = 1; // a lone chef gets Mondays off: kitchen closed
         int chefs = s.staff.Count(m => m.role == Roles.Chef);
         if (chefs < Math.Min(2, Food.Stations(s)) && s.cash > 3000 && (chefs == 0 || (g.LastNight != null && g.LastNight.thoughts.Any(t => t.Contains("food took")))))
         {

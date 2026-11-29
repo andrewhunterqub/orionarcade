@@ -86,6 +86,7 @@ namespace Loab.Sim
         public List<Cell> path;
         public int pathIdx;
         public Incident task;
+        public readonly List<Incident> carry = new List<Incident>(); // more plates in hand (Phase 8): delivered one after another
         public float taskTimer;
         public bool IsOwner;
         /// Tonight's job: -1 = their usual role, 0 = behind the bar, 1 = on the floor (task L3).

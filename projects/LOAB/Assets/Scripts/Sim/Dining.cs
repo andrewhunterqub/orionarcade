@@ -19,12 +19,15 @@ namespace Loab.Sim
         public readonly List<Ticket> Tickets = new List<Ticket>();
         public readonly List<StaffMember> Chefs = new List<StaffMember>();
         public float FoodTakings, FoodCogs;
-        public int Covers, SnacksSold, PlatesCold, FoodWalkouts;
+        public int Covers, SnacksSold, PlatesCold, FoodWalkouts, PlatesServed;
+        public float PlateWaitSum, TicketWaitSum;
         float _foodQualitySum; int _foodQualityN;
         public float AvgFoodQuality => _foodQualityN == 0 ? 0 : _foodQualitySum / _foodQualityN;
 
-        public const float PlateColdAfter = 4f;   // minutes on the pass before it starts going cold
-        public const float LongWaitForFood = 25f;  // order to plate, minutes
+        public const int PansPerChef = 3;
+        public const float PlateColdAfter = 6f;  // under the heat lamps   // minutes on the pass before it starts going cold
+        public const float LongWaitForFoodBase = 25f;  // order to plate, minutes
+        public float LongWaitForFood => S.difficulty == 2 ? 18f : S.difficulty == 0 ? 32f : LongWaitForFoodBase;
 
         void SetupKitchen()
         {
@@ -51,7 +54,7 @@ namespace Loab.Sim
             if (c.foodState != 0 || c.diner || S.food == null || S.food.Count == 0) return;
             float p = Food.Appetite[(int)c.seg] * Mealtime(T) * (c.courses == 0 ? 0.55f : 0.25f);
             if (c.courses == 0 && c.drinks >= 2) p *= 1.2f;
-            bool hot = KitchenOpen && Food.OnMenuHot(S) > 0;
+            bool hot = KitchenOpen && Food.OnMenuHot(S) > 0 && KitchenWait < 30f; // "kitchen's running 40 minutes behind": most won't wait
             if (!hot) p *= 0.3f;   // a packet of crisps, not a meal
             if (!R.Chance(p)) return;
 
@@ -106,6 +109,20 @@ namespace Loab.Sim
             if (c.courses == 0 && R.Chance(0.2)) Think(c, $"Ooh, the {dish.Name.ToLowerInvariant()}.");
         }
 
+        /// Roughly how long a new order would take: the queue ahead, spread over the chefs' pans.
+        public float KitchenWait
+        {
+            get
+            {
+                int stations = Math.Min(Chefs.Count, Food.Stations(S));
+                if (stations == 0) return 999f;
+                return 11f + Tickets.Count * 11f / (stations * PansPerChef);
+            }
+        }
+
+        /// Plates on the pass for the same runner: up to three per trip.
+        public const int PlatesPerTrip = 3;
+
         float ChefSpeed(StaffMember m) => Math.Max(0.55f, 1.25f - m.speed * 0.03f) * (m.HasTrait("grumpy") ? 0.9f : 1f) * (Economy.Heatwave(S) ? 1.1f : 1f);
 
         /// How good a plate is, 0..100, before it waits on the pass.
@@ -124,18 +141,20 @@ namespace Loab.Sim
         {
             if (Tickets.Count == 0) return;
             int stations = Math.Min(Chefs.Count, Food.Stations(S));
-            int cooking = 0;
-            foreach (var t in Tickets) if (t.cookLeft >= 0) cooking++;
-            // Start the oldest waiting tickets on free stations.
-            for (int i = 0; i < Tickets.Count && cooking < stations; i++)
+            // Start the oldest waiting tickets: each working chef juggles a few pans at once.
+            for (int i = 0; i < Tickets.Count; i++)
             {
                 var t = Tickets[i];
                 if (t.cookLeft >= 0) continue;
                 StaffMember free = null;
-                foreach (var ch in Chefs) if (!Tickets.Exists(x => x.chef == ch && x.cookLeft >= 0)) { free = ch; break; }
+                for (int k = 0; k < stations; k++)
+                {
+                    var ch = Chefs[k]; int busy = 0;
+                    foreach (var x in Tickets) if (x.chef == ch && x.cookLeft >= 0) busy++;
+                    if (busy < PansPerChef) { free = ch; break; }
+                }
                 if (free == null) break;
-                t.chef = free; t.cookLeft = t.dish.CookMinutes * ChefSpeed(free) * (Tickets.Count > stations * 4 ? 1.15f : 1f);
-                cooking++;
+                t.chef = free; t.cookLeft = t.dish.CookMinutes * ChefSpeed(free);
             }
             for (int i = Tickets.Count - 1; i >= 0; i--)
             {
@@ -172,6 +191,7 @@ namespace Loab.Sim
             i.resolved = true;
             if (c == null || c.state == CState.Leaving || c.state == CState.Gone || c.foodState != 1) return;
             float waited = T - i.time;
+            PlateWaitSum += waited; PlatesServed++; TicketWaitSum += i.time - c.foodOrderedAt;
             float q = c.foodQuality - Math.Max(0, waited - PlateColdAfter) * 4f;
             if (waited > PlateColdAfter + 3) { PlatesCold++; Think(c, "It's gone a bit cold..."); }
             q = Math.Max(5, q);

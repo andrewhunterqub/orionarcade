@@ -18,6 +18,7 @@ public static class Balance
         public float RatingEnd, RepEnd;
         public double DirtyShare, TopNoteShare, StockOutShare, SlowShare; // averages over nights with customers
         public string TopNote;
+        public double FoodShare = double.NaN, KitchenNet = double.NaN, FoodComplaints; // Phase 8 (F7)
         public Dictionary<string, int> Outcomes = new Dictionary<string, int>();
     }
 
@@ -149,7 +150,8 @@ public static class Balance
         var g = Game.NewCareer(seed, diff);
         var r = new Run { Strategy = strategy, Diff = diff, Seed = seed };
         var noteTotals = new double[(int)Note.Count];
-        double dirty = 0, stock = 0, slow = 0, top = 0; int counted = 0;
+        double dirty = 0, stock = 0, slow = 0, top = 0, foodBad = 0; int counted = 0;
+        double foodT = 0, allT = 0, kNet = 0; int kNights = 0;
         for (int d = 0; d < nights; d++)
         {
             Service svc = null;
@@ -170,6 +172,13 @@ public static class Balance
                     if (IsComplaint((Note)i)) best = Math.Max(best, svc.NoteCounts[i] / a);
                 }
                 top += best; counted++;
+                foodBad += (svc.NoteCounts[(int)Note.FoodSlow] + svc.NoteCounts[(int)Note.BadFood]) / a;
+                if (d >= 35) { foodT += svc.FoodTakings; allT += svc.Takings; }
+                if (Food.Tier(g.S) > 0)
+                {
+                    float chefWages = g.S.staff.Where(m => m.role == Roles.Chef && !m.OffOn((g.S.day + 6) % 7)).Sum(m => (float)m.wage);
+                    kNet += svc.FoodTakings - svc.FoodCogs - chefWages - (g.S.kitchen ? Economy.KitchenUpkeep : Food.GalleyUpkeep); kNights++;
+                }
             }
             if (n != null && !string.IsNullOrEmpty(n.eventOutcome))
                 r.Outcomes[n.eventOutcome] = r.Outcomes.TryGetValue(n.eventOutcome, out var c) ? c + 1 : 1;
@@ -179,6 +188,9 @@ public static class Balance
             if (d == 83) r.CashWeek12 = g.S.cash;
             if (!going) { r.Bankrupt = true; r.BankruptDay = g.S.day; break; }
         }
+        if (allT > 0) r.FoodShare = foodT / allT;
+        if (kNights > 0) r.KitchenNet = kNet / kNights;
+        if (counted > 0) r.FoodComplaints = foodBad / counted;
         if (counted > 0) { r.DirtyShare = dirty / counted; r.StockOutShare = stock / counted; r.SlowShare = slow / counted; r.TopNoteShare = top / counted; }
         int topIdx = Enumerable.Range(0, (int)Note.Count).Where(i => IsComplaint((Note)i)).OrderByDescending(i => noteTotals[i]).First();
         r.TopNote = ((Note)topIdx).ToString();
@@ -189,7 +201,8 @@ public static class Balance
 
     static bool IsComplaint(Note n) => n == Note.WaitedLong || n == Note.GaveUpQueue || n == Note.BadDrink || n == Note.OutOfStock
         || n == Note.Pricey || n == Note.Dirty || n == Note.NoSeat || n == Note.HatedVibe || n == Note.ToiletQueue || n == Note.NoToilet
-        || n == Note.GrumpyStaff || n == Note.RowdyNearby || n == Note.HatedMusic || n == Note.Crowded;
+        || n == Note.GrumpyStaff || n == Note.RowdyNearby || n == Note.HatedMusic || n == Note.Crowded
+        || n == Note.FoodSlow || n == Note.BadFood || n == Note.NoTableToEat;
 
     static double Mean(IEnumerable<double> xs) { var l = xs.ToList(); return l.Count == 0 ? double.NaN : l.Average(); }
     static double Share(IEnumerable<Run> rs, Func<Run, bool> f) { var l = rs.ToList(); return l.Count == 0 ? double.NaN : l.Count(f) / (double)l.Count; }
@@ -236,6 +249,13 @@ public static class Balance
             Measure = rs => Mean(rs.Where(r => r.Strategy == "premium" && r.Diff == 1).Select(r => (double)r.CashWeek12))
                           / Mean(rs.Where(r => r.Strategy == "cheap" && r.Diff == 1).Select(r => (double)r.CashWeek12)) },
         // The scripted players book the best act they can afford, so they flop less than a typical player; hence 15%, not 20%.
+        // Dining (Phase 8, F7): food should matter without taking over a pub.
+        new Band { Name = "Food share of takings, weeks 6-12, Standard, sensible", Target = "8-30%", Lo = 0.08, Hi = 0.3, Percent = true,
+            Measure = rs => Mean(rs.Where(r => r.Strategy == "sensible" && r.Diff == 1 && !double.IsNaN(r.FoodShare)).Select(r => r.FoodShare)) },
+        new Band { Name = "Kitchen profit a night after chefs and upkeep (£), sensible", Target = "£0-£600", Lo = 0, Hi = 600,
+            Measure = rs => Mean(rs.Where(r => r.Strategy == "sensible" && !double.IsNaN(r.KitchenNet)).Select(r => r.KitchenNet)) },
+        new Band { Name = "Food complaints (slow or bad) per night, sensible", Target = "under 12%", Lo = 0, Hi = 0.12, Percent = true,
+            Measure = rs => Mean(rs.Where(r => r.Strategy == "sensible").Select(r => r.FoodComplaints)) },
         new Band { Name = "Event flops, all", Target = "15-35%", Lo = 0.15, Hi = 0.35, Percent = true, Measure = rs => OutcomeShare(rs, "Flop") },
         new Band { Name = "Event viral hits, all", Target = "5-12%", Lo = 0.05, Hi = 0.12, Percent = true, Measure = rs => OutcomeShare(rs, "Viral hit") },
     };
@@ -277,5 +297,36 @@ public static class Balance
             Console.WriteLine($"{(b.Ok ? "IN " : "OUT")}  {b.Name,-48} {b.Show(b.Value),8}   target {b.Target}");
         Console.WriteLine($"\n{bands.Count(b => b.Ok)}/{bands.Count} bands in range");
         return 0;
+    }
+
+    /// Dining calibration (F7): what a sensible Standard bar's kitchen does, week by week.
+    public static void FoodCal(int seeds)
+    {
+        Console.WriteLine("week  arrivals  covers  snacks  wanted  prepped  food£  cogs£  waste£  chefs£  net£  quality  cold  slow%");
+        var acc = new Dictionary<int, double[]>();
+        for (int sd = 0; sd < seeds; sd++)
+        {
+            var g = Game.NewCareer((ulong)(500 + sd), 1);
+            for (int d = 0; d < 84; d++)
+            {
+                Service svc = null;
+                if (!Tests.PlayDay(g, Strategy("sensible"), null, game => svc = game.Svc)) break;
+                if (svc == null) continue;
+                int w = d / 7 + 1;
+                if (!acc.TryGetValue(w, out var a)) acc[w] = a = new double[13];
+                float chefs = g.S.staff.Where(m => m.role == Roles.Chef).Sum(m => (float)m.wage);
+                a[0] += svc.Arrivals; a[1] += svc.Covers; a[2] += svc.SnacksSold; a[3] += g.S.coversAvg; a[4] += Food.CoversTonight(g.S);
+                a[5] += svc.FoodTakings; a[6] += svc.FoodCogs; a[7] += svc.FoodWaste; a[8] += chefs;
+                a[9] += svc.FoodTakings - svc.FoodCogs - chefs - (Food.Tier(g.S) == 2 ? Economy.KitchenUpkeep : Food.Tier(g.S) == 1 ? Food.GalleyUpkeep : 0);
+                a[10] += svc.AvgFoodQuality; a[11] += svc.PlatesCold; a[12] += svc.Arrivals > 0 ? svc.NoteCounts[(int)Note.FoodSlow] * 100.0 / svc.Arrivals : 0;
+                if (d % 14 == 13 && svc.PlatesServed > 0) Console.WriteLine($"   d{d}: served {svc.PlatesServed}/{svc.Covers}, kitchen wait {svc.TicketWaitSum / svc.PlatesServed:0.0} min, pass wait {svc.PlateWaitSum / svc.PlatesServed:0.0} min, walkouts {svc.FoodWalkouts}");
+                if (d == 83) Console.WriteLine($"   seed {sd}: tier {Food.Tier(g.S)}, chefs {g.S.staff.Count(m => m.role == Roles.Chef)}, floor {g.S.staff.Count(m => m.role == Roles.Floor)}, hot on {Food.OnMenuHot(g.S)}");
+            }
+        }
+        foreach (var kv in acc.OrderBy(k => k.Key))
+        {
+            var a = kv.Value.Select(x => x / (seeds * 7.0)).ToArray();
+            Console.WriteLine($"{kv.Key,4}  {a[0],8:0}  {a[1],6:0}  {a[2],6:0}  {a[3],6:0}  {a[4],7:0}  {a[5],5:0}  {a[6],5:0}  {a[7],6:0}  {a[8],6:0}  {a[9],4:0}  {a[10],7:0}  {a[11],4:0.0}  {a[12],4:0.0}");
+        }
     }
 }

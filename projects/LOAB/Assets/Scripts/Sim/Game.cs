@@ -1061,6 +1061,18 @@ namespace Loab.Sim
                     if (S.GetFlag("quiz_hits") >= 3) AddTag("Best Quiz in Town");
                 }
                 // Staff
+                // Chefs (Phase 8) work out of sight, but they're paid, judged and tired like everyone else.
+                foreach (var m in svc.Chefs)
+                {
+                    m.nightsWorked++;
+                    float fair = Economy.FairWage(m);
+                    m.morale += (m.wage - fair) / fair * 12f;
+                    if (svc.Covers > 60 * Math.Max(1, svc.Chefs.Count)) m.morale -= 4; // slammed all night
+                    if (svc.AvgFoodQuality >= 70) m.morale += 2;
+                    m.morale = Math.Max(0, Math.Min(100, m.morale + (65 - m.morale) * 0.04f));
+                    m.xp += Math.Min(40, svc.Covers / Math.Max(1, svc.Chefs.Count));
+                    if (m.xp >= m.level * 120) { m.xp -= m.level * 120; m.level++; m.skill = Math.Min(20, m.skill + 1); rec.moments.Add($"{m.name} levelled up in the kitchen: cooking skill {m.skill}."); }
+                }
                 foreach (var a in svc.Staff)
                 {
                     if (a.IsOwner) continue;

@@ -1176,6 +1176,16 @@ namespace Loab.Sim
                 if (a.taskTimer <= 0)
                 {
                     a.taskTimer = a.m != null && a.m.HasTrait("neat_freak") ? 0.35f : 0.6f;
+                    // A quiet moment: hand food over the bar to anyone close by (Phase 8).
+                    Incident handOver = null;
+                    foreach (var inc in Incidents)
+                    {
+                        if (inc.resolved || inc.claimed || inc.kind != IncidentKind.Plate || inc.count != 0 || inc.customer == null) continue;
+                        var cc = CellOf(inc.customer);
+                        foreach (var bp in BarPoints) if (Math.Abs(bp.cell.x - cc.x) + Math.Abs(bp.cell.y - cc.y) <= 4) { handOver = inc; break; }
+                        if (handOver != null) break;
+                    }
+                    if (handOver != null) { DeliverPlate(handOver, null); a.activity = "Handing food over the bar"; return; }
                     foreach (var inc in Incidents)
                     {
                         if (inc.resolved || inc.kind != IncidentKind.Glasses || inc.count <= 0) continue;
@@ -1341,8 +1351,8 @@ namespace Loab.Sim
                     IncidentKind.Plate => t.count == 0 ? "Picking up food from the pass" : "Running food",
                     _ => "Going to have a word",
                 };
-                // walk
-                float step = walk * Tick;
+                // walk (briskly with plates in hand)
+                float step = walk * Tick * (t.kind == IncidentKind.Plate ? 1.6f : 1f);
                 while (step > 0 && a.path != null && a.pathIdx < a.path.Count)
                 {
                     var c = a.path[a.pathIdx];
@@ -1360,8 +1370,14 @@ namespace Loab.Sim
             if (a.taskTimer > 0) return;
             if (t.kind == IncidentKind.Plate && t.count == 0)
             {
-                // Picked up from the pass: now take it to the table.
+                // Picked up from the pass: grab any other plates waiting (up to three), then take them to their tables.
                 t.count = 1;
+                a.carry.Clear();
+                foreach (var o in Incidents)
+                {
+                    if (a.carry.Count >= PlatesPerTrip - 1) break;
+                    if (o != t && !o.resolved && !o.claimed && o.kind == IncidentKind.Plate && o.count == 0) { o.claimed = true; o.count = 1; a.carry.Add(o); }
+                }
                 var to = t.customer != null ? DeliveryCell(t.customer) : PassCell;
                 a.path = L.Path(new Cell((int)Math.Round(a.x), (int)Math.Round(a.y)), to);
                 a.pathIdx = 0; a.taskTimer = -1;
@@ -1370,7 +1386,21 @@ namespace Loab.Sim
             }
             switch (t.kind)
             {
-                case IncidentKind.Plate: DeliverPlate(t, null); a.task = null; return;
+                case IncidentKind.Plate:
+                    DeliverPlate(t, null);
+                    a.task = null;
+                    while (a.carry.Count > 0)
+                    {
+                        var nx = a.carry[0]; a.carry.RemoveAt(0);
+                        if (nx.resolved) continue;
+                        if (nx.customer == null || nx.customer.state == CState.Leaving || nx.customer.state == CState.Gone) { nx.resolved = true; continue; }
+                        a.task = nx; a.taskTimer = -1;
+                        a.path = L.Path(new Cell((int)Math.Round(a.x), (int)Math.Round(a.y)), DeliveryCell(nx.customer));
+                        a.pathIdx = 0;
+                        if (a.path == null) { DeliverPlate(nx, null); a.task = null; continue; }
+                        break;
+                    }
+                    return;
                 case IncidentKind.Glasses: _washing.Add((T + 3, t.count)); t.count = 0; break;
                 case IncidentKind.Toilet: _blockedToilets.Remove(t.itemUid); break;
                 case IncidentKind.Rowdy:
