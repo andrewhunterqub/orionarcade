@@ -261,6 +261,19 @@ About 35–45 sessions against about 20 left before Monday 08:00, so not all wil
 - [x] **E9 · Visit and rate other players' bars (5–6).** Share layouts and paint through the arcade; browse, rate, copy. **Needs Firestore rules.**
 - [x] **E13 · First-person walkabout (6–10).** Walk your own bar at night among the customers.
 
+### Phase 8: dining (owner request, Sun 29 Nov ~11:15: "build out the dining aspects")
+
+Today food is a flat £3.50 a customer added after the night once the £25k Kitchen is built: no menu, no cooks, nothing anyone sees or reviews. Phase 8 makes food a second business inside the bar, simulated in service like drinks. Defaults chosen (owner can change): bar snacks from night 1; a cheaper **galley kitchen** early (about £4,000, reputation 20) and the existing Kitchen becomes the **full kitchen** upgrade; food is ordered at the bar (the UK pub way) and run to the table; chefs work out of sight in the kitchen.
+
+- [ ] **F1 · The food menu (2).** About 24 dishes in 5 courses (bar snacks, small plates, mains, Sunday roast, desserts): cost, price, cook time, difficulty, who loves it (per crowd), theme tags, season. Bar snacks need no kitchen; small plates and mains need the galley; the roast, desserts and the long menu need the full kitchen. A FOOD section on the Drinks tab (renamed Drinks & Food): dishes on/off, prices, a menu-size cap per kitchen.
+- [ ] **F2 · Kitchens and chefs (2).** Galley kitchen (1 station, up to 6 dishes) and full kitchen (3 stations, up to 14). New staff role **Chef** (skill = dish quality, speed = cook time), hired on the Staff tab; no chef, no hot food. A kitchen porter is folded into chef stamina for now.
+- [ ] **F3 · Food in service (3–4).** Customers get hungry (by crowd, time of night, how long they've stayed, drinks had); they order food with a drink at the bar and look for a table seat. Tickets queue in the kitchen (stations × chefs); a ready plate waits **at the pass** (an incident-like marker at the end of the bar); floor staff run it to the table, or the owner clicks it. Plates left on the pass go cold (quality falls). Eating takes a while, slows drinking, lifts mood and spend; a dessert can follow. Notes: loved the food, bad food, food took ages, nothing to eat, nowhere to eat.
+- [ ] **F4 · Prep and waste (1–2).** Prep for N covers each night (suggested from recent demand): fresh food is bought in the morning, unsold portions are thrown away, and a dish that runs out is "off" ("86'd"). Produce tier: basic, local, premium (cost vs quality).
+- [ ] **F5 · Reputation for food (1–2).** Food notes in reviews and the verdict (with Maggie's fixes), a restaurant critic card, a "Great Food" tag earned like Signature Cocktails, food hygiene tied to kitchen cleanliness and the inspector crisis (E7).
+- [ ] **F6 · Specials and occasions (2–3).** A specials board (one seasonal dish a day, a demand and quality boost), the Sunday roast, a ticketed **supper club** event (a set tasting menu), and table **bookings** (couples and after-work groups book ahead; no-shows).
+- [ ] **F7 · Balance (1–2).** The scripted player learns to run a kitchen; bands for food share of takings, kitchen profit after chef wages, and food complaints. A gastropub route should be viable, not dominant.
+- [ ] **F8 · Seeing it (2).** Plates and cutlery on tables, the pass with tickets and plates, a chef visible through the hatch, steam; a pour-and-plate moment in rush hour ("Service!") if time allows.
+
 ### Phase 6: stretch goals (owner picked Sat 28 Nov 23:05: rival bars, regulars with stories, hands-on rush hour, live music, city-wide seasons, the ceremony)
 
 Work order: S6 live music, S7 ceremony, S2 regulars, S1 rivals, S8 seasons, S5 rush hour. Not picked this time: S3, S4, S9, S10.
