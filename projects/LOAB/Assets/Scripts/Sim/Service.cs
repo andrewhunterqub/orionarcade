@@ -1660,14 +1660,14 @@ namespace Loab.Sim
         {
             if (_rushCustomer != null && _rushCustomer.barPoint >= 0 && _rushCustomer.state == CState.Queue) return (_rushCustomer, _rushDrink);
             _rushCustomer = null; _rushDrink = null;
-            BarPoint best = null;
+            // The first person still waiting (not already being served) in the longest queue.
+            Customer c = null; int bestLen = -1;
             foreach (var bp in BarPoints)
             {
-                if (bp.queue.Count == 0 || bp.queue[0].state != CState.Queue) continue;
-                if (best == null || bp.queue.Count > best.queue.Count) best = bp;
+                var waiting = bp.queue.Find(q => q.state == CState.Queue);
+                if (waiting != null && bp.queue.Count > bestLen) { c = waiting; bestLen = bp.queue.Count; }
             }
-            if (best == null) return (null, null);
-            var c = best.queue[0];
+            if (c == null) return (null, null);
             var d = ChooseDrink(c, out _);
             if (d == null) return (null, null);
             _rushCustomer = c; _rushDrink = d;
