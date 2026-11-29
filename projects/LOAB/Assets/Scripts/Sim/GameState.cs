@@ -163,6 +163,9 @@ namespace Loab.Sim
         public int nextUid = 1;
         public string floor = "boards";
         public string wall = "cream";
+        // Zones (owner request): a different floor around the bar, and a feature finish on the back wall. "" = same as the room.
+        public string barFloor = "", featureWall = "";
+        public uint signColor, awningColor; // frontage (owner request): pub sign board colour (0 = bottle green), awning (0 = none)
         public string music = "radio";
         public int lighting = 60;   // 0 dim .. 100 bright
         public int volume = 50;

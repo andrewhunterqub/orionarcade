@@ -36,8 +36,13 @@ namespace Loab.Sim
             var floor = Content.Floor(s.floor);
             var wall = Content.Wall(s.wall);
             var music = Content.Genre(s.music);
-            Add(sum, floor.Vibe, 1.5f);
-            Add(sum, wall.Vibe, 1.5f);
+            // Zones (owner request): a second finish shares the influence rather than adding to it.
+            var barFloor = string.IsNullOrEmpty(s.barFloor) ? null : Content.Floor(s.barFloor);
+            var feature = string.IsNullOrEmpty(s.featureWall) ? null : Content.Wall(s.featureWall);
+            Add(sum, floor.Vibe, barFloor != null ? 1.0f : 1.5f);
+            Add(sum, wall.Vibe, feature != null ? 1.0f : 1.5f);
+            if (barFloor != null) Add(sum, barFloor.Vibe, 0.5f);
+            if (feature != null) Add(sum, feature.Vibe, 0.5f);
             Add(sum, music.Vibe, 1.3f);
 
             sum[Axis.Intimacy] += (50 - s.lighting) * 0.14f;
@@ -48,6 +53,8 @@ namespace Loab.Sim
             // Items, with diminishing returns on repeats of the same thing.
             var copies = new Dictionary<string, int>();
             var styled = new List<float[]> { floor.Vibe, wall.Vibe, music.Vibe };
+            if (barFloor != null) styled.Add(barFloor.Vibe);
+            if (feature != null) styled.Add(feature.Vibe);
             int seatsComfortSum = 0, cellsUsed = 0;
             foreach (var it in s.items)
             {
@@ -111,6 +118,8 @@ namespace Loab.Sim
                 }
                 foreach (var st in new[] { floor.Themes, wall.Themes, music.Themes })
                     if (Array.IndexOf(st, t.Id) >= 0) count += 2;
+                foreach (var z in new[] { barFloor, feature })
+                    if (z != null && Array.IndexOf(z.Themes, t.Id) >= 0) count += 1;
                 foreach (var m in s.menu)
                 {
                     if (!m.onMenu) continue;

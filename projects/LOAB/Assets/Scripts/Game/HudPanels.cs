@@ -132,10 +132,20 @@ namespace Loab.Game
             if (_buildCat == "Floors" || _buildCat == "Walls")
             {
                 bool floor = _buildCat == "Floors";
+                // Zones (owner request): the whole room, or just around the bar / the back wall.
+                var zr = Row();
+                var whole = Btn("Whole room", () => { _zone = false; MarkDirty(); }, "btn-small"); whole.EnableInClassList("btn-on", !_zone);
+                var part = Btn(floor ? "Around the bar" : "Feature wall (back)", () => { _zone = true; MarkDirty(); }, "btn-small"); part.EnableInClassList("btn-on", _zone);
+                zr.Add(whole); zr.Add(part);
+                string zoneId = floor ? G.S.barFloor : G.S.featureWall;
+                if (_zone && !string.IsNullOrEmpty(zoneId))
+                    zr.Add(Btn("Match the room", () => { var e = G.Execute(new StyleCmd { Kind = floor ? 2 : 3, Id = "" }); if (e != null) Flash(e); }, "btn-small"));
+                grid.parent.Insert(grid.parent.IndexOf(grid), zr);
+                int kind = floor ? (_zone ? 2 : 0) : (_zone ? 3 : 1);
                 foreach (var st in floor ? Content.Floors : Content.Walls)
                 {
                     var sd = st;
-                    bool current = (floor ? G.S.floor : G.S.wall) == st.Id;
+                    bool current = (_zone ? zoneId : floor ? G.S.floor : G.S.wall) == st.Id;
                     var card = El("card", "item-card");
                     if (current) card.AddToClassList("card-sel");
                     var sw = new VisualElement();
@@ -147,7 +157,7 @@ namespace Loab.Game
                     card.Add(Lbl(VibeGlyph(st.Vibe), "card-sub"));
                     card.RegisterCallback<ClickEvent>(_ =>
                     {
-                        var err = G.Execute(new StyleCmd { Kind = floor ? 0 : 1, Id = sd.Id });
+                        var err = G.Execute(new StyleCmd { Kind = kind, Id = sd.Id });
                         if (err != null) Flash(err); else _run.Audio.Play("place");
                     });
                     grid.Add(card);
@@ -180,6 +190,8 @@ namespace Loab.Game
                 grid.Add(card);
             }
         }
+
+        bool _zone; // Floors/Walls tab: editing a zone rather than the whole room
 
         void BuildSelected(VisualElement p)
         {
@@ -691,6 +703,33 @@ namespace Loab.Game
             var field = new TextField { value = G.S.barName, maxLength = 28 };
             field.RegisterCallback<FocusOutEvent>(_ => G.Rename(field.value));
             p.Add(field);
+            // The frontage (owner request): sign board colour and an awning over the door.
+            p.Add(Lbl($"FRONTAGE ({Money(Content.FrontageCost)} a change)", "section"));
+            void FrontRow(string label, bool awning, uint current)
+            {
+                var row = Row(Lbl(label, "row-label")); row.AddToClassList("wrap");
+                var opts = new System.Collections.Generic.List<uint>();
+                if (awning) opts.Add(0);
+                opts.AddRange(Content.FrontColours);
+                foreach (var c in opts)
+                {
+                    var sw = new VisualElement { tooltip = awning && c == 0 ? "No awning" : "" };
+                    sw.style.width = 24; sw.style.height = 24; sw.style.marginRight = 4; sw.style.marginBottom = 4;
+                    sw.style.borderTopLeftRadius = sw.style.borderTopRightRadius = sw.style.borderBottomLeftRadius = sw.style.borderBottomRightRadius = 4;
+                    sw.style.backgroundColor = c == 0 ? new Color(0, 0, 0, 0.2f) : Col(c);
+                    bool cur = current == c || (!awning && current == 0 && c == Content.FrontColours[0]);
+                    float bw = cur ? 3 : 1;
+                    sw.style.borderTopWidth = sw.style.borderBottomWidth = sw.style.borderLeftWidth = sw.style.borderRightWidth = bw;
+                    var bc = cur ? Col(0xffd166) : new Color(1, 1, 1, 0.3f);
+                    sw.style.borderTopColor = sw.style.borderBottomColor = sw.style.borderLeftColor = sw.style.borderRightColor = bc;
+                    uint cc = c;
+                    sw.RegisterCallback<ClickEvent>(_ => { var e = G.SetFrontage(awning, cc); if (e != null) Flash(e); else { _run.Audio.Play("place"); _run.World.Bind(G); MarkDirty(); } });
+                    row.Add(sw);
+                }
+                p.Add(row);
+            }
+            FrontRow("Sign board", false, G.S.signColor);
+            FrontRow("Awning", true, G.S.awningColor);
         }
 
         // =====================================================================================

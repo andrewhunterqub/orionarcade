@@ -190,9 +190,22 @@ namespace Loab.Game
             // Hanging pub sign: bottle green with cream lettering (brief 7.1)
             Part(st, PrimitiveType.Cube, new Vector3(dx + 1.4f, 1.5f, -0.75f), new Vector3(0.1f, 3f, 0.1f), ModelFactory.Mat(0x2b1b10));
             Part(st, PrimitiveType.Cube, new Vector3(dx + 1.0f, 2.95f, -0.75f), new Vector3(0.9f, 0.08f, 0.08f), ModelFactory.Mat(0x2b1b10));
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(1.5f, 0.85f, 0.06f), ModelFactory.Mat(0x3D8A7A));
+            uint board = s.signColor != 0 ? s.signColor : 0x3D8A7Au; // frontage (owner request)
+            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(1.5f, 0.85f, 0.06f), ModelFactory.Mat(board));
             Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.79f), new Vector3(1.38f, 0.73f, 0.02f), ModelFactory.Mat(0xFFF1C9));
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.8f), new Vector3(1.32f, 0.67f, 0.02f), ModelFactory.Mat(0x3D8A7A));
+            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.8f), new Vector3(1.32f, 0.67f, 0.02f), ModelFactory.Mat(board));
+            // An awning over the front window, left of the door (the pub sign hangs to its right): alternating
+            // stripes, tilted down towards the street.
+            if (s.awningColor != 0)
+            {
+                var aw = new GameObject("Awning").transform;
+                aw.SetParent(st, false);
+                aw.localPosition = new Vector3(Mathf.Max(0.8f, dx - 2.1f), 2.45f, -1.05f);
+                aw.localRotation = Quaternion.Euler(-22f, 0, 0);
+                for (int k = 0; k < 6; k++)
+                    Part(aw, PrimitiveType.Cube, new Vector3(-1.05f + k * 0.42f, 0, 0), new Vector3(0.42f, 0.04f, 0.7f), ModelFactory.Mat(k % 2 == 0 ? s.awningColor : 0xF5F1E8u));
+                Part(aw, PrimitiveType.Cube, new Vector3(0, -0.08f, -0.34f), new Vector3(2.52f, 0.16f, 0.03f), ModelFactory.Mat(s.awningColor)); // valance
+            }
             // Planters either side of the door
             foreach (var px in new[] { dx - 1.4f, dx + 2.6f })
             {
@@ -571,23 +584,55 @@ namespace Loab.Game
             _practical.Add(l);
         }
 
+        static string BarCellsKey(GameState s)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var it in s.items) if (Content.Item(it.id)?.Fn == ItemFn.BarCounter) sb.Append(it.x).Append(',').Append(it.y).Append(',').Append(it.rot).Append(';');
+            return sb.ToString();
+        }
+
+        /// Cells within two of any bar counter's footprint (x * 1000 + y).
+        static HashSet<int> BarArea(GameState s)
+        {
+            var set = new HashSet<int>();
+            foreach (var it in s.items)
+            {
+                var d = Content.Item(it.id);
+                if (d == null || d.Fn != ItemFn.BarCounter) continue;
+                Layout.Size(d, it.rot, out int w, out int h);
+                for (int x = it.x - 2; x < it.x + w + 2; x++)
+                    for (int y = it.y - 2; y < it.y + h + 2; y++)
+                        if (x >= 0 && y >= 0 && x < s.gridW && y < s.gridH) set.Add(x * 1000 + y);
+            }
+            return set;
+        }
+
         void SyncStyle()
         {
             var s = _g.S;
-            if (_floorKey != s.floor)
+            // Zones: tiles within two cells of a bar counter take the bar-area floor; the back wall takes the feature finish.
+            string fk = s.floor + "|" + s.barFloor + "|" + BarCellsKey(s);
+            if (_floorKey != fk)
             {
-                _floorKey = s.floor;
+                _floorKey = fk;
                 var f = Content.Floor(s.floor);
+                var bf = string.IsNullOrEmpty(s.barFloor) ? null : Content.Floor(s.barFloor);
+                var nearBar = bf != null ? BarArea(s) : null;
                 int i = 0;
                 for (int x = 0; x < s.gridW; x++)
                     for (int y = 0; y < s.gridH; y++)
-                        _floorTiles[i++].sharedMaterial = ModelFactory.Mat(((x + y) & 1) == 0 ? f.Color : f.Color2);
+                    {
+                        var use = nearBar != null && nearBar.Contains(x * 1000 + y) ? bf : f;
+                        _floorTiles[i++].sharedMaterial = ModelFactory.Mat(((x + y) & 1) == 0 ? use.Color : use.Color2);
+                    }
             }
-            if (_wallKey != s.wall)
+            string wk = s.wall + "|" + s.featureWall;
+            if (_wallKey != wk)
             {
-                _wallKey = s.wall;
+                _wallKey = wk;
                 var wl = Content.Wall(s.wall);
-                foreach (var (t, side, cap) in _walls) t.GetComponent<Renderer>().sharedMaterial = ModelFactory.Mat(wl.Color);
+                var fw = string.IsNullOrEmpty(s.featureWall) ? null : Content.Wall(s.featureWall);
+                foreach (var (t, side, cap) in _walls) t.GetComponent<Renderer>().sharedMaterial = ModelFactory.Mat(side == 2 && fw != null ? fw.Color : wl.Color);
             }
             // Cut away the walls facing the camera, down to about knee height (brief 4.2), with foam caps.
             Rig.FrontWalls(out bool south, out bool west, out bool north, out bool east);

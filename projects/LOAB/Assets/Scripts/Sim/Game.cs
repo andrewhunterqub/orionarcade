@@ -71,20 +71,27 @@ namespace Loab.Sim
 
     public sealed class StyleCmd : IBuildCommand
     {
-        public int Kind; public string Id; // 0 floor, 1 wall
-        public string Name => Kind == 0 ? "Floor" : "Walls";
+        public int Kind; public string Id; // 0 floor, 1 wall, 2 bar-area floor, 3 feature wall ("" clears a zone)
+        public string Name => Kind == 0 ? "Floor" : Kind == 1 ? "Walls" : Kind == 2 ? "Bar-area floor" : "Feature wall";
+        string Current(Game g) => Kind == 0 ? g.S.floor : Kind == 1 ? g.S.wall : Kind == 2 ? g.S.barFloor : g.S.featureWall;
+        StyleDef Def => string.IsNullOrEmpty(Id) ? null : (Kind == 0 || Kind == 2) ? Content.Floor(Id) : Content.Wall(Id);
         public string Validate(Game g)
         {
-            var st = Kind == 0 ? Content.Floor(Id) : Content.Wall(Id);
-            if ((Kind == 0 ? g.S.floor : g.S.wall) == Id) return "Already chosen";
-            if (g.S.cash < st.Cost && g.S.difficulty > 0) return "Not enough cash";
+            if ((Current(g) ?? "") == (Id ?? "")) return "Already chosen";
+            if (Def == null && Kind < 2) return "Pick a finish";
+            if (Def != null && g.S.cash < Def.Cost && g.S.difficulty > 0) return "Not enough cash";
             return null;
         }
         public void Apply(Game g)
         {
-            var st = Kind == 0 ? Content.Floor(Id) : Content.Wall(Id);
-            g.S.cash -= st.Cost; g.SpentToday += st.Cost;
-            if (Kind == 0) g.S.floor = Id; else g.S.wall = Id;
+            if (Def != null) { g.S.cash -= Def.Cost; g.SpentToday += Def.Cost; }
+            switch (Kind)
+            {
+                case 0: g.S.floor = Id; break;
+                case 1: g.S.wall = Id; break;
+                case 2: g.S.barFloor = Id ?? ""; break;
+                default: g.S.featureWall = Id ?? ""; break;
+            }
         }
     }
 
@@ -103,7 +110,7 @@ namespace Loab.Sim
         public event Action Changed;
 
         // Undo/redo of build commands: snapshot-based, within one Prep phase.
-        sealed class Snapshot { public List<PlacedItem> items; public string floor, wall; public int nextUid; public float cashDelta; }
+        sealed class Snapshot { public List<PlacedItem> items; public string floor, wall, barFloor, featureWall; public int nextUid; public float cashDelta; }
         readonly Stack<Snapshot> _undo = new Stack<Snapshot>();
         readonly Stack<Snapshot> _redo = new Stack<Snapshot>();
         Rng _r;
@@ -318,13 +325,13 @@ namespace Loab.Sim
         Snapshot Snap()
         {
             var list = new List<PlacedItem>();
-            foreach (var i in S.items) list.Add(new PlacedItem { uid = i.uid, id = i.id, x = i.x, y = i.y, rot = i.rot, wear = i.wear });
-            return new Snapshot { items = list, floor = S.floor, wall = S.wall, nextUid = S.nextUid };
+            foreach (var i in S.items) list.Add(new PlacedItem { uid = i.uid, id = i.id, x = i.x, y = i.y, rot = i.rot, wear = i.wear, tint = i.tint });
+            return new Snapshot { items = list, floor = S.floor, wall = S.wall, barFloor = S.barFloor, featureWall = S.featureWall, nextUid = S.nextUid };
         }
 
         void Restore(Snapshot s)
         {
-            S.items = s.items; S.floor = s.floor; S.wall = s.wall; S.nextUid = s.nextUid;
+            S.items = s.items; S.floor = s.floor; S.wall = s.wall; S.barFloor = s.barFloor ?? ""; S.featureWall = s.featureWall ?? ""; S.nextUid = s.nextUid;
         }
 
         // =====================================================================================
@@ -649,6 +656,18 @@ namespace Loab.Sim
                 case "rooms": S.rooms = true; break;
             }
             Recompute();
+            return null;
+        }
+
+        /// The frontage: the pub sign's board colour, or an awning over the door (0 takes it down). Looks only.
+        public string SetFrontage(bool awning, uint color)
+        {
+            if (Phase != Phase.Prep) return Fail("Only during Prep");
+            if ((awning ? S.awningColor : S.signColor) == color) return null;
+            if (color != 0 && S.cash < Content.FrontageCost && S.difficulty > 0 && S.mode != 1) return Fail("Not enough cash");
+            if (color != 0 && S.mode != 1) Spend(Content.FrontageCost, awning ? "Awning" : "Sign repaint");
+            if (awning) S.awningColor = color; else S.signColor = color;
+            Changed?.Invoke();
             return null;
         }
 

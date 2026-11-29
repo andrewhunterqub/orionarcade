@@ -142,6 +142,9 @@ namespace Loab.Sim
             0x2a9d8f, 0x3D8A7A, 0x6CC070, 0xFFD166, 0xF4A261, 0xE63946, 0x9B5DE5, 0xE5989B,
         };
         public const int PaintCost = 30;
+        /// Frontage colours for the pub sign board and the awning.
+        public static readonly uint[] FrontColours = { 0x3D8A7A, 0x1f3b5c, 0x7a1f2b, 0x2b2b2b, 0x6b4226, 0x4a1f3d, 0xC9A26B, 0x2a9d8f };
+        public const int FrontageCost = 200;
         // Districts for a second bar. Segment order: students, young pros, locals, sports, creatives,
         // after-work, tourists, couples.
         public static readonly List<DistrictDef> Districts = new List<DistrictDef>

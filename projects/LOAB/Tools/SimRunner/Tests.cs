@@ -52,6 +52,7 @@ public static class Tests
         Test("regulars with stories: arcs start, advance with visits, pay off once, and appear over a career", RegularStories);
         Test("rival bar: opens in week 4, moves weekly, takes footfall, can be pushed back, raises the awards bar", RivalBarTest);
         Test("hands-on rush hour: offered when the queue builds; the right pour serves now, a wrong one doesn't", RushHour);
+        Test("customisation: paint items, more finishes, zones that share the vibe, frontage, all saved and undoable", Customisation);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -558,6 +559,34 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void Customisation()
+    {
+        var g = Game.NewCareer(73, 1);
+        g.S.cash = 10000;
+        var it = g.S.items[0];
+        float vibeBefore = g.V.Axes[0];
+        Assert(g.PaintItem(it.uid, Content.Paints[3]) == null && it.tint == Content.Paints[3] && g.S.cash == 10000 - Content.PaintCost, "paint failed");
+        Assert(Math.Abs(g.V.Axes[0] - vibeBefore) < 0.001f, "paint changed the vibe");
+        Assert(g.PaintItem(it.uid, 0) == null && it.tint == 0, "couldn't strip the paint");
+        Assert(Content.Floors.Count >= 13 && Content.Walls.Count >= 13, $"{Content.Floors.Count} floors, {Content.Walls.Count} walls");
+        // Zones: a bar-area floor shares the floor's influence and counts towards themes.
+        var lounge = g.V.Themes.Find(t => t.Def.Id == "lounge").Count;
+        Assert(g.Execute(new StyleCmd { Kind = 2, Id = "parquet" }) == null && g.S.barFloor == "parquet", "bar-area floor");
+        Assert(g.V.Themes.Find(t => t.Def.Id == "lounge").Count == lounge + 1, "zone didn't count towards the lounge theme");
+        Assert(g.Execute(new StyleCmd { Kind = 3, Id = "damask" }) == null && g.S.featureWall == "damask", "feature wall");
+        g.Undo();
+        Assert(g.S.featureWall == "" && g.S.barFloor == "parquet", "undo didn't take the feature wall off");
+        Assert(g.Execute(new StyleCmd { Kind = 2, Id = "" }) == null && g.S.barFloor == "", "couldn't match the room again");
+        // Frontage.
+        Assert(g.SetFrontage(false, Content.FrontColours[2]) == null && g.S.signColor == Content.FrontColours[2], "sign colour");
+        Assert(g.SetFrontage(true, Content.FrontColours[5]) == null && g.S.awningColor == Content.FrontColours[5], "awning");
+        Assert(g.SetFrontage(true, 0) == null && g.S.awningColor == 0, "couldn't take the awning down");
+        // All of it survives save and load.
+        g.PaintItem(it.uid, Content.Paints[9]); g.Execute(new StyleCmd { Kind = 3, Id = "teal" }); g.SetFrontage(true, Content.FrontColours[1]);
+        var back = new Game(JsonSerializer.Deserialize<GameState>(Snapshot(g), Json));
+        Assert(back.S.items[0].tint == Content.Paints[9] && back.S.featureWall == "teal" && back.S.awningColor == Content.FrontColours[1] && back.S.signColor == Content.FrontColours[2], "customisation lost on load");
     }
 
     static void RushHour()
