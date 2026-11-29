@@ -1648,11 +1648,12 @@ namespace Loab.Sim
 
         // ---- Hands-on rush hour (stretch goal S5): you pour, they're served on the spot ----
         public const int RushQueue = 6;
+        public static int RushQueueMin = RushQueue; // lowered by the ?qa=rush link for visual checks
         Customer _rushCustomer; DrinkDef _rushDrink;
         public int RushServed, RushMisses;
 
         public int QueueLength { get { int n = 0; foreach (var bp in BarPoints) n += bp.queue.Count; return n; } }
-        public bool RushAvailable => !Finished && QueueLength >= RushQueue;
+        public bool RushAvailable => !Finished && QueueLength >= RushQueueMin;
 
         /// The next order for the player: the front of the longest queue that no bartender is already making.
         public (Customer who, DrinkDef drink) NextRushOrder()
