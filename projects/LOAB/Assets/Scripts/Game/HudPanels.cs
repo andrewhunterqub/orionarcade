@@ -417,7 +417,7 @@ namespace Loab.Game
             c.Add(Row(Lbl("FOOD", "section"), Spacer(), Lbl(Food.TierName(tier) + (tier > 0 ? $"  -  {chefs} chef{(chefs == 1 ? "" : "s")}" : ""), "chip")));
             string status = tier == 0 ? "Bar snacks only. Build the galley kitchen (Build tab) to cook hot food."
                 : chefs == 0 ? "You've got a kitchen but no chef: hire one on the Staff tab, or there's no hot food."
-                : $"{Food.OnMenuHot(G.S)}/{Food.MaxHot(G.S)} hot dishes, {Food.OnMenuSnacks(G.S)}/{Food.MaxSnacks} snacks. {Math.Min(chefs, Food.Stations(G.S))} cooking at once."
+                : $"{Food.OnMenuHot(G.S)}/{Food.MaxHot(G.S)} hot dishes, {Food.OnMenuSnacks(G.S)}/{Food.MaxSnacks} snacks. {Math.Min(chefs, Food.Stations(G.S))} chef{(Math.Min(chefs, Food.Stations(G.S)) == 1 ? "" : "s")} cooking, up to {Math.Min(chefs, Food.Stations(G.S)) * Sim.Service.PansPerChef} dishes at once."
                   + (tier == 1 ? " The full kitchen adds roasts, desserts and the bigger plates." : "");
             var st = Lbl(status, "card-sub");
             if (tier > 0 && chefs == 0) st.AddToClassList("bad-text");
