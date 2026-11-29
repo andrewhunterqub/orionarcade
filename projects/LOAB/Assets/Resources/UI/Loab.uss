@@ -345,3 +345,4 @@
 .cb .toast-bad { border-color: rgb(255, 170, 60); }
 .cb .chart-bar { background-color: rgb(110, 180, 255); }
 .cb .chart-bar-neg { background-color: rgb(255, 170, 60); }
+.name-field { flex-grow: 1; min-width: 160px; }

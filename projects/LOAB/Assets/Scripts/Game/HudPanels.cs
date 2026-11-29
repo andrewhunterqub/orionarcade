@@ -369,6 +369,7 @@ namespace Loab.Game
             {
                 var d = Content.Drink(m.id);
                 if (d.Signature && !G.S.signatures.Contains(d.Id)) continue; // uninvented Cocktail Lab recipes
+                if (d.House && !G.S.houseBeers.Contains(d.Id)) continue;       // unbrewed house beers (E3)
                 if (lastCat != d.Cat) { p.Add(Lbl(CatName(d.Cat).ToUpperInvariant(), "section")); lastCat = d.Cat; }
                 var me = m;
                 var row = El("drink-row");
@@ -603,40 +604,98 @@ namespace Loab.Game
             return c;
         }
 
-        // ---- Cocktail Lab (task K4) ----
-        int _labBase, _labMod, _labStyle;
+        // ---- Cocktail Lab (task K4) and the brewhouse (E3) ----
+        int _labBase, _labMod, _labStyle, _brewStyle, _brewStr = 1, _brewHops = 1;
+        string _labName = "", _brewName = "";
+
+        VisualElement LabPick(string label, string[] opts, int cur, Action<int> set)
+        {
+            var r = Row(Lbl(label, "slider-label"));
+            r.AddToClassList("wrap");
+            for (int i = 0; i < opts.Length; i++) { int k = i; r.Add(Toggle(opts[i], cur == i, () => { set(k); MarkDirty(); })); }
+            return r;
+        }
+
+        /// One of your creations: its name (editable), the drinks writer's stars once reviewed, and Retire.
+        VisualElement CreationRow(string id, Action retire)
+        {
+            var d = Content.Drink(id);
+            int stars = G.S.GetFlag("rev_" + id);
+            var col = El("col");
+            var top = Row(Lbl(d.Name, "card-title"), Spacer());
+            top.Add(Lbl(stars > 0 ? new string('★', stars) + new string('☆', 5 - stars) : "awaiting a review", "chip"));
+            top.Add(Btn("Retire", () => { retire(); MarkDirty(); }, "btn-small"));
+            col.Add(top);
+            var field = new TextField { value = d.Name, maxLength = Sim.Game.NameMax };
+            field.AddToClassList("name-field");
+            field.RegisterCallback<FocusOutEvent>(_ => { if (field.value != d.Name) { G.RenameDrink(id, field.value); MarkDirty(); } });
+            col.Add(Row(Lbl("Name", "slider-label"), field));
+            return col;
+        }
 
         VisualElement CocktailLab()
         {
             var c = El("card");
             c.Add(Row(Lbl("COCKTAIL LAB", "section"), Spacer(), Lbl($"{G.S.signatures.Count}/{Sim.Game.MaxSignatures} signatures", "chip")));
-            foreach (var id in G.S.signatures)
-            {
-                var sid = id;
-                c.Add(Row(Lbl(Content.Drink(id).Name, "card-title"), Spacer(), Btn("Retire", () => { G.RetireSignature(sid); MarkDirty(); }, "btn-small")));
-            }
+            foreach (var id in G.S.signatures) { var sid = id; c.Add(CreationRow(sid, () => G.RetireSignature(sid))); }
             if (G.S.signatures.Count < Sim.Game.MaxSignatures)
             {
-                VisualElement Pick(string label, string[] opts, int cur, Action<int> set)
-                {
-                    var r = Row(Lbl(label, "slider-label"));
-                    r.AddToClassList("wrap");
-                    for (int i = 0; i < opts.Length; i++) { int k = i; r.Add(Toggle(opts[i], cur == i, () => { set(k); MarkDirty(); })); }
-                    return r;
-                }
-                c.Add(Pick("Base", Content.LabBases, _labBase, k => _labBase = k));
-                c.Add(Pick("Twist", Content.LabMods, _labMod, k => _labMod = k));
-                c.Add(Pick("Style", Content.LabStyles, _labStyle, k => _labStyle = k));
+                c.Add(LabPick("Base", Content.LabBases, _labBase, k => _labBase = k));
+                c.Add(LabPick("Twist", Content.LabMods, _labMod, k => _labMod = k));
+                c.Add(LabPick("Style", Content.LabStyles, _labStyle, k => _labStyle = k));
                 var d = Content.Drink(Content.SignatureId(_labBase, _labMod, _labStyle));
-                c.Add(Lbl($"\"{d.Name}\": {Content.LabModBlurbs[_labMod]}. Suits: {string.Join(", ", d.Themes.Select(t => Content.Theme(t)?.Name ?? t))}.", "card-sub"));
+                c.Add(Lbl($"\"{d.DefaultName}\": {Content.LabModBlurbs[_labMod]}. Suits: {string.Join(", ", d.Themes.Select(t => Content.Theme(t)?.Name ?? t))}.", "card-sub"));
+                c.Add(Lbl(Content.LabHunch(d.LabQ), "hint"));
+                var field = new TextField { value = _labName, maxLength = Sim.Game.NameMax };
+                field.AddToClassList("name-field");
+                field.RegisterValueChangedCallback(e => _labName = e.newValue);
+                c.Add(Row(Lbl("Call it", "slider-label"), field));
                 c.Add(Btn($"Create it (£{Sim.Game.SignatureCost}, includes the first batch)", () =>
                 {
                     var e = G.CreateSignature(_labBase, _labMod, _labStyle);
-                    if (e != null) Flash(e); else { _run.Audio.Play("fanfare", 0.3f); Flash($"{d.Name} is on the menu!"); }
+                    if (e != null) Flash(e);
+                    else
+                    {
+                        if (_labName.Trim().Length > 0) G.RenameDrink(d.Id, _labName);
+                        _run.Audio.Play("fanfare", 0.3f); Flash($"{Content.Drink(d.Id).Name} is on the menu!"); _labName = "";
+                    }
                     MarkDirty();
                 }, "btn-primary"));
             }
-            c.Add(Lbl("Signatures sell better than anything off the shelf, and enough of them earns a reputation.", "hint"));
+            c.Add(Lbl("Some combinations are classics and some are brave. Once one sells, the drinks writer will review it; a great recipe brings people in on its own.", "hint"));
+            if (G.S.brewery) c.Add(Brewhouse());
+            return c;
+        }
+
+        VisualElement Brewhouse()
+        {
+            var c = El("col");
+            c.Add(Row(Lbl("THE BREWHOUSE", "section"), Spacer(), Lbl($"{G.S.houseBeers.Count}/{Sim.Game.MaxHouseBeers} house beers", "chip")));
+            foreach (var id in G.S.houseBeers) { var bid = id; c.Add(CreationRow(bid, () => G.RetireHouseBeer(bid))); }
+            if (G.S.houseBeers.Count < Sim.Game.MaxHouseBeers)
+            {
+                c.Add(LabPick("Style", Content.BrewStyles, _brewStyle, k => _brewStyle = k));
+                c.Add(LabPick("Strength", Content.BrewStrengths, _brewStr, k => _brewStr = k));
+                c.Add(LabPick("Hops", Content.BrewHops, _brewHops, k => _brewHops = k));
+                var d = Content.Drink(Content.BrewId(_brewStyle, _brewStr, _brewHops));
+                c.Add(Lbl($"\"{d.DefaultName}\": brewed out the back, cheap to pour, £{d.DefaultPrice:0.00} a pint.", "card-sub"));
+                c.Add(Lbl(Content.LabHunch(d.LabQ).Replace("bartender", "brewer"), "hint"));
+                var field = new TextField { value = _brewName, maxLength = Sim.Game.NameMax };
+                field.AddToClassList("name-field");
+                field.RegisterValueChangedCallback(e => _brewName = e.newValue);
+                c.Add(Row(Lbl("Call it", "slider-label"), field));
+                c.Add(Btn($"Brew it (£{Sim.Game.HouseBeerCost}, includes the first keg)", () =>
+                {
+                    var e = G.CreateHouseBeer(_brewStyle, _brewStr, _brewHops);
+                    if (e != null) Flash(e);
+                    else
+                    {
+                        if (_brewName.Trim().Length > 0) G.RenameDrink(d.Id, _brewName);
+                        _run.Audio.Play("fanfare", 0.3f); Flash($"{Content.Drink(d.Id).Name} is on tap!"); _brewName = "";
+                    }
+                    MarkDirty();
+                }, "btn-primary"));
+            }
             return c;
         }
 

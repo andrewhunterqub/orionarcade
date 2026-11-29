@@ -64,6 +64,7 @@ public static class Tests
         Test("fuzz: random service actions don't break invariants", Fuzz);
         Test("crises: each kind starts, resolves and reports (E7)", Crises);
         Test("mini-games: pint, shake and ID check scoring (E12)", MiniGames);
+        Test("design your own drinks: quality, names, house beers, the drinks writer (E3)", DesignDrinks);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -1042,6 +1043,36 @@ public static class Tests
             cash0 = game.S.cash;
         });
         Assert(refuse > n * 0.2 && refuse < n * 0.55, $"refusal share {refuse}/{n} should be a real choice");
+        Check(g);
+    }
+
+    static void DesignDrinks()
+    {
+        Assert(Content.LabQuality(2, 0, 0) > Content.LabQuality(0, 2, 0) + 30, "a Whisky Sour should beat a gin espresso");
+        Assert(Content.BrewQuality(1, 2, 2) > Content.BrewQuality(4, 2, 2) + 20, "a strong hoppy IPA should beat a strong hoppy lager");
+        var g = Game.NewCareer(11, 1); g.S.cash = 50000;
+        Assert(g.CreateHouseBeer(1, 1, 2) != null, "house beer needs the brewery");
+        g.S.brewery = true; g.S.reputation = 80;
+        string beer = Content.BrewId(1, 1, 2);
+        Assert(g.CreateHouseBeer(1, 1, 2) == null && g.S.Menu(beer).onMenu, "brewing should put it on tap");
+        Assert(g.RenameDrink(beer, "Dockside | Gold\nX") == null && !Content.Drink(beer).Name.Contains("|") && !Content.Drink(beer).Name.Contains("\n"), "rename strips separators");
+        g.RenameDrink(beer, "Dockside Gold");
+        string sig = Content.SignatureId(2, 0, 0);
+        Assert(g.CreateSignature(2, 0, 0) == null, "signature");
+        g.RenameDrink(sig, "The Harbourmaster");
+        Assert(g.RenameDrink(Content.Drinks[0].Id, "Nope") != null, "can't rename stock drinks");
+        Assert(Content.Drink(sig).Name == "The Harbourmaster" && Content.Drink(beer).Name == "Dockside Gold", "names applied");
+        var json = System.Text.Json.JsonSerializer.Serialize(g.S, Json);
+        var fresh = Game.NewCareer(12, 1);
+        Assert(Content.Drink(sig).Name == Content.Drink(sig).DefaultName, "a new career should reset the names");
+        var loaded = new Game(System.Text.Json.JsonSerializer.Deserialize<GameState>(json, Json));
+        Assert(Content.Drink(sig).Name == "The Harbourmaster", "names should survive save and load");
+        g.RenameDrink(sig, "");
+        Assert(Content.Drink(sig).Name == Content.Drink(sig).DefaultName, "an empty name puts the original back");
+        int reviewed = 0;
+        for (int d = 0; d < 21 && reviewed == 0; d++) { PlayDay(g, true); reviewed = g.S.drinksReviewed.Count; }
+        Assert(reviewed > 0, "the drinks writer should review a selling creation within three weeks");
+        Assert(g.S.reviews.Exists(r => r.author.StartsWith("Hamish Gill")), "the review should be on the Reviews tab");
         Check(g);
     }
 }

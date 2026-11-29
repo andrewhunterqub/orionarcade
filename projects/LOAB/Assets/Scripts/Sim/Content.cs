@@ -85,6 +85,13 @@ namespace Loab.Sim
         public bool Boozy;
         /// A Cocktail Lab creation (task K4): hidden until the bar invents it.
         public bool Signature;
+        /// A house beer from the microbrewery (E3): hidden until brewed.
+        public bool House;
+        /// How good the recipe is, 0 to 100 (E3), for Lab cocktails and house beers. Revealed by the critics.
+        public int LabQ;
+        /// The name it was created with; players can rename their own drinks (E3).
+        public string DefaultName;
+        public bool Custom => Signature || House;
         public bool Alcoholic => Cat != DrinkCat.AlcoholFree && (Cat != DrinkCat.Hot || Boozy);
         public int CaseSize => Cat switch
         {
@@ -173,6 +180,14 @@ namespace Loab.Sim
 
         public static ItemDef Item(string id) => _items.TryGetValue(id, out var d) ? d : null;
         public static DrinkDef Drink(string id) => _drinks.TryGetValue(id, out var d) ? d : null;
+
+        /// Player names for their own drinks (E3). Stored in the save as "id|name"; reset to defaults first.
+        public static void ApplyDrinkNames(List<string> names)
+        {
+            foreach (var d in Drinks) if (d.Custom) d.Name = d.DefaultName;
+            if (names == null) return;
+            foreach (var n in names) { int i = n.IndexOf('|'); if (i > 0 && _drinks.TryGetValue(n.Substring(0, i), out var d) && d.Custom) d.Name = n.Substring(i + 1); }
+        }
         public static StyleDef Floor(string id) => Floors.Find(f => f.Id == id) ?? Floors[0];
         public static StyleDef Wall(string id) => Walls.Find(f => f.Id == id) ?? Walls[0];
         public static MusicDef Genre(string id) => Music.Find(f => f.Id == id) ?? Music[0];
@@ -217,6 +232,23 @@ namespace Loab.Sim
         static readonly string[][] LabStyleThemes = { new[] { "speakeasy", "lounge" }, new[] { "speakeasy", "pub", "craft" }, new[] { "arcade", "dive" } };
         static readonly float[] LabStylePrice = { 11.0f, 11.5f, 10.5f };
         public static string SignatureId(int b, int m, int st) => $"sig_{b}_{m}_{st}";
+
+        // How well each base and twist go together (E3): a Whisky Sour, a Bramble with gin and an
+        // Espresso with vodka are classics for a reason; an Espresso with gin is brave.
+        static readonly int[,] LabHarmony = { { 84, 88, 42, 92 }, { 82, 58, 70, 66 }, { 92, 86, 62, 56 }, { 70, 50, 90, 76 } };
+        static readonly int[,] LabStyleFit = { { 0, -6, 0 }, { 0, -6, 4 }, { 0, 6, -8 }, { 0, -8, 4 } }; // [base, style]
+        public static int LabQuality(int b, int m, int st) => Math.Max(20, Math.Min(98, LabHarmony[b, m] + LabStyleFit[b, st] + (m == 2 && st == 1 ? 4 : 0)));
+        public static string LabHunch(int q) => q >= 85 ? "Your bartender's eyes light up: \"that's a classic.\"" : q >= 70 ? "Your bartender nods: \"that could work.\"" : q >= 55 ? "Your bartender shrugs: \"we'll see.\"" : "Your bartender winces: \"brave.\"";
+
+        // ---- House beers from the microbrewery (E3) ----
+        public static readonly string[] BrewStyles = { "Pale Ale", "IPA", "Stout", "Sour", "Lager" };
+        static readonly DrinkCat[] BrewCats = { DrinkCat.Ale, DrinkCat.Craft, DrinkCat.Stout, DrinkCat.Craft, DrinkCat.Lager };
+        public static readonly string[] BrewStrengths = { "Session", "Standard", "Strong" };
+        public static readonly string[] BrewHops = { "Light", "Balanced", "Hoppy" };
+        static readonly int[,] BrewHopFit = { { 4, 10, 6 }, { -10, 2, 14 }, { 10, 6, -12 }, { 8, 2, -8 }, { 12, 4, -10 } };  // [style, hops]
+        static readonly int[,] BrewStrengthFit = { { 8, 4, -4 }, { -6, 6, 8 }, { -4, 6, 8 }, { 6, 2, -12 }, { 6, 6, -10 } }; // [style, strength]
+        public static string BrewId(int st, int str, int h) => $"brew_{st}_{str}_{h}";
+        public static int BrewQuality(int st, int str, int h) => Math.Max(20, Math.Min(98, 66 + BrewHopFit[st, h] + BrewStrengthFit[st, str]));
         public static string SignatureName(int b, int m, int st) => $"{LabStyleAdj[st]}{LabBases[b]} {LabMods[m]}";
 
         static void Drink(string id, string name, DrinkCat cat, string sup, float cost, float price, float prep, params string[] themes)
@@ -536,6 +568,16 @@ namespace Loab.Sim
                         _drinks[SignatureId(b, m, st)].Signature = true;
                     }
             _drinks["hot_toddy"].Boozy = true;
+            for (int b = 0; b < LabBases.Length; b++) for (int m = 0; m < LabMods.Length; m++) for (int st = 0; st < LabStyles.Length; st++) _drinks[SignatureId(b, m, st)].LabQ = LabQuality(b, m, st);
+            for (int st = 0; st < BrewStyles.Length; st++)
+                for (int str = 0; str < BrewStrengths.Length; str++)
+                    for (int h = 0; h < BrewHops.Length; h++)
+                    {
+                        string name = "House " + (str == 1 ? "" : BrewStrengths[str] + " ") + (h == 1 ? "" : BrewHops[h] + " ") + BrewStyles[st];
+                        Drink(BrewId(st, str, h), name, BrewCats[st], "docklands", 0.42f + str * 0.06f, 4.6f + str * 0.5f, 1.0f, "pub", "craft");
+                        var d = _drinks[BrewId(st, str, h)]; d.House = true; d.LabQ = BrewQuality(st, str, h);
+                    }
+            foreach (var d in Drinks) d.DefaultName = d.Name;
 
             // ---- Customer segments ------------------------------------------------------------------
             //                                       Lager Ale  Stout Craft Cider Wine Spirit Cockt AF   Hot

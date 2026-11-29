@@ -222,6 +222,7 @@ namespace Loab.Sim
 
         public void Recompute()
         {
+            Content.ApplyDrinkNames(S.drinkNames);
             L.Rebuild();
             V = VibeCalc.Compute(S);
             Changed?.Invoke();
@@ -512,6 +513,7 @@ namespace Loab.Sim
             fresh.unlockedItems = new List<string>(S.unlockedItems);
             fresh.cardHistory = new List<string>(S.cardHistory);
             fresh.signatures = new List<string>(S.signatures);
+            fresh.drinkNames = new List<string>(S.drinkNames); // your recipes keep their names
             fresh.stats = S.stats; // a career is a career, across both bars
             foreach (var sig in fresh.signatures)
             {
@@ -605,6 +607,46 @@ namespace Loab.Sim
             e.onMenu = true;
             e.price = Content.Drink(id).DefaultPrice;
             e.stock = Math.Max(e.stock, Content.Drink(id).CaseSize);
+            Recompute();
+            return null;
+        }
+
+        // ---- House beers and naming (E3) ----
+        public const int HouseBeerCost = 400, MaxHouseBeers = 2, NameMax = 28;
+
+        public string CreateHouseBeer(int st, int str, int h)
+        {
+            if (!S.brewery) return Fail("Build the microbrewery first");
+            if (st < 0 || st >= Content.BrewStyles.Length || str < 0 || str >= Content.BrewStrengths.Length || h < 0 || h >= Content.BrewHops.Length) return Fail("Pick a style, a strength and the hops");
+            string id = Content.BrewId(st, str, h);
+            if (S.houseBeers.Contains(id)) return Fail("You already brew that one");
+            if (S.houseBeers.Count >= MaxHouseBeers) return Fail("Two house beers is plenty. Retire one first");
+            if (S.cash < HouseBeerCost && S.difficulty > 0) return Fail("Not enough cash");
+            Spend(HouseBeerCost, "Brewing a house beer");
+            S.houseBeers.Add(id);
+            var e = S.Menu(id);
+            if (e == null) { e = new MenuEntry { id = id }; S.menu.Add(e); }
+            e.onMenu = true; e.price = Content.Drink(id).DefaultPrice; e.stock = Math.Max(e.stock, Content.Drink(id).CaseSize);
+            Recompute();
+            return null;
+        }
+
+        public string RetireHouseBeer(string id)
+        {
+            if (!S.houseBeers.Remove(id)) return Fail("Not one of yours");
+            var e = S.Menu(id); if (e != null) e.onMenu = false;
+            Recompute();
+            return null;
+        }
+
+        /// Give one of your own drinks a name. Empty puts the original back.
+        public string RenameDrink(string id, string name)
+        {
+            if (!S.signatures.Contains(id) && !S.houseBeers.Contains(id)) return Fail("You can only name your own creations");
+            name = (name ?? "").Replace("|", "").Replace("\n", " ").Trim();
+            if (name.Length > NameMax) name = name.Substring(0, NameMax).Trim();
+            S.drinkNames.RemoveAll(n => n.StartsWith(id + "|"));
+            if (name.Length > 0 && name != Content.Drink(id).DefaultName) S.drinkNames.Add(id + "|" + name);
             Recompute();
             return null;
         }
@@ -1103,6 +1145,25 @@ namespace Loab.Sim
             {
                 S.SetFlag("sig_sold", S.GetFlag("sig_sold") + sigSold);
                 if (S.GetFlag("sig_sold") >= 120 && !S.tags.Contains("Signature Cocktails")) { AddTag("Signature Cocktails"); rec.moments.Add("People are coming in just for your signature cocktails."); }
+            }
+
+            // The drinks writer (E3): once a house creation has sold a few, it gets reviewed. Good ones bring people in.
+            foreach (var m in S.menu)
+            {
+                var d = Content.Drink(m.id);
+                if (!d.Custom || !m.onMenu || m.soldTonight < 8 || S.drinksReviewed.Contains(d.Id) || !_r.Chance(0.4)) continue;
+                S.drinksReviewed.Add(d.Id);
+                float q = d.LabQ + ((float)_r.Next() - 0.5f) * 14f;
+                int stars = q >= 84 ? 5 : q >= 72 ? 4 : q >= 58 ? 3 : q >= 45 ? 2 : 1;
+                string verdict = stars == 5 ? $"\"{d.Name}\" at {S.barName} is the best new drink in the city. Go." : stars == 4 ? $"\"{d.Name}\" is a lovely thing. {S.barName} knows what it's doing."
+                    : stars == 3 ? $"\"{d.Name}\" is fine. Perfectly fine." : stars == 2 ? $"\"{d.Name}\" is a muddle. Back to the drawing board." : $"\"{d.Name}\". Why?";
+                var rv = new Review { day = S.day, stars = stars, author = "Hamish Gill (drinks writer)", segment = "Critic", text = verdict.Trim('"') };
+                rec.reviews.Insert(0, rv); S.reviews.Insert(0, rv); S.reviewCount++;
+                rec.moments.Add($"The drinks writer Hamish Gill reviewed your {d.Name}: {stars} star{(stars == 1 ? "" : "s")}. {verdict}");
+                S.reputation += (stars - 3) * 1.5f;
+                S.SetFlag("rev_" + d.Id, stars);
+                if (stars >= 4) { S.awareness[(int)Seg.Creatives] = Math.Min(1f, S.awareness[(int)Seg.Creatives] + 0.02f * (stars - 3)); S.awareness[(int)Seg.YoungPros] = Math.Min(1f, S.awareness[(int)Seg.YoungPros] + 0.015f * (stars - 3)); }
+                break; // one review a night
             }
 
             // The awards ceremony was this morning's card; announce the verdict in tonight's report (task P2).

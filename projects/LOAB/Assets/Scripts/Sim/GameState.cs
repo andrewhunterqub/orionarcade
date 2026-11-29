@@ -183,6 +183,9 @@ namespace Loab.Sim
         // Menu & stock
         public List<MenuEntry> menu = new List<MenuEntry>();
         public List<string> signatures = new List<string>(); // Cocktail Lab creations on the books (task K4)
+        public List<string> houseBeers = new List<string>(); // microbrewery recipes on the books (E3)
+        public List<string> drinkNames = new List<string>(); // "id|name" for drinks the player has named (E3)
+        public List<string> drinksReviewed = new List<string>(); // house creations the drinks writer has covered (E3)
         public int cleanGlasses = 80;
         public float lineQuality = 80; // beer line cleanliness 0..100
         public float cleanliness = 85;  // start-of-night cleanliness
