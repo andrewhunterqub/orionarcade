@@ -105,9 +105,12 @@ namespace Loab.Game
             _overlay.Add(col);
         }
 
-        const int NewsVersion = 6;
+        const int NewsVersion = 7;
         static readonly (string title, string text)[] News =
         {
+            ("Food", "Bar snacks from night one, then a galley kitchen and a chef. Plates come out to the pass and get run to the tables. Prep the right amount, pick a special, put on a Sunday roast, host a supper club, and impress the restaurant critic. The full kitchen adds roasts and desserts."),
+            ("Street front", "Paint the outside, pick a door colour and a sign style (hanging board, gilt or neon), add planters, hanging baskets, festoon lights, lanterns and an A-board, and put posters in the window. A cared-for front brings a few more people in. See the Promote tab."),
+            ("Next door", "Your street's shops now show on the building next door, and change as the neighbourhood does."),
             ("Daily challenge", "A new Friday night every day, the same for everyone. Make the most of it and see how you rank on today's leaderboard (sign in to the arcade to post a score)."),
             ("Things go wrong", "The inspector walks in, the cellar floods, the power cuts out, a keg bursts in the second half of the final. Decide fast: a candlelit acoustic set might be the best night you ever have."),
             ("Hands on", "In rush hour, pull the perfect pint and shake cocktails on the beat. Work the door yourself and check IDs: get it right and trouble stays outside."),
