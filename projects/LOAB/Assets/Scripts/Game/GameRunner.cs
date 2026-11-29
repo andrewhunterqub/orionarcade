@@ -84,6 +84,7 @@ namespace Loab.Game
         // Visual-check shortcuts (?qa=late, ?qa=prestige, ?qa=winter) for testing late-game screens.
         // Set this to false before a wider launch (owner item D8): one line turns them all off.
         public const bool QaHooksEnabled = true;
+        public static bool IsQa(string name) => QaHook(name);
         static bool QaHook(string name) => QaHooksEnabled && Application.absoluteURL != null && Application.absoluteURL.Contains("qa=" + name);
 
         public void NewCareer(int difficulty)
@@ -99,7 +100,7 @@ namespace Loab.Game
             }
             if (QaHook("prestige")) { g.S.garden = g.S.kitchen = g.S.rooftop = g.S.brewery = g.S.lateLicence = g.S.functionRoom = g.S.rooms = true; g.S.day = 3 * 28 + 3; g.S.weather = "Sunny"; g.Recompute(); } // visual check of the prestige builds
             if (QaHook("awards")) { g.S.day = 3 * 28 + 22; g.S.rating = 4.8f; g.S.reputation = 90; g.S.tags.AddRange(new[] { "Great Service", "Hidden Gem", "Best Comedy Night" }); g.S.pendingCard = "awards"; g.Recompute(); } // the ceremony, won
-            if (QaHook("rush")) Sim.Service.RushQueueMin = 1; // rush hour offered as soon as anyone queues
+            if (QaHook("rush") || QaHook("pint") || QaHook("shake")) Sim.Service.RushQueueMin = 1; // rush hour offered as soon as anyone queues
             foreach (var k in new[] { "inspector", "flood", "power", "keg" }) if (QaHook("crisis-" + k)) Sim.Service.ForceCrisis = k; // E7: a crisis an hour into every night
             if (QaHook("custom")) // the customisation options on show: a painted bar, zones and a frontage
             {

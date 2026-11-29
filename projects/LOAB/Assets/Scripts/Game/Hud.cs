@@ -340,7 +340,8 @@ namespace Loab.Game
             _speedBox.style.display = service ? DisplayStyle.Flex : DisplayStyle.None;
             bool sideOpen = prep && (_tab != null || _run.Selected != null);
             bool hasGoal = G.CurrentGoal != null || (G.Scenario != null && G.S.scenarioResult == 0);
-            _goal.style.display = (prep || service) && hasGoal && !sideOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            _goal.style.display = (prep || service) && hasGoal && !sideOpen && !(service && _tall) ? DisplayStyle.Flex : DisplayStyle.None;
+            _goal.style.bottom = service ? 80 : 12; // above the night's action buttons, which now fill the row
             if (!prep) { _side.style.display = DisplayStyle.None; _tab = null; UpdateTabButtons(); }
             if (!service) { _inspector.style.display = DisplayStyle.None; _thought.style.display = DisplayStyle.None; }
             _feed.style.display = service ? DisplayStyle.Flex : DisplayStyle.None;
@@ -679,6 +680,12 @@ namespace Loab.Game
             _rushShown = who;
             _rushPanel.Clear();
             var t = Lbl($"RUSH HOUR  {left:0}s", "section"); t.name = "rush-timer"; _rushPanel.Add(t);
+            if (who == null && (GameRunner.IsQa("pint") || GameRunner.IsQa("shake"))) // visual check of the pour and the shake (E12)
+            {
+                bool pint = GameRunner.IsQa("pint");
+                var qd = Content.Drinks.Find(x => pint ? Sim.Service.IsKeg(x) : x.Cat == Sim.DrinkCat.Cocktail);
+                if (qd != null) { StartSkill(qd); return; }
+            }
             if (who == null) { _rushPanel.Add(Lbl("Nobody waiting right now...", "body")); return; }
             _rushPanel.Add(Lbl($"{who.name} wants a {drink.Name}", "card-title"));
             var row = Row(); row.AddToClassList("wrap");
