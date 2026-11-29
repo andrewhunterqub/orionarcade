@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("street front: paint, signs, extras and posters cost, draw, survive saves and sharing", StreetFront);
         Test("dining: specials sell, the Sunday roast draws, the supper club fills a table (F6)", FoodOccasions);
         Test("dining: prep runs out or goes to waste, produce matters, the restaurant critic (F4, F5)", FoodPrep);
         Test("dining: snacks from night one, a kitchen and chef cook, plates reach tables, the money adds up (Phase 8)", Dining);
@@ -1244,5 +1245,31 @@ public static class Tests
         while (h.S.DayOfWeek != 6) PlayDay(h, false);
         Assert(Food.DrawMult(h.S, (int)Seg.Locals) > 1.15f, "the roast should draw locals on a Sunday");
         Check(h);
+    }
+
+    static void StreetFront()
+    {
+        var g = Game.NewCareer(81, 1);
+        float cash = g.S.cash, foot0 = Frontage.FootMult(g.S);
+        Assert(g.SetStreetFront("facade", Frontage.Facades[0]) == null && g.S.cash < cash, "paint costs");
+        foreach (var k in new[] { "baskets", "festoon", "lanterns", "aboard" }) Assert(g.SetStreetFront(k, 1) == null, k);
+        Assert(g.SetStreetFront("sign", 2) == null && g.S.signStyle == 2, "neon sign");
+        Assert(g.SetStreetFront("planters", 3) == null && g.S.planterStyle == 3, "olive trees");
+        Assert(Frontage.FootMult(g.S) > foot0 && Frontage.FootMult(g.S) <= 1.05f, "kerb appeal draws a few more, capped at 5%");
+        float st0 = Frontage.SegMult(g.S, (int)Seg.SportsFans);
+        Assert(g.TogglePoster("sports") != null || g.S.items.Exists(i => Content.Item(i.id).Fn == ItemFn.Screen), "a sport poster needs a screen");
+        Assert(g.TogglePoster("food") != null, "a food poster needs a kitchen");
+        Assert(g.TogglePoster("quiz") == null && g.TogglePoster("happy") == null && g.TogglePoster("ale") == null, "three posters");
+        Assert(g.TogglePoster("dogs") != null, "three is the limit");
+        Assert(Frontage.SegMult(g.S, (int)Seg.Students) > 1.05f, "quiz and happy hour posters draw students");
+        Assert(g.TogglePoster("quiz") == null && !g.S.posters.Contains("quiz"), "take one down");
+        var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
+        Assert(copy.S.signStyle == 2 && copy.S.festoon && copy.S.posters.Count == 2, "survives save and load");
+        var shared = JsonSerializer.Deserialize<SharedLayout>(JsonSerializer.Serialize(SharedLayout.From(g.S, ""), Json), Json);
+        shared.posters.Add("not_a_poster");
+        var v = shared.Build(3, false, out _);
+        Assert(v.S.facadeColor == Frontage.Facades[0] && v.S.aboard && v.S.posters.Count == 2, "the street front travels with a shared bar; junk posters are dropped");
+        PlayDay(g, true);
+        Check(g);
     }
 }

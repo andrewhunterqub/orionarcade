@@ -14,6 +14,10 @@ namespace Loab.Sim
         public string barName = "", floor = "", wall = "", barFloor = "", featureWall = "", district = "", music = "", theme = "";
         public int gridW, gridH, lighting, volume;
         public uint signColor, awningColor;
+        public uint facadeColor, doorColor, neonColor;          // the street front
+        public int signStyle, planterStyle = 1;
+        public bool baskets, festoon, lanterns, aboard;
+        public List<string> posters = new List<string>();
         public List<SharedItem> items = new List<SharedItem>();
 
         public const int MaxItems = 400;
@@ -25,6 +29,8 @@ namespace Loab.Sim
                 barName = s.barName, floor = s.floor, wall = s.wall, barFloor = s.barFloor ?? "", featureWall = s.featureWall ?? "",
                 district = s.district ?? "", music = s.music, theme = themeName ?? "", gridW = s.gridW, gridH = s.gridH,
                 lighting = s.lighting, volume = s.volume, signColor = s.signColor, awningColor = s.awningColor,
+                facadeColor = s.facadeColor, doorColor = s.doorColor, neonColor = s.neonColor, signStyle = s.signStyle, planterStyle = s.planterStyle,
+                baskets = s.baskets, festoon = s.festoon, lanterns = s.lanterns, aboard = s.aboard, posters = new List<string>(s.posters),
             };
             foreach (var it in s.items) l.items.Add(new SharedItem { id = it.id, x = it.x, y = it.y, rot = it.rot, tint = it.tint });
             return l;
@@ -62,6 +68,11 @@ namespace Loab.Sim
             s.music = Content.Music.Exists(m => m.Id == music) ? music : s.music;
             s.lighting = Math.Max(0, Math.Min(100, lighting)); s.volume = Math.Max(0, Math.Min(100, volume));
             s.signColor = signColor & 0xffffff; s.awningColor = awningColor & 0xffffff;
+            s.facadeColor = facadeColor & 0xffffff; s.doorColor = doorColor & 0xffffff; s.neonColor = neonColor & 0xffffff;
+            s.signStyle = Math.Max(0, Math.Min(2, signStyle)); s.planterStyle = Math.Max(0, Math.Min(3, planterStyle));
+            s.baskets = baskets; s.festoon = festoon; s.lanterns = lanterns; s.aboard = aboard;
+            s.posters = new List<string>();
+            if (posters != null) foreach (var p in posters) if (Frontage.Poster(p) != null && !s.posters.Contains(p) && s.posters.Count < Frontage.MaxPosters) s.posters.Add(p);
             s.items.Clear();
             var g = new Game(s);
             // Bars and rugs first so everything else finds its place around them.

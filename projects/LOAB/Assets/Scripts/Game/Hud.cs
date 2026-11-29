@@ -17,6 +17,7 @@ namespace Loab.Game
         // Persistent chrome
         VisualElement _top, _tabs, _side, _sideBody, _feed, _goal, _mentor, _actions, _inspector, _overlay;
         Label _tooltip, _thought, _sign, _plaque;
+        readonly Label[] _posterLbl = new Label[3]; Label _aboardLbl;
         (Label lbl, string text, float size)[] _buildSigns = new (Label, string, float)[0];
         ScrollView _sideScroll;
         Label _goalLabel;
@@ -198,6 +199,9 @@ namespace Loab.Game
             _root.Add(_plaque);
             _buildSigns = new (Label, string, float)[] { (Lbl("", "sign", "sign-neon"), "OPEN LATE", 0.17f), (Lbl("", "sign", "sign-warm"), "FUNCTIONS", 0.16f), (Lbl("", "sign", "sign-warm"), "ROOMS", 0.18f) };
             foreach (var (l, _, _) in _buildSigns) { l.pickingMode = PickingMode.Ignore; l.style.display = DisplayStyle.None; _root.Add(l); }
+            // Street front: poster headlines and the A-board's chalked special.
+            for (int i = 0; i < _posterLbl.Length; i++) { _posterLbl[i] = Lbl("", "sign"); _posterLbl[i].pickingMode = PickingMode.Ignore; _posterLbl[i].style.display = DisplayStyle.None; _root.Add(_posterLbl[i]); }
+            _aboardLbl = Lbl("", "sign", "chalk"); _aboardLbl.pickingMode = PickingMode.Ignore; _aboardLbl.style.display = DisplayStyle.None; _root.Add(_aboardLbl);
 
             _top = El("topbar");
             _barName = Lbl("", "barname");
@@ -558,6 +562,39 @@ namespace Loab.Game
                 lbl.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
             }
             _sign.style.display = showSign ? DisplayStyle.Flex : DisplayStyle.None;
+            // Sign lettering by style (street front): cream on a board, gold leaf on gilt, glowing on neon.
+            _sign.style.color = s.signStyle == 2 ? (StyleColor)Col(s.neonColor != 0 ? s.neonColor : Sim.Frontage.Neons[0]) : s.signStyle == 1 ? (StyleColor)Col(0xD4AF37) : new StyleColor(StyleKeyword.Null);
+            _run.Rig.FrontWalls(out bool facingFront, out _, out _, out _); // posters and the A-board face the street: only label them from the front
+            var spots = _run.World._posterSpots;
+            for (int i = 0; i < _posterLbl.Length; i++)
+            {
+                bool on = showSign && facingFront && i < spots.Count;
+                _posterLbl[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!on) continue;
+                var (wp, label, ink) = spots[i];
+                var pp = WorldToPanel(wp + Vector3.up * 0.15f);
+                float ppu2 = _root.layout.height / _run.Rig.VisibleHeight;
+                _posterLbl[i].text = label;
+                _posterLbl[i].style.left = pp.x; _posterLbl[i].style.top = pp.y;
+                _posterLbl[i].style.fontSize = Mathf.Clamp(0.07f * ppu2, 4, 16);
+                _posterLbl[i].style.color = Col(ink);
+                _posterLbl[i].style.whiteSpace = WhiteSpace.NoWrap;
+                _posterLbl[i].style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+            }
+            var ap = _run.World._aboardPos;
+            bool abOn = showSign && facingFront && s.aboard && !float.IsNaN(ap.x);
+            _aboardLbl.style.display = abOn ? DisplayStyle.Flex : DisplayStyle.None;
+            if (abOn)
+            {
+                var sd = Sim.Food.Dish(s.special);
+                var pp = WorldToPanel(ap);
+                float ppu3 = _root.layout.height / _run.Rig.VisibleHeight;
+                _aboardLbl.text = sd != null ? "TODAY\n" + sd.Name : s.posters.Count > 0 ? Sim.Frontage.Poster(s.posters[0])?.Label ?? "COME IN" : "COME IN\nWE'RE OPEN";
+                _aboardLbl.style.left = pp.x; _aboardLbl.style.top = pp.y;
+                _aboardLbl.style.fontSize = Mathf.Clamp(0.07f * ppu3, 4, 14);
+                _aboardLbl.style.width = 0.5f * ppu3;
+                _aboardLbl.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+            }
             _plaque.style.display = showSign ? DisplayStyle.Flex : DisplayStyle.None;
 
             for (int i = _toasts.Count - 1; i >= 0; i--)

@@ -878,7 +878,44 @@ namespace Loab.Game
             field.RegisterCallback<FocusOutEvent>(_ => G.Rename(field.value));
             p.Add(field);
             // The frontage (owner request): sign board colour and an awning over the door.
-            p.Add(Lbl($"FRONTAGE ({Money(Content.FrontageCost)} a change)", "section"));
+            p.Add(Lbl("STREET FRONT", "section"));
+            float kerb = Frontage.KerbAppeal(G.S);
+            var kc = El("card");
+            kc.Add(Row(Lbl("Kerb appeal", "row-label"), Bar(kerb, Col(0x7CFF6B)), Pct(kerb)));
+            kc.Add(Lbl($"A cared-for front brings up to 5% more people in off the street (now +{(Frontage.FootMult(G.S) - 1) * 100:0.0}%). Paint, flowers, baskets, lights and a chalkboard all help. Posters speak to the crowds they advertise to.", "hint"));
+            p.Add(kc);
+            void Done(string e) { if (e != null) Flash(e); else { _run.Audio.Play("place"); _run.World.Bind(G); MarkDirty(); } }
+            void Swatches(string label, string key, uint[] cols, uint current, string noneLabel, string tip)
+            {
+                var row = Row(Lbl(label, "row-label")); row.AddToClassList("wrap");
+                row.tooltip = tip;
+                var opts = new System.Collections.Generic.List<uint> { 0 };
+                opts.AddRange(cols);
+                foreach (var c in opts)
+                {
+                    var sw = new VisualElement { tooltip = c == 0 ? noneLabel : "" };
+                    sw.style.width = 24; sw.style.height = 24; sw.style.marginRight = 4; sw.style.marginBottom = 4;
+                    sw.style.borderTopLeftRadius = sw.style.borderTopRightRadius = sw.style.borderBottomLeftRadius = sw.style.borderBottomRightRadius = 4;
+                    sw.style.backgroundColor = c == 0 ? new Color(0, 0, 0, 0.2f) : Col(c);
+                    bool cur = current == c;
+                    float bw = cur ? 3 : 1;
+                    sw.style.borderTopWidth = sw.style.borderBottomWidth = sw.style.borderLeftWidth = sw.style.borderRightWidth = bw;
+                    var bc = cur ? Col(0xffd166) : new Color(1, 1, 1, 0.3f);
+                    sw.style.borderTopColor = sw.style.borderBottomColor = sw.style.borderLeftColor = sw.style.borderRightColor = bc;
+                    uint cc = c;
+                    sw.RegisterCallback<ClickEvent>(_ => Done(G.SetStreetFront(key, cc)));
+                    row.Add(sw);
+                }
+                p.Add(row);
+            }
+            Swatches("Façade paint", "facade", Frontage.Facades, G.S.facadeColor, "Bare (the wall finish)", $"Paint the outside of the front wall. {Money(Frontage.PaintCost)}.");
+            Swatches("Front door", "door", Frontage.Doors, G.S.doorColor, "Just a doorway", $"A painted door, propped open. {Money(Frontage.SmallCost)}.");
+            var styles = Row(Lbl("Sign", "row-label")); styles.AddToClassList("wrap");
+            for (int i = 0; i < Frontage.SignStyles.Length; i++) { uint k = (uint)i; styles.Add(Toggle(Frontage.SignStyles[i], G.S.signStyle == i, () => Done(G.SetStreetFront("sign", k)))); }
+            styles.tooltip = $"Change the sign's style for {Money(Frontage.PaintCost)}.";
+            p.Add(styles);
+            if (G.S.signStyle == 2) Swatches("Neon colour", "neon", Frontage.Neons, G.S.neonColor, "Pink (default)", $"{Money(Frontage.SmallCost)}.");
+            p.Add(Lbl($"Board and awning colours: {Money(Content.FrontageCost)} a change", "hint"));
             void FrontRow(string label, bool awning, uint current)
             {
                 var row = Row(Lbl(label, "row-label")); row.AddToClassList("wrap");
@@ -902,8 +939,38 @@ namespace Loab.Game
                 }
                 p.Add(row);
             }
-            FrontRow("Sign board", false, G.S.signColor);
+            if (G.S.signStyle != 2) FrontRow("Sign board", false, G.S.signColor);
             FrontRow("Awning", true, G.S.awningColor);
+            var pl = Row(Lbl("Planters", "row-label")); pl.AddToClassList("wrap");
+            for (int i = 0; i < Frontage.PlanterStyles.Length; i++) { uint k = (uint)i; pl.Add(Toggle(Frontage.PlanterStyles[i], G.S.planterStyle == i, () => Done(G.SetStreetFront("planters", k)))); }
+            p.Add(pl);
+            var ex = Row(Lbl("Extras", "row-label")); ex.AddToClassList("wrap");
+            foreach (var (key, name, on, tip) in new[]
+            {
+                ("baskets", "Hanging baskets", G.S.baskets, "Flowers hanging from the sign and the lamp post."),
+                ("festoon", "Festoon lights", G.S.festoon, "Warm bulbs strung along the front. Lovely at night."),
+                ("lanterns", "Lanterns", G.S.lanterns, "A lantern either side of the door."),
+                ("aboard", "A-board", G.S.aboard, "A chalkboard on the pavement: it shows today's special (Drinks tab) or your first poster."),
+            })
+            {
+                var t = Toggle(name, on, () => Done(G.SetStreetFront(key, on ? 0u : 1u)));
+                t.tooltip = tip + $" {Money(Frontage.SmallCost)}.";
+                ex.Add(t);
+            }
+            p.Add(ex);
+            p.Add(Lbl($"WINDOW POSTERS ({G.S.posters.Count}/{Frontage.MaxPosters}, £20 each)", "section"));
+            var pr = Row(); pr.AddToClassList("wrap");
+            foreach (var pd in Frontage.Posters)
+            {
+                var id = pd.Id;
+                var who = new System.Collections.Generic.List<string>();
+                for (int i = 0; i < Content.Segments.Count; i++) if (pd.Pull[i] >= 0.03f) who.Add(Content.Segments[i].Plural.ToLowerInvariant());
+                var t = Toggle(pd.Label, G.S.posters.Contains(id), () => Done(G.TogglePoster(id)));
+                string why = pd.Needs?.Invoke(G.S);
+                t.tooltip = $"{pd.Blurb}. Draws a few more {string.Join(" and ", who)}." + (why != null ? $" ({why}.)" : "");
+                pr.Add(t);
+            }
+            p.Add(pr);
         }
 
         // =====================================================================================

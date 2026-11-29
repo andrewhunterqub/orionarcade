@@ -106,6 +106,8 @@ namespace Loab.Game
             {
                 foreach (var it in g.S.items) if (Content.Item(it.id)?.Fn == ItemFn.BarCounter || it.id == "pub_table") it.tint = 0x1f3b5c;
                 g.S.barFloor = "victorian"; g.S.featureWall = "damask"; g.S.signColor = 0x7a1f2b; g.S.awningColor = 0x7a1f2b;
+                g.S.facadeColor = 0x1f3b2c; g.S.doorColor = 0x7a1f2b; g.S.signStyle = 1; g.S.planterStyle = 2; g.S.baskets = g.S.festoon = g.S.lanterns = g.S.aboard = true;
+                g.S.posters.AddRange(new[] { "quiz", "ale", "dogs" });
                 g.Recompute();
             }
             if (QaHook("pride")) { g.S.day = 3 * 28 + 11; g.S.weather = "Sunny"; g.Recompute(); } // a city week: rainbow bunting

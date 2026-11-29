@@ -108,7 +108,7 @@ namespace Loab.Sim
         /// <summary>Expected customers per segment tonight, plus extra event-driven arrivals.</summary>
         public static void ExpectedArrivals(GameState s, VibeReport v, float[] outExpected, BookedEvent ev, out float eventExtra)
         {
-            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * Rivals.FootfallMult(s, v) * Neighbourhood.FootMult(s) * (1f - s.rivalPressure * 0.3f);
+            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * Rivals.FootfallMult(s, v) * Neighbourhood.FootMult(s) * Frontage.FootMult(s) * (1f - s.rivalPressure * 0.3f);
             if (s.day == 0) foot *= 1.5f; // opening-night curiosity
             float rep = 0.35f + s.reputation / 100f * 1.25f;
             float ratio = VibeCalc.PriceRatio(s);
@@ -125,7 +125,7 @@ namespace Loab.Sim
                 float sports = (s.DayOfWeek == 2 || s.DayOfWeek == 5) && i == (int)Seg.SportsFans && v.Screens > 0 ? 1.5f : 1f; // match days
                 if (i == (int)Seg.Tourists) sports *= s.Season == 3 ? 1.8f : s.Season == 1 ? 0.6f : 1f; // tourist season
                 if (s.GetFlag("food_truck") == 1 && (s.DayOfWeek == 4 || s.DayOfWeek == 5)) sports *= 1.08f;   // the street-food van
-                float appeal = (0.15f + 0.85f * v.SegMatch[i]) * rep * price * ent * theme * sports * Calendar.SegmentMult(s, v, i) * Food.DrawMult(s, i);
+                float appeal = (0.15f + 0.85f * v.SegMatch[i]) * rep * price * ent * theme * sports * Calendar.SegmentMult(s, v, i) * Food.DrawMult(s, i) * Frontage.SegMult(s, i);
                 float social = 1f + s.socialPostBoost;
                 outExpected[i] = canServe ? foot * d.Share * DistrictShare(s, i) * s.awareness[i] * appeal * day * social : 0;
 

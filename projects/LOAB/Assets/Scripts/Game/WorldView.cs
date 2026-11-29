@@ -63,7 +63,7 @@ namespace Loab.Game
             _g = g;
             foreach (Transform c in _roomRoot) Destroy(c.gameObject);
             foreach (var kv in _items) ModelFactory.DestroyModel(kv.Value);
-            _items.Clear(); _itemKey.Clear(); _floorTiles.Clear(); _walls.Clear();
+            _items.Clear(); _itemKey.Clear(); _floorTiles.Clear(); _walls.Clear(); _facadeSkins.Clear(); _posterSpots.Clear(); _aboardPos = new Vector3(float.NaN, 0, 0);
             _lights.Clear(); _wearBand.Clear();
             ClearAgents();
             _floorKey = _wallKey = null;
@@ -188,13 +188,40 @@ namespace Loab.Game
             Part(st, PrimitiveType.Cylinder, new Vector3(dx - 3f, 1.4f, -2.6f), new Vector3(0.12f, 1.4f, 0.12f), ModelFactory.Mat(0x2b2b2b));
             Part(st, PrimitiveType.Sphere, new Vector3(dx - 3f, 2.9f, -2.6f), new Vector3(0.4f, 0.4f, 0.4f), ModelFactory.Glow(0xFFD27A, 2f));
             Halo(st, new Vector3(dx - 3f, 2.9f, -2.6f), 1.8f, 0xFFD27A);
-            // Hanging pub sign: bottle green with cream lettering (brief 7.1)
+            // The pub sign on its post (brief 7.1), in the chosen style (street front): a hanging board, a
+            // gilt-edged board on a scrolled bracket, or a neon sign in a dark box.
             Part(st, PrimitiveType.Cube, new Vector3(dx + 1.4f, 1.5f, -0.75f), new Vector3(0.1f, 3f, 0.1f), ModelFactory.Mat(0x2b1b10));
             Part(st, PrimitiveType.Cube, new Vector3(dx + 1.0f, 2.95f, -0.75f), new Vector3(0.9f, 0.08f, 0.08f), ModelFactory.Mat(0x2b1b10));
             uint board = s.signColor != 0 ? s.signColor : 0x3D8A7Au; // frontage (owner request)
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(1.5f, 0.85f, 0.06f), ModelFactory.Mat(board));
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.79f), new Vector3(1.38f, 0.73f, 0.02f), ModelFactory.Mat(0xFFF1C9));
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.8f), new Vector3(1.32f, 0.67f, 0.02f), ModelFactory.Mat(board));
+            if (s.signStyle == 2)
+            {
+                uint neon = s.neonColor != 0 ? s.neonColor : Sim.Frontage.Neons[0];
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(1.6f, 0.9f, 0.12f), ModelFactory.Mat(0x141414));
+                var g = ModelFactory.Glow(neon, 2.6f);
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.75f, -0.82f), new Vector3(1.45f, 0.04f, 0.03f), g);
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 1.95f, -0.82f), new Vector3(1.45f, 0.04f, 0.03f), g);
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.15f, 2.35f, -0.82f), new Vector3(0.04f, 0.82f, 0.03f), g);
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 1.55f, 2.35f, -0.82f), new Vector3(0.04f, 0.82f, 0.03f), g);
+                Halo(st, new Vector3(dx + 0.85f, 2.35f, -0.9f), 1.6f, neon, 0.7f);
+            }
+            else
+            {
+                bool gilt = s.signStyle == 1;
+                uint trim = gilt ? 0xD4AF37u : 0xFFF1C9u;
+                float bw = gilt ? 1.7f : 1.5f, bh = gilt ? 0.95f : 0.85f;
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(bw, bh, 0.06f), ModelFactory.Mat(board));
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.79f), new Vector3(bw - 0.12f, bh - 0.12f, 0.02f), ModelFactory.Mat(trim));
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.8f), new Vector3(bw - 0.18f, bh - 0.18f, 0.02f), ModelFactory.Mat(board));
+                if (gilt)
+                {
+                    // A scrolled iron bracket and a lamp lighting the board.
+                    Part(st, PrimitiveType.Cylinder, new Vector3(dx + 1.0f, 3.05f, -0.75f), new Vector3(0.22f, 0.02f, 0.22f), ModelFactory.Mat(0x2b2b2b)).transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    var lp = new Vector3(dx + 0.85f, 3.0f, -1.05f);
+                    Part(st, PrimitiveType.Cube, lp, new Vector3(0.18f, 0.06f, 0.12f), ModelFactory.Glow(0xFFD27A, 2f));
+                    Halo(st, lp + Vector3.down * 0.3f, 1.1f, 0xFFD27A, 0.5f);
+                }
+            }
+            BuildStreetFront(st, s, dx, minX, maxX, w);
             // An awning over the front window, left of the door (the pub sign hangs to its right): alternating
             // stripes, tilted down towards the street.
             if (s.awningColor != 0)
@@ -211,11 +238,31 @@ namespace Loab.Game
                 foreach (float px in new[] { ax - 1.2f, ax + 1.2f })
                     Part(st, PrimitiveType.Cylinder, new Vector3(px, 1.15f, -1.36f), new Vector3(0.05f, 1.15f, 0.05f), ModelFactory.Mat(0x2b2b2b));
             }
-            // Planters either side of the door
+            // Planters either side of the door, in the chosen style (street front).
             foreach (var px in new[] { dx - 1.4f, dx + 2.6f })
             {
-                if (px < minX + 0.4f || px > maxX - 0.4f) continue;
+                if (s.planterStyle == 0 || px < minX + 0.4f || px > maxX - 0.4f) continue;
+                if (s.planterStyle == 3)
+                {
+                    // An olive tree in a round terracotta pot.
+                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 0.22f, -1.15f), new Vector3(0.5f, 0.22f, 0.5f), ModelFactory.Mat(0xB5532E));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 0.75f, -1.15f), new Vector3(0.06f, 0.35f, 0.06f), ModelFactory.Mat(0x6b5a45));
+                    Part(st, PrimitiveType.Sphere, new Vector3(px, 1.2f, -1.15f), new Vector3(0.62f, 0.5f, 0.62f), ModelFactory.Mat(0x8A9A6B));
+                    continue;
+                }
                 Part(st, PrimitiveType.Cube, new Vector3(px, 0.2f, -1.15f), new Vector3(0.7f, 0.4f, 0.45f), ModelFactory.Mat(0x8a5a3a));
+                if (s.planterStyle == 2)
+                {
+                    // Flowers: a mound of green dotted with colour (seasonal: no blooms in winter).
+                    Part(st, PrimitiveType.Sphere, new Vector3(px, 0.47f, -1.15f), new Vector3(0.62f, 0.22f, 0.38f), ModelFactory.Mat(0x4f8f4f));
+                    if (s.Season != 1)
+                    {
+                        uint[] bl = { 0xE63946, 0xFFD166, 0xF4A261, 0xC77DFF, 0xFFFFFF };
+                        for (int k = 0; k < 7; k++)
+                            Part(st, PrimitiveType.Sphere, new Vector3(px - 0.27f + k * 0.09f, 0.56f + (k % 2) * 0.04f, -1.15f + ((k * 37) % 5 - 2) * 0.05f), Vector3.one * 0.09f, ModelFactory.Mat(bl[k % bl.Length]));
+                    }
+                    continue;
+                }
                 Part(st, PrimitiveType.Sphere, new Vector3(px - 0.15f, 0.5f, -1.15f), new Vector3(0.38f, 0.32f, 0.38f), ModelFactory.Mat(0x6CC070));
                 Part(st, PrimitiveType.Sphere, new Vector3(px + 0.17f, 0.52f, -1.12f), new Vector3(0.34f, 0.36f, 0.34f), ModelFactory.Mat(0x5aab5e));
             }
@@ -390,6 +437,104 @@ namespace Loab.Game
 
         // Prestige builds made visible (owner decision D7a): a kitchen pass in the back wall, a terrace on the
         // roof of the building behind, and copper brewing tanks beside the bar.
+        /// The rest of the street front (owner request): the door, window posters on the front wall's stub, an A-board,
+        /// hanging baskets, lanterns either side of the door and festoon lights from the lamp post.
+        void BuildStreetFront(Transform st, GameState s, float dx, float minX, float maxX, float w)
+        {
+            const float face = -0.785f; // just outside the front wall
+            if (s.doorColor != 0)
+            {
+                // The door, swung open against the façade to the left of the doorway.
+                var door = Part(st, PrimitiveType.Cube, new Vector3(dx - 0.5f - 0.45f, 1.0f, face - 0.03f), new Vector3(0.9f, 2.0f, 0.06f), ModelFactory.Mat(s.doorColor));
+                Part(st, PrimitiveType.Cube, new Vector3(dx - 0.5f - 0.45f, 1.45f, face - 0.065f), new Vector3(0.6f, 0.7f, 0.01f), ModelFactory.Mat(0x9fc5d6)); // glass
+                Part(st, PrimitiveType.Sphere, new Vector3(dx - 0.5f - 0.15f, 1.0f, face - 0.08f), Vector3.one * 0.07f, ModelFactory.Mat(0xD4AF37));        // handle
+            }
+            // Window posters at knee height on the outside of the front wall, so they show even when it's cut away.
+            float[] slots = { dx - 2.4f, dx + 1.75f, dx - 3.15f, dx + 3.5f, dx - 3.9f, dx + 4.25f };
+            int placed = 0;
+            foreach (var id in s.posters)
+            {
+                var p = Sim.Frontage.Poster(id);
+                if (p == null) continue;
+                float x = float.NaN;
+                for (int k = placed; k < slots.Length; k++)
+                {
+                    float c = slots[k];
+                    bool onWall = (c > -0.5f && c < dx - 0.75f) || (c > dx + 0.75f && c < w - 0.75f);
+                    if (onWall) { x = c; placed = k + 1; break; }
+                }
+                if (float.IsNaN(x)) break;
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.4f, face), new Vector3(0.44f, 0.56f, 0.015f), ModelFactory.Mat(p.Color));
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.55f, face - 0.01f), new Vector3(0.34f, 0.08f, 0.01f), ModelFactory.Mat(p.Ink)); // headline
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.38f, face - 0.01f), new Vector3(0.26f, 0.04f, 0.01f), ModelFactory.Mat(p.Ink));
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.28f, face - 0.01f), new Vector3(0.3f, 0.04f, 0.01f), ModelFactory.Mat(p.Ink));
+                _posterSpots.Add((new Vector3(x, 0.4f, face - 0.02f), p.Label, p.Ink));
+            }
+            if (s.aboard)
+            {
+                // A chalkboard A-frame on the pavement: two boards leaning together.
+                var ab = new GameObject("ABoard").transform; ab.SetParent(st, false);
+                ab.localPosition = new Vector3(dx - 0.9f, 0, -2.0f);
+                ab.localRotation = Quaternion.Euler(0, 20, 0);
+                foreach (float sgn in new[] { -1f, 1f })
+                {
+                    var b = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.45f, sgn * 0.14f), new Vector3(0.55f, 0.9f, 0.03f), ModelFactory.Mat(0x6b4226));
+                    b.transform.localRotation = Quaternion.Euler(sgn * 14f, 0, 0);
+                    var chalk = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.47f, sgn * 0.16f), new Vector3(0.45f, 0.72f, 0.01f), ModelFactory.Mat(0x2b2f2b));
+                    chalk.transform.localRotation = Quaternion.Euler(sgn * 14f, 0, 0);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        var l = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.66f - k * 0.17f, sgn * 0.175f + sgn * k * 0.04f * Mathf.Sin(14f * Mathf.Deg2Rad)), new Vector3(0.34f - k * 0.06f, 0.035f, 0.005f), ModelFactory.Mat(k == 0 ? 0xFFD166u : 0xF5F1E8u));
+                        l.transform.localRotation = Quaternion.Euler(sgn * 14f, 0, 0);
+                    }
+                }
+                _aboardPos = ab.TransformPoint(new Vector3(0, 0.75f, -0.3f));
+            }
+            if (s.baskets)
+            {
+                // Hanging baskets: from the sign's arm and the lamp post (and the awning poles if there are any).
+                var spots = new List<Vector3> { new Vector3(dx + 1.75f, 2.55f, -0.75f), new Vector3(dx - 2.75f, 2.2f, -2.6f) };
+                uint[] bl = s.Season == 1 ? new uint[] { 0x2f6b3a, 0xE63946 } : new uint[] { 0xE63946, 0xFFD166, 0xC77DFF, 0xF4A261, 0xFFFFFF };
+                foreach (var b in spots)
+                {
+                    Part(st, PrimitiveType.Cylinder, b + Vector3.up * 0.25f, new Vector3(0.01f, 0.25f, 0.01f), ModelFactory.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Sphere, b, new Vector3(0.42f, 0.3f, 0.42f), ModelFactory.Mat(0x4f8f4f));
+                    for (int k = 0; k < 6; k++) { float a = k * 1.05f; Part(st, PrimitiveType.Sphere, b + new Vector3(Mathf.Cos(a) * 0.17f, -0.05f + (k % 2) * 0.08f, Mathf.Sin(a) * 0.17f), Vector3.one * 0.1f, ModelFactory.Mat(bl[k % bl.Length])); }
+                }
+            }
+            if (s.lanterns)
+            {
+                // Two lanterns on short posts either side of the door.
+                foreach (float lx in new[] { dx - 0.75f, dx + 0.75f })
+                {
+                    Part(st, PrimitiveType.Cylinder, new Vector3(lx, 0.75f, -1.0f), new Vector3(0.05f, 0.75f, 0.05f), ModelFactory.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Cube, new Vector3(lx, 1.62f, -1.0f), new Vector3(0.2f, 0.26f, 0.2f), ModelFactory.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Cube, new Vector3(lx, 1.62f, -1.0f), new Vector3(0.15f, 0.2f, 0.22f), ModelFactory.Glow(0xFFC46B, 2.2f));
+                    Halo(st, new Vector3(lx, 1.62f, -1.0f), 0.9f, 0xFFC46B, 0.6f);
+                }
+            }
+            if (s.festoon)
+            {
+                // Festoon lights: warm bulbs from the lamp post to the sign post, and on across the front to a pole.
+                float far = Mathf.Min(maxX - 0.4f, dx + 5.2f);
+                Part(st, PrimitiveType.Cylinder, new Vector3(far, 1.4f, -2.2f), new Vector3(0.06f, 1.4f, 0.06f), ModelFactory.Mat(0x2b2b2b));
+                var runs = new[] { (new Vector3(dx - 3f, 2.75f, -2.6f), new Vector3(dx + 1.4f, 2.85f, -0.75f)), (new Vector3(dx + 1.4f, 2.85f, -0.75f), new Vector3(far, 2.75f, -2.2f)) };
+                foreach (var (a0, a1) in runs)
+                {
+                    int n = Mathf.Max(6, Mathf.RoundToInt(Vector3.Distance(a0, a1) / 0.4f));
+                    for (int i = 1; i < n; i++)
+                    {
+                        float k = i / (float)n;
+                        var p = Vector3.Lerp(a0, a1, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.3f;
+                        Part(st, PrimitiveType.Sphere, p, Vector3.one * 0.08f, ModelFactory.Glow(0xFFD9A0, 2.2f));
+                        if (i % 3 == 0) Halo(st, p, 0.45f, 0xFFD9A0, 0.35f);
+                    }
+                }
+            }
+        }
+        public readonly List<(Vector3 pos, string label, uint ink)> _posterSpots = new List<(Vector3, string, uint)>();
+        public Vector3 _aboardPos = new Vector3(float.NaN, 0, 0);
+
         GameObject _chefFig;
 
         /// A chef in the hatch (Phase 8, F8): whites and a tall hat, framed by the pass.
@@ -542,7 +687,19 @@ namespace Loab.Game
             cap.transform.SetParent(_roomRoot);
             cap.GetComponent<Renderer>().sharedMaterial = ModelFactory.Mat(FoamBoard);
             _walls.Add((wall.transform, side, cap.transform));
+            if (side == 0)
+            {
+                // Façade paint (street front): a thin skin on the outside face that follows the wall as it's cut.
+                var skin = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(skin.GetComponent<Collider>());
+                skin.transform.SetParent(wall.transform, false);
+                skin.transform.localPosition = new Vector3(0, 0, -0.6f);
+                skin.transform.localScale = new Vector3(1.004f, 1.002f, 0.2f);
+                skin.SetActive(false);
+                _facadeSkins.Add(skin.GetComponent<Renderer>());
+            }
         }
+        readonly List<Renderer> _facadeSkins = new List<Renderer>();
 
         // ---- Halos (visual brief, task V3): soft additive glows around lamps, bulbs and glowing kit.
         static Material _haloMat;
@@ -660,13 +817,14 @@ namespace Loab.Game
                         _floorTiles[i++].sharedMaterial = ModelFactory.Mat(((x + y) & 1) == 0 ? use.Color : use.Color2);
                     }
             }
-            string wk = s.wall + "|" + s.featureWall;
+            string wk = s.wall + "|" + s.featureWall + "|" + s.facadeColor;
             if (_wallKey != wk)
             {
                 _wallKey = wk;
                 var wl = Content.Wall(s.wall);
                 var fw = string.IsNullOrEmpty(s.featureWall) ? null : Content.Wall(s.featureWall);
                 foreach (var (t, side, cap) in _walls) t.GetComponent<Renderer>().sharedMaterial = ModelFactory.Mat(side == 2 && fw != null ? fw.Color : wl.Color);
+                foreach (var sk in _facadeSkins) { if (sk == null) continue; sk.gameObject.SetActive(s.facadeColor != 0); if (s.facadeColor != 0) sk.sharedMaterial = ModelFactory.Mat(s.facadeColor); }
             }
             // Cut away the walls facing the camera, down to about knee height (brief 4.2), with foam caps.
             Rig.FrontWalls(out bool south, out bool west, out bool north, out bool east);

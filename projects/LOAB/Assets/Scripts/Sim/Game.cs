@@ -780,6 +780,58 @@ namespace Loab.Sim
             return null;
         }
 
+        // ---- The street front (owner request) ----
+        /// Change one part of the street front. key: facade, door, neon (colours; 0 = default), sign, planters (styles),
+        /// baskets, festoon, lanterns, aboard (1 on / 0 off).
+        public string SetStreetFront(string key, uint value)
+        {
+            if (Phase != Phase.Prep) return Fail("Only during Prep");
+            uint cur = key switch
+            {
+                "facade" => S.facadeColor, "door" => S.doorColor, "neon" => S.neonColor, "sign" => (uint)S.signStyle, "planters" => (uint)S.planterStyle,
+                "baskets" => S.baskets ? 1u : 0u, "festoon" => S.festoon ? 1u : 0u, "lanterns" => S.lanterns ? 1u : 0u, "aboard" => S.aboard ? 1u : 0u, _ => uint.MaxValue,
+            };
+            if (cur == uint.MaxValue) return Fail("Unknown");
+            if (cur == value) return null;
+            int cost = key == "facade" || key == "sign" ? Frontage.PaintCost : Frontage.SmallCost;
+            bool removing = value == 0 && key != "sign" && key != "planters";
+            if (!removing && S.mode != 1)
+            {
+                if (S.cash < cost && S.difficulty > 0) return Fail("Not enough cash");
+                Spend(cost, "Street front");
+            }
+            switch (key)
+            {
+                case "facade": S.facadeColor = value; break;
+                case "door": S.doorColor = value; break;
+                case "neon": S.neonColor = value; break;
+                case "sign": S.signStyle = (int)Math.Min(2, value); break;
+                case "planters": S.planterStyle = (int)Math.Min(3, value); break;
+                case "baskets": S.baskets = value != 0; break;
+                case "festoon": S.festoon = value != 0; break;
+                case "lanterns": S.lanterns = value != 0; break;
+                case "aboard": S.aboard = value != 0; break;
+            }
+            Changed?.Invoke();
+            return null;
+        }
+
+        /// Put a poster up in the window (up to three), or take it down. Posters are cheap: £20 each.
+        public string TogglePoster(string id)
+        {
+            if (Phase != Phase.Prep) return Fail("Only during Prep");
+            var p = Frontage.Poster(id);
+            if (p == null) return Fail("Unknown poster");
+            if (S.posters.Remove(id)) { Changed?.Invoke(); return null; }
+            var why = p.Needs?.Invoke(S);
+            if (why != null) return Fail(why);
+            if (S.posters.Count >= Frontage.MaxPosters) return Fail($"{Frontage.MaxPosters} posters is plenty: take one down first");
+            if (S.mode != 1) { if (S.cash < 20 && S.difficulty > 0) return Fail("Not enough cash"); Spend(20, "Poster"); }
+            S.posters.Add(id);
+            Changed?.Invoke();
+            return null;
+        }
+
         /// Paint a placed item (0 = back to its original colours). Looks only.
         public string PaintItem(int uid, uint tint)
         {
