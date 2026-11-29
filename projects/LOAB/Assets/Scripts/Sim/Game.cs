@@ -1381,6 +1381,7 @@ namespace Loab.Sim
             GoalsDoneLastNight.Clear();
             Recompute();
             CheckGoals();
+            Challenges.AfterNight(this, svc, rec);
             ScenarioJustEnded = false;
             var sc = Scenario;
             if (sc != null && S.scenarioResult == 0)
@@ -1557,6 +1558,7 @@ namespace Loab.Sim
             if (S.residencyDay >= 0 && V != null && V.HasStage) BookResidency();
             if (S.pendingCard != null) { /* keep the loan or residency decision */ }
             else Director.Roll(this, _r);
+            Challenges.Morning(this, new Rng(S.seed * 13UL + (ulong)S.day * 7919UL + 3UL)); // its own stream, so card draws don't shift
             Svc = null;
             Phase = Phase.Prep;
             Recompute();

@@ -371,7 +371,7 @@ namespace Loab.Game
             _ratingStat.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
             _dayText.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
             bool sideOpen = prep && (_tab != null || _run.Selected != null);
-            bool hasGoal = G.CurrentGoal != null || (G.Scenario != null && G.S.scenarioResult == 0);
+            bool hasGoal = G.CurrentGoal != null || (G.Scenario != null && G.S.scenarioResult == 0) || (Challenges.Active(G) && !string.IsNullOrEmpty(G.S.weekly));
             _goal.style.display = (prep || service) && hasGoal && !sideOpen && !(service && _tall) ? DisplayStyle.Flex : DisplayStyle.None;
             _goal.style.bottom = service ? 80 : 12; // above the night's action buttons, which now fill the row
             if (!prep) { _side.style.display = DisplayStyle.None; _tab = null; UpdateTabButtons(); }
@@ -494,6 +494,11 @@ namespace Loab.Game
             {
                 _goalLabel.text = "CURRENT GOAL";
                 if (gl != null) _goalText.text = gl.Reward > 0 ? $"{gl.Text}  (+£{gl.Reward})" : gl.Text;
+                else if (Challenges.Active(G) && Challenges.Get(s.weekly) is ChallengeDef wc)
+                {
+                    _goalLabel.text = "MAGGIE'S WEEKLY CHALLENGE";
+                    _goalText.text = $"{Challenges.Describe(G)}  (+£{wc.Reward + Challenges.StreakBonus(s.weeklyStreak):#,0})\n{Challenges.ProgressText(G)}";
+                }
             }
             if (G.Phase == Phase.Service && G.Svc != null)
             {

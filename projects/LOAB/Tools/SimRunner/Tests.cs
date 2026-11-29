@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("weekly challenges after the career acts: a new one each Monday, progress, payout and streak", Weekly);
         Test("street front: paint, signs, extras and posters cost, draw, survive saves and sharing", StreetFront);
         Test("dining: specials sell, the Sunday roast draws, the supper club fills a table (F6)", FoodOccasions);
         Test("dining: prep runs out or goes to waste, produce matters, the restaurant critic (F4, F5)", FoodPrep);
@@ -1270,6 +1271,32 @@ public static class Tests
         var v = shared.Build(3, false, out _);
         Assert(v.S.facadeColor == Frontage.Facades[0] && v.S.aboard && v.S.posters.Count == 2, "the street front travels with a shared bar; junk posters are dropped");
         PlayDay(g, true);
+        Check(g);
+    }
+
+    static void Weekly()
+    {
+        var g = Game.NewCareer(91, 0);
+        for (int d = 0; d < 10; d++) PlayDay(g, true);
+        Assert(string.IsNullOrEmpty(g.S.weekly), "no weekly challenge while the acts are running");
+        g.S.goalIndex = Goals.Career.Count; // the career is done
+        var seen = new HashSet<string>(); int paid = 0;
+        for (int d = 0; d < 42 && PlayDay(g, true); d++)
+        {
+            Assert(!string.IsNullOrEmpty(g.S.weekly) && Challenges.Get(g.S.weekly) != null && g.S.weeklyTarget > 0, "a challenge every day once the acts are done");
+            Assert(Challenges.ProgressText(g).Length > 0 && Challenges.Describe(g) != null, "describable");
+            seen.Add(g.S.weekly);
+            if (g.LastNight.moments.Exists(m => m.StartsWith("Weekly challenge done"))) paid++;
+        }
+        Assert(seen.Count >= 4, $"six weeks should bring several different challenges ({seen.Count})");
+        Warnings.Add($"weekly challenges: {paid} of 6 weeks completed by the scripted player ({string.Join(", ", seen)})");
+        // Force an easy one and check the payout.
+        g.S.weekly = "happy"; g.S.weeklyTarget = 1; g.S.weeklyStart = g.S.day; g.S.SetFlag(Challenges.Flag + "done", 0);
+        float cash = g.S.cash; int streak = g.S.weeklyStreak;
+        PlayDay(g, true);
+        Assert(g.LastNight.satisfaction < 75 || (g.S.GetFlag(Challenges.Flag + "done") == 1 && g.S.weeklyStreak == streak + 1), "a met challenge pays and extends the streak");
+        var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
+        Assert(copy.S.weekly == g.S.weekly && copy.S.weeklyTarget == g.S.weeklyTarget, "survives save and load");
         Check(g);
     }
 }
