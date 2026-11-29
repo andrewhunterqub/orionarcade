@@ -125,7 +125,7 @@ namespace Loab.Sim
                 float sports = (s.DayOfWeek == 2 || s.DayOfWeek == 5) && i == (int)Seg.SportsFans && v.Screens > 0 ? 1.5f : 1f; // match days
                 if (i == (int)Seg.Tourists) sports *= s.Season == 3 ? 1.8f : s.Season == 1 ? 0.6f : 1f; // tourist season
                 if (s.GetFlag("food_truck") == 1 && (s.DayOfWeek == 4 || s.DayOfWeek == 5)) sports *= 1.08f;   // the street-food van
-                float appeal = (0.15f + 0.85f * v.SegMatch[i]) * rep * price * ent * theme * sports * Calendar.SegmentMult(s, v, i);
+                float appeal = (0.15f + 0.85f * v.SegMatch[i]) * rep * price * ent * theme * sports * Calendar.SegmentMult(s, v, i) * Food.DrawMult(s, i);
                 float social = 1f + s.socialPostBoost;
                 outExpected[i] = canServe ? foot * d.Share * DistrictShare(s, i) * s.awareness[i] * appeal * day * social : 0;
 

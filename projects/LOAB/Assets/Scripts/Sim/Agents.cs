@@ -58,6 +58,7 @@ namespace Loab.Sim
         public DishDef dish;
         public float foodLeft, foodOrderedAt, foodQuality;
         public int courses;                // hot dishes eaten tonight (a dessert can follow a main)
+        public bool diner;                 // a supper-club guest: set menu, paid by ticket (F6)
 
         public readonly bool[] notes = new bool[(int)Note.Count];
         public string thought;

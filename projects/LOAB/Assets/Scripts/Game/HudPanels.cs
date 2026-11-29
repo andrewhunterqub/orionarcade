@@ -438,6 +438,28 @@ namespace Loab.Game
                 for (int i = 0; i < 3; i++) { int k = i; prod.Add(Toggle(Food.ProduceNames[i], G.S.produce == i, () => { G.SetProduce(k); MarkDirty(); })); }
                 c.Add(prod);
                 c.Add(Lbl(Food.ProduceBlurb[Math.Max(0, Math.Min(2, G.S.produce))], "hint"));
+                // Specials board and supper club (F6).
+                var sp = Row(Lbl("Special", "slider-label"));
+                sp.AddToClassList("wrap");
+                sp.Add(Toggle("None", string.IsNullOrEmpty(G.S.special), () => { G.SetSpecial(""); MarkDirty(); }));
+                foreach (var f in G.S.food)
+                {
+                    var d = Food.Dish(f.id);
+                    if (d == null || !d.Hot || !f.onMenu) continue;
+                    var id = d.Id;
+                    sp.Add(Toggle(d.Name + (d.Season == G.S.Season ? " *" : ""), G.S.special == id, () => { G.SetSpecial(id); MarkDirty(); }));
+                }
+                sp.tooltip = "On the specials board: about twice as many order it, and the chef cooks it a little better. * = in season.";
+                c.Add(sp);
+                if (tier == 2)
+                {
+                    bool booked = G.S.GetFlag("supper") == G.S.day + 1;
+                    var sc = Btn(booked ? $"Supper club tonight: about {Food.SupperGuests(G.S)} guests booked" : $"Host a supper club tonight ({Money(Food.SupperPromo)} to promote, £{Food.SupperTicket} a ticket)",
+                        () => { var e = G.HostSupperClub(); if (e != null) Flash(e); else { _run.Audio.Play("chime", 0.5f); MarkDirty(); } }, booked ? "btn-small" : "btn-primary");
+                    sc.SetEnabled(!booked);
+                    sc.tooltip = "A set menu at seven: the special (or the chef's best main) and a dessert for a table of guests. Great plates earn reputation. Once a week.";
+                    c.Add(sc);
+                }
             }
             var last = G.LastNight;
             Course? lastCourse = null;

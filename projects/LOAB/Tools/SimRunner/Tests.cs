@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("dining: specials sell, the Sunday roast draws, the supper club fills a table (F6)", FoodOccasions);
         Test("dining: prep runs out or goes to waste, produce matters, the restaurant critic (F4, F5)", FoodPrep);
         Test("dining: snacks from night one, a kitchen and chef cook, plates reach tables, the money adds up (Phase 8)", Dining);
 
@@ -1215,5 +1216,33 @@ public static class Tests
         PlayDay(g, false);
         Assert(g.S.reviews.Exists(r => r.author.StartsWith("Marguerite Bell")), "the restaurant critic should publish");
         Check(g);
+    }
+
+    static void FoodOccasions()
+    {
+        // The special sells more of that dish.
+        int Sold(string special)
+        {
+            var g = KitchenGame(71); g.SetPrepCovers(200); if (special != null) Assert(g.SetSpecial(special) == null, "set special");
+            int n = 0; for (int d = 0; d < 4; d++) PlayDay(g, false, (game, t) => { if (game.Svc.Finished) n += Food.Entry(game.S, "curry").soldTonight; });
+            return n;
+        }
+        int plain = Sold(null), boosted = Sold("curry");
+        Assert(boosted > plain, $"the special should sell more ({boosted} vs {plain})");
+        var h = KitchenGame(72);
+        Assert(h.SetSpecial("steak") != null, "the special must be on the menu");
+        Assert(h.HostSupperClub() != null, "a supper club needs the full kitchen");
+        h.S.cash = 80000; h.S.reputation = 60; Assert(h.BuyPrestige("kitchen") == null, "full kitchen");
+        foreach (var id in new[] { "steak", "sticky_toffee", "roast_beef" }) Assert(h.ToggleDish(id) == null, "dish " + id);
+        Assert(h.HostSupperClub() == null, "book the supper club");
+        Assert(h.HostSupperClub() != null, "only one a night");
+        int guests = 0; float tickets = 0;
+        PlayDay(h, false, (game, t) => { if (game.Svc.Finished) { guests = game.Svc.SupperGuests; tickets = game.Svc.TicketIncome; } });
+        Assert(guests >= 4 && tickets >= guests * Food.SupperTicket, $"supper club guests {guests}, tickets £{tickets}");
+        Assert(h.LastNight.moments.Exists(m => m.StartsWith("Supper club")), "the report should cover the supper club");
+        // A Sunday roast pulls in locals.
+        while (h.S.DayOfWeek != 6) PlayDay(h, false);
+        Assert(Food.DrawMult(h.S, (int)Seg.Locals) > 1.15f, "the roast should draw locals on a Sunday");
+        Check(h);
     }
 }

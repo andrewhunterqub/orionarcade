@@ -48,7 +48,7 @@ namespace Loab.Sim
         /// Called when a customer has just been served a drink at the bar.
         void MaybeOrderFood(Customer c)
         {
-            if (c.foodState != 0 || S.food == null || S.food.Count == 0) return;
+            if (c.foodState != 0 || c.diner || S.food == null || S.food.Count == 0) return;
             float p = Food.Appetite[(int)c.seg] * Mealtime(T) * (c.courses == 0 ? 0.55f : 0.25f);
             if (c.courses == 0 && c.drinks >= 2) p *= 1.2f;
             bool hot = KitchenOpen && Food.OnMenuHot(S) > 0;
@@ -71,6 +71,7 @@ namespace Loab.Sim
                 if (d.Season >= 0) w *= d.Season == S.Season ? 1.4f : 0.8f;
                 if (V.ActiveTheme != null && Array.IndexOf(d.Themes, V.ActiveTheme.Def.Id) >= 0) w *= 1.4f;
                 if (c.regular != null && c.regular.favDrink == d.Id) w *= 3f;
+                if (d.Id == S.special) w *= 2.2f; // "what's the special?"
                 w *= (float)Math.Exp(-c.def.PriceSensitivity * Math.Max(0, f.price / d.Price - 1f) * 3f);
                 options.Add(f); weights.Add(w);
             }
@@ -115,6 +116,7 @@ namespace Loab.Sim
             if (d.Season >= 0 && d.Season == S.Season) q += 4;
             if (Food.Tier(S) == 2) q += 3; // a proper kitchen
             q += Food.ProduceQuality[Math.Max(0, Math.Min(2, S.produce))];
+            if (d.Id == S.special) q += 4; // the chef's had all day on it
             return Math.Max(10, Math.Min(98, q));
         }
 
@@ -178,6 +180,7 @@ namespace Loab.Sim
             c.foodLeft = c.dish.Course == Course.Small ? 8 : c.dish.Course == Course.Dessert ? 6 : 16;
             float total = T - c.foodOrderedAt;
             c.mood += (q - 55f) / 3.5f;
+            if (c.diner) { _supperQ += q; _supperPlates++; }
             if (q >= 72) { c.Mark(Note.LovedFood); if (R.Chance(0.3)) Think(c, q >= 85 ? "This is unbelievable." : "That's a proper plate of food."); }
             else if (q < 42) { c.Mark(Note.BadFood); if (R.Chance(0.4)) Think(c, "This is... not great."); }
             if (total > LongWaitForFood) { c.Mark(Note.FoodSlow); c.mood -= 6; }
@@ -196,6 +199,7 @@ namespace Loab.Sim
                 {
                     c.foodState = 0; c.courses++;
                     var plate = c.dish; c.dish = null;
+                    if (c.diner && plate.Course != Course.Dessert) SupperCourse(c, true); // the set menu goes on
                     return plate.Course == Course.Dessert ? 3 : 2;
                 }
                 return 3; // a good meal sits well
@@ -204,9 +208,60 @@ namespace Loab.Sim
             return 0;
         }
 
+        // ---- The supper club (F6) ----
+        float _supperAt = -1;
+        public int SupperGuests;
+        float _supperQ; int _supperPlates;
+
+        void PlanSupper()
+        {
+            if (S.GetFlag("supper") == S.day + 1 && Chefs.Count > 0) _supperAt = 60; // seated at seven
+        }
+
+        void UpdateSupper()
+        {
+            if (_supperAt < 0 || T < _supperAt) return;
+            _supperAt = -1;
+            int n = Food.SupperGuests(S);
+            var segs = new[] { Seg.Couples, Seg.Couples, Seg.YoungPros, Seg.Creatives, Seg.Tourists, Seg.AfterWork };
+            for (int k = 0; k < n; k++)
+            {
+                var c = Spawn(segs[k % segs.Length], true);
+                if (c == null) break;
+                c.diner = true; c.maxStay = 190; c.budget *= 1.3f; c.shirt = 0x3b2a4a;
+                TicketIncome += Food.SupperTicket; SupperGuests++;
+                SupperCourse(c, false);
+            }
+            if (SupperGuests > 0) { Say($"The supper club is here: {SupperGuests} guests sitting down to the set menu.", 3); Cue("chime"); }
+        }
+
+        /// A supper-club guest's next course goes to the kitchen: the special (or the chef's best main), then a dessert.
+        void SupperCourse(Customer c, bool dessert)
+        {
+            DishDef pick = null;
+            foreach (var f in S.food)
+            {
+                var d = Food.Dish(f.id);
+                if (d == null || !f.onMenu || !d.Hot || !Food.Available(S, d)) continue;
+                if (dessert ? d.Course != Course.Dessert : (d.Course != Course.Main && d.Course != Course.Roast)) continue;
+                if (pick == null || d.Id == S.special || (pick.Id != S.special && d.Love[(int)c.seg] > pick.Love[(int)c.seg])) pick = d;
+            }
+            if (pick == null) return;
+            float cost = pick.Cost * Economy.CostMult(S) * Food.ProduceCost[Math.Max(0, Math.Min(2, S.produce))];
+            FoodCogs += cost; Cogs += cost; Covers++; _portions++; // set-menu plates are prepped on top of the night's
+            c.foodState = 1; c.dish = pick; c.foodOrderedAt = T;
+            Tickets.Add(new Ticket { customer = c, dish = pick, orderedAt = T });
+        }
+
         /// After closing: throw away what wasn't sold, and learn how much to prep next time.
         void FoodWrap()
         {
+            if (SupperGuests > 0)
+            {
+                float avg = _supperPlates > 0 ? _supperQ / _supperPlates : 0;
+                Moments.Add($"Supper club: {SupperGuests} guests, £{SupperGuests * Food.SupperTicket:#,0} in tickets, {_supperPlates} plates averaging {avg:0}/100." + (avg >= 72 ? " They're already asking about the next one." : avg < 50 ? " Polite applause. Very polite." : ""));
+                if (avg >= 72) S.reputation += 1.5f;
+            }
             if (_portions <= 0 && _hotWanted == 0) return;
             int unsold = Math.Max(0, _portions - Covers);
             FoodWaste = unsold * Food.WastePerPortion(S);
@@ -221,7 +276,7 @@ namespace Loab.Sim
             if (c.foodState != 1) return;
             c.Mark(Note.FoodSlow);
             FoodWalkouts++;
-            var fe = c.dish != null ? Food.Entry(S, c.dish.Id) : null;
+            var fe = c.dish != null && !c.diner ? Food.Entry(S, c.dish.Id) : null;
             if (fe != null) { FoodTakings -= fe.price; Takings -= fe.price; } // they got their money back
             foreach (var i in Incidents) if (i.kind == IncidentKind.Plate && i.customer == c) i.resolved = true;
             c.foodState = 0;

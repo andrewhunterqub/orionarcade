@@ -258,5 +258,9 @@ public static class Program
         var hot = Food.Dishes.Where(d => d.Hot && Food.Available(s, d)).OrderByDescending(Score).Take(Food.MaxHot(s)).Select(d => d.Id).ToHashSet();
         foreach (var f in s.food) if (f.onMenu && Food.Dish(f.id)?.Hot == true && !hot.Contains(f.id)) g.ToggleDish(f.id);
         foreach (var f in s.food) if (!f.onMenu && hot.Contains(f.id)) g.ToggleDish(f.id);
+        // A special (in season if possible) and a weekly supper club once there's a full kitchen.
+        var sp = s.food.Where(f => f.onMenu && Food.Dish(f.id)?.Hot == true).Select(f => Food.Dish(f.id)).OrderByDescending(d => (d.Season == s.Season ? 2 : 0) + Score(d) / 100f).FirstOrDefault();
+        if (sp != null && s.special != sp.Id) g.SetSpecial(sp.Id);
+        if (Food.Tier(s) == 2 && s.DayOfWeek == 3 && s.cash > 5000) g.HostSupperClub();
     }
 }

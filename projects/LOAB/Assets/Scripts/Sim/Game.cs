@@ -393,6 +393,28 @@ namespace Loab.Sim
             return null;
         }
 
+        public string SetSpecial(string id)
+        {
+            if (string.IsNullOrEmpty(id)) { S.special = ""; Changed?.Invoke(); return null; }
+            var d = Food.Dish(id); var f = Food.Entry(S, id);
+            if (d == null || f == null || !d.Hot || !f.onMenu) return Fail("The special has to be a hot dish on the menu");
+            S.special = id; Changed?.Invoke(); return null;
+        }
+
+        /// A ticketed supper club tonight (F6): a set menu for a table of guests. Full kitchen and a chef needed; once a week.
+        public string HostSupperClub()
+        {
+            if (Food.Tier(S) < 2) return Fail("A supper club needs the full kitchen");
+            if (!Food.ChefOn(S)) return Fail("No chef on tonight");
+            if (Food.OnMenuHot(S) == 0) return Fail("Put some hot dishes on the menu first");
+            if (S.GetFlag("supper") == S.day + 1) return Fail("Already booked for tonight");
+            if (S.day - S.GetFlag("supper_last") < 7 && S.GetFlag("supper_last") > 0) return Fail("Once a week keeps it special");
+            if (S.cash < Food.SupperPromo && S.difficulty > 0) return Fail("Not enough cash");
+            Spend(Food.SupperPromo, "Supper club");
+            S.SetFlag("supper", S.day + 1); S.SetFlag("supper_last", S.day);
+            return null;
+        }
+
         public void SetPrepCovers(int n) { S.prepCovers = n < 0 ? -1 : Math.Max(0, Math.Min(400, n)); Changed?.Invoke(); }
         public void SetProduce(int tier) { S.produce = Math.Max(0, Math.Min(2, tier)); Changed?.Invoke(); }
 

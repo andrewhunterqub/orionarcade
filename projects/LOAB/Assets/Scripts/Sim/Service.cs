@@ -172,6 +172,7 @@ namespace Loab.Sim
             if (s.staff.Find(m => m.role == Roles.Bartender) == null) SetOwnerBehindBar(true);
             PlanCrisis();
             SetupKitchen();
+            PlanSupper();
             if (s.difficulty == 2 && s.DayOfWeek >= 4 && s.DayOfWeek <= 5 && s.staff.Find(m => m.role == Roles.Door) == null)
                 Say("A weekend night with no door staff. The licensing officer won't like a rough one.", 2);
         }
@@ -227,6 +228,7 @@ namespace Loab.Sim
             UpdateEvent();
             UpdateCrisis();
             UpdateKitchen();
+            UpdateSupper();
             for (int i = _washing.Count - 1; i >= 0; i--)
                 if (_washing[i].t <= T) { CleanGlasses += _washing[i].n; _washing.RemoveAt(i); }
             for (int i = _deliveries.Count - 1; i >= 0; i--)

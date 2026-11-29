@@ -62,6 +62,29 @@ namespace Loab.Sim
         /// What a prepped-but-unsold portion costs you (about half can't be saved for tomorrow).
         public static float WastePerPortion(GameState s) => 2.0f * ProduceCost[Math.Max(0, Math.Min(2, s.produce))] * Economy.CostMult(s);
 
+        // ---- Specials and occasions (F6) ----
+        public const int SupperTicket = 38, SupperPromo = 150, SupperMaxGuests = 16;
+        public static bool ChefOn(GameState s) => s.staff.Exists(m => m.role == Roles.Chef && !m.OffOn(s.DayOfWeek));
+        public static bool ServesHot(GameState s) => Tier(s) > 0 && ChefOn(s) && OnMenuHot(s) > 0;
+        public static bool RoastOn(GameState s) => Tier(s) == 2 && s.food.Exists(f => f.onMenu && Dish(f.id)?.Course == Course.Roast);
+        /// Good food brings people in: diners pick a pub that cooks, a Sunday roast fills it, and a name for food travels.
+        public static float DrawMult(GameState s, int seg)
+        {
+            if (!ServesHot(s)) return 1f;
+            var sg = (Seg)seg;
+            bool eaters = sg == Seg.Couples || sg == Seg.Tourists || sg == Seg.AfterWork || sg == Seg.YoungPros || sg == Seg.Locals;
+            float m = eaters ? 1.04f : 1f;
+            if (s.DayOfWeek == 6 && RoastOn(s) && (sg == Seg.Locals || sg == Seg.Couples || sg == Seg.Tourists)) m *= 1.2f;
+            if (s.tags.Contains("Great Food") && (sg == Seg.Couples || sg == Seg.Tourists || sg == Seg.YoungPros)) m *= 1.12f;
+            return m;
+        }
+        /// How many book a supper club: a name for food and the right crowd fill the table.
+        public static int SupperGuests(GameState s)
+        {
+            float n = 5 + s.reputation / 9f + (s.tags.Contains("Great Food") ? 4 : 0) + (s.awareness[(int)Seg.Couples] + s.awareness[(int)Seg.Creatives]) * 6;
+            return Math.Max(4, Math.Min(SupperMaxGuests, (int)Math.Round(n)));
+        }
+
         /// How likely each crowd is to eat at all, at the peak of the evening (order of Content.Segments).
         public static readonly float[] Appetite = { 0.28f, 0.5f, 0.42f, 0.45f, 0.38f, 0.55f, 0.62f, 0.7f };
 
