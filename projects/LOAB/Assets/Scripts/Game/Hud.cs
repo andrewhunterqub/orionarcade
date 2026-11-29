@@ -31,7 +31,7 @@ namespace Loab.Game
             _walkBtn.EnableInClassList("btn-primary", on);
             foreach (var c in _camBox.Children()) if (c != _walkBtn) c.style.display = on ? DisplayStyle.None : DisplayStyle.Flex;
             _walkHint.Clear();
-            _walkHint.Add(Lbl(Application.isMobilePlatform || Input.touchSupported ? "Drag on the left to walk, on the right to look around." : "W A S D or the arrow keys to walk, drag to look, Q and E to turn. Esc to come back.", "card-sub"));
+            _walkHint.Add(Lbl(Application.isMobilePlatform ? "Drag on the left to walk, on the right to look around." : "W A S D or the arrow keys to walk, drag to look, Q and E to turn. Esc to come back.", "card-sub"));
             _walkHint.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             if (on) { CloseSide(); _walkHintUntil = Time.unscaledTime + 6f; }
         }
@@ -269,6 +269,7 @@ namespace Loab.Game
             AddCam("+", () => _run.Rig.ZoomBy(-0.15f), "Zoom in");
             AddCam("-", () => _run.Rig.ZoomBy(0.15f), "Zoom out");
             _walkBtn = Btn("Walk", () => { if (_run.Walking) _run.StopWalk(); else _run.StartWalk(); }, "btn-small", "cam-btn");
+            _walkBtn.style.height = 30; _walkBtn.style.minWidth = 56; _walkBtn.style.fontSize = 13;
             _walkBtn.tooltip = "Walk round your bar at eye height (Esc to come back)";
             _camBox.Add(_walkBtn);
             _root.Add(_camBox);
@@ -522,7 +523,7 @@ namespace Loab.Game
             }
 
             // Bar name on the hanging sign outside (a screen-space label pinned to the board).
-            bool showSign = _overlayKind != "title" && _root.panel != null && !_photoHidden;
+            bool showSign = _overlayKind != "title" && _root.panel != null && !_photoHidden && !_run.Rig.FirstPerson; // flat labels don't work at eye height (E13)
             if (showSign)
             {
                 var sp = WorldToPanel(WorldView.SignPos(s));
