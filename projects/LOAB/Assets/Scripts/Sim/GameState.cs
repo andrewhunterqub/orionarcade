@@ -168,7 +168,7 @@ namespace Loab.Sim
         public uint signColor, awningColor;
         // The street front (owner request): 0 = the default look throughout.
         public uint facadeColor, doorColor, neonColor;
-        public int signStyle;                  // 0 hanging board, 1 painted fascia, 2 neon
+        public int signStyle;                  // 0 hanging board, 1 gilt board, 2 neon
         public int planterStyle = 1;           // 0 none, 1 box hedges, 2 flowers, 3 olive trees
         public bool baskets, festoon, lanterns, aboard;
         public List<string> posters = new List<string>(); // frontage (owner request): pub sign board colour (0 = bottle green), awning (0 = none)
