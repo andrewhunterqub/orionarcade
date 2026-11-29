@@ -206,6 +206,8 @@
 .option { margin-top: 6px; padding: 9px 12px; }
 .option-label { font-size: 16px; -unity-font-style: bold; }
 .option-detail { font-size: 12px; color: rgb(220, 200, 175); white-space: normal; -unity-font-style: normal; }
+/* On the highlighted (orange) option the pale detail text was nearly invisible: dark brown instead. */
+.btn-primary .option-detail { color: rgb(60, 36, 18); }
 
 .title-logo { font-size: 64px; -unity-font-style: bold; color: rgb(255, 209, 102); -unity-text-align: middle-center; }
 .title-tag { font-size: 18px; color: rgb(240, 220, 195); -unity-text-align: middle-center; margin-bottom: 26px; white-space: normal; }
