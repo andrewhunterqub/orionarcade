@@ -67,6 +67,7 @@ public static class Tests
         Test("design your own drinks: quality, names, house beers, the drinks writer (E3)", DesignDrinks);
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
+        Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -1115,5 +1116,30 @@ public static class Tests
         var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
         Assert(copy.S.street.Count == Neighbourhood.Slots && Math.Abs(copy.S.gentrify - g.S.gentrify) < 1e-4, "the street survives save and load");
         Check(g);
+    }
+
+    static void SharedBars()
+    {
+        var g = Game.NewCareer(31, 1);
+        for (int d = 0; d < 5; d++) PlayDay(g, true);
+        g.S.items[0].tint = 0x1f3b5c; g.S.featureWall = Content.Walls[3].Id; g.S.awningColor = 0x7a1f2b;
+        var json = JsonSerializer.Serialize(SharedLayout.From(g.S, "Pub"), Json);
+        var back = JsonSerializer.Deserialize<SharedLayout>(json, Json);
+        Assert(back.Validate() == null, "a real bar should validate: " + back.Validate());
+        var v = back.Build(7, false, out int skipped);
+        Assert(skipped == 0, $"{skipped} items didn't fit on rebuild");
+        Assert(v.S.mode == 4 && v.S.items.Count == g.S.items.Count && v.S.featureWall == g.S.featureWall && v.S.awningColor == 0x7a1f2b, "the visit should match the original");
+        Assert(v.S.items.Exists(i => i.tint == 0x1f3b5c), "paint should travel");
+        PlayDay(v, true); // you can run a night in someone else's bar
+        var keep = back.Build(8, true, out _);
+        Assert(keep.S.mode == 1, "copying makes a sandbox");
+        var bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items[0].id = "nuclear_reactor";
+        Assert(bad.Validate() != null, "unknown furniture should be refused");
+        bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.gridW = 500;
+        Assert(bad.Validate() != null, "a silly room size should be refused");
+        bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items.RemoveAll(i => Content.Item(i.id).Fn == ItemFn.BarCounter);
+        Assert(bad.Validate() != null, "a bar needs a bar");
+        bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items.Add(new SharedItem { id = bad.items[1].id, x = bad.items[1].x, y = bad.items[1].y });
+        Assert(bad.Validate() == null && bad.Build(9, false, out int sk2).S.items.Count == g.S.items.Count && sk2 == 1, "overlapping furniture is skipped, not crashed on");
     }
 }

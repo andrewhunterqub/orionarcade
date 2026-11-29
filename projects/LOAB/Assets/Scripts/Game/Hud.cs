@@ -425,6 +425,7 @@ namespace Loab.Game
         {
             ApplyAspect(); // the window, the phone's orientation or fullscreen can change at any time
             LoabBoard.Update(); // leaderboard replies (E8)
+            if (_visitBanner != null && _visitBanner.style.display == DisplayStyle.Flex && (G == null || G.S.mode != 4 || TitleOpen)) _visitBanner.style.display = DisplayStyle.None;
             if (_grain != null) _grain.style.opacity = 1f - 0.6f * WorldView.Night01; // fainter once the lights go down
             if (G == null) return;
             var s = G.S;

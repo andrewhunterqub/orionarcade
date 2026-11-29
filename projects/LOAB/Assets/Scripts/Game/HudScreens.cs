@@ -88,6 +88,7 @@ namespace Loab.Game
             col.Add(Btn("New career", () => ShowNewCareer(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
             col.Add(Btn("Daily challenge", () => ShowDaily(), "title-btn"));
             col.Add(Btn("Scenarios", () => ShowScenarios(), "title-btn"));
+            col.Add(Btn("Visit other bars", () => ShowBars(), "title-btn"));
             col.Add(Btn("Sandbox (unlimited cash)", () => _run.NewSandbox(), "title-btn"));
             col.Add(Btn("How to play", () => ShowHelp(true), "title-btn"));
             // What's new (task Z7): flagged for returning players until they've read this version's notes.
@@ -237,6 +238,106 @@ namespace Loab.Game
             return c;
         }
 
+        // ---- Visit and rate other players' bars (E9) ----
+        void ShowBars()
+        {
+            var m = Modal("Visit other bars", "Bars other players have shared. Walk round, watch a night, rate them, or copy one into your sandbox. Share your own from the menu while you play.");
+            var list = El("col"); m.Add(list);
+            list.Add(Lbl("Loading...", "card-sub"));
+            LoabBoard.ListBars(r =>
+            {
+                list.Clear();
+                if (r.error != null) { list.Add(Lbl(r.error.Contains("permission") ? "Sharing isn't switched on yet (the arcade's database needs its new rules)." : r.error, "card-sub")); return; }
+                if (r.bars.Count == 0) { list.Add(Lbl("Nobody has shared a bar yet. Be the first: open the menu while you play and choose Share my bar.", "card-sub")); return; }
+                foreach (var b in r.bars)
+                {
+                    var bar = b;
+                    var o = Btn("", () => OpenSharedBar(bar.uid), "option");
+                    o.Add(Lbl(bar.name + (bar.mine ? "  (yours)" : ""), "option-label"));
+                    o.Add(Lbl($"by {bar.owner}" + (string.IsNullOrEmpty(bar.tags) ? "" : $"  -  {bar.tags}"), "option-detail"));
+                    list.Add(o);
+                }
+            });
+            m.Add(Btn("Back", () => ShowTitle(), "option"));
+        }
+
+        void OpenSharedBar(string uid)
+        {
+            Flash("Opening the door...");
+            LoabBoard.GetBar(uid, r =>
+            {
+                if (r.error != null || r.bar == null) { Flash(r.error ?? "Couldn't open that bar"); return; }
+                SharedLayout layout = null;
+                try { layout = JsonUtility.FromJson<SharedLayout>(r.bar.data); } catch { }
+                var why = layout == null ? "That bar couldn't be read" : layout.Validate();
+                if (why != null) { Flash(why); return; }
+                var g = layout.Build((ulong)System.DateTime.Now.Ticks, false, out int skipped);
+                _run.Visit(g, r.bar);
+                if (skipped > 0) Flash($"{skipped} piece{(skipped == 1 ? "" : "s")} of furniture didn't fit and were left out.");
+            });
+        }
+
+        void ShareMyBar()
+        {
+            if (!LoabBoard.SignedIn) { CloseOverlay(); LoabBoard.SignIn(); Flash("Sign in to the arcade, then share again from the menu."); return; }
+            var theme = G.V?.ActiveTheme?.Def.Name ?? "";
+            var district = Content.District(G.S.district)?.Name ?? "";
+            var tags = string.Join(" - ", new[] { theme, district }.Where(x => x.Length > 0));
+            var data = JsonUtility.ToJson(SharedLayout.From(G.S, theme));
+            Flash("Sharing...");
+            LoabBoard.ShareBar(G.S.barName, data, tags, r =>
+            {
+                if (r.error != null) Flash(r.error.Contains("permission") ? "Sharing isn't switched on yet (the arcade's database needs its new rules)." : r.error);
+                else { _run.Audio.Play("fanfare", 0.4f); Flash($"{G.S.barName} is shared. Other players can visit it from the title screen."); }
+            });
+            CloseOverlay();
+        }
+
+        VisualElement _visitBanner;
+        public void ShowVisitBanner()
+        {
+            if (_visitBanner == null) { _visitBanner = El("panel", "visit-banner"); _root.Add(_visitBanner); }
+            var b = _run.Visiting;
+            _visitBanner.Clear();
+            if (b == null || G == null || G.S.mode != 4) { _visitBanner.style.display = DisplayStyle.None; return; }
+            _visitBanner.style.display = DisplayStyle.Flex;
+            _visitBanner.Add(Lbl($"Visiting {b.name}, by {b.owner}" + (b.count > 0 ? $"   {b.avg:0.0}★ from {b.count}" : "   not rated yet"), "card-title"));
+            var row = Row();
+            if (!b.mine)
+            {
+                row.Add(Lbl(b.myStars > 0 ? "Your rating:" : "Rate it:", "card-sub"));
+                for (int i = 1; i <= 5; i++)
+                {
+                    int st = i;
+                    var sb = Btn(st <= b.myStars ? "★" : "☆", () =>
+                    {
+                        if (!LoabBoard.SignedIn) { LoabBoard.SignIn(); Flash("Sign in to the arcade to rate bars."); return; }
+                        LoabBoard.RateBar(b.uid, st, r =>
+                        {
+                            if (r.error != null) { Flash(r.error.Contains("permission") ? "Rating isn't switched on yet." : r.error); return; }
+                            b.avg = b.count > 0 && b.myStars > 0 ? (b.avg * b.count - b.myStars + st) / b.count : (b.avg * b.count + st) / (b.count + 1);
+                            if (b.myStars == 0) b.count++;
+                            b.myStars = st; _run.Audio.Play("coin", 0.4f); ShowVisitBanner();
+                        });
+                    }, "btn-small", "star-btn");
+                    row.Add(sb);
+                }
+            }
+            row.Add(Spacer());
+            row.Add(Btn("Copy to my sandbox", () =>
+            {
+                SharedLayout layout = null;
+                try { layout = JsonUtility.FromJson<SharedLayout>(b.data); } catch { }
+                if (layout == null || layout.Validate() != null) { Flash("Couldn't copy that bar"); return; }
+                var g = layout.Build((ulong)System.DateTime.Now.Ticks, true, out _);
+                g.S.barName = b.name;
+                _run.Visiting = null; _run.LoadGame(g); ShowVisitBanner();
+                Flash("Copied into your sandbox. Make it your own.");
+            }, "btn-small"));
+            row.Add(Btn("Leave", () => { _run.Visiting = null; ShowVisitBanner(); _run.QuitToTitle(); }, "btn-small"));
+            _visitBanner.Add(row);
+        }
+
         void ShowScenarios()
         {
             var m = Modal("Scenarios", "Short challenges with a deadline. Each one starts a fresh bar.");
@@ -298,6 +399,7 @@ namespace Loab.Game
             _run.Paused = true;
             m.Add(Btn("Resume", () => { _run.Paused = wasPaused; CloseOverlay(); }, "btn-primary", "option"));
             m.Add(Btn("How to play", () => ShowHelp(false), "option"));
+            if (G != null && (G.S.mode == 0 || G.S.mode == 1)) m.Add(Btn("Share my bar with other players", () => ShareMyBar(), "option"));
             m.Add(Btn(_run.Audio.Muted ? "Sound: OFF" : "Sound: ON", () => { _run.Audio.Muted = !_run.Audio.Muted; ShowPause(); }, "option"));
             m.Add(Btn(_doc.panelSettings.scale > 1.01f ? "Text size: LARGE" : "Text size: normal", () => { SetLargeText(_doc.panelSettings.scale <= 1.01f); ShowPause(); }, "option"));
             m.Add(Btn(_run.Blur.Enabled ? "Miniature blur: ON" : "Miniature blur: OFF", () => { _run.SetBlur(!_run.Blur.Enabled); ShowPause(); }, "option"));

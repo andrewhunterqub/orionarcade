@@ -172,6 +172,67 @@ export async function topScores(board, n = 10) {
   return snap.docs.map((d) => ({ name: String(d.data().name || "Player"), score: Number(d.data().score) || 0, detail: String(d.data().detail || ""), me: Boolean(user && d.id === user.uid) }));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Shared creations (LOAB: visit and rate other players' bars): shared/{board}/items/{uid}, one per
+// player, with ratings in shared/{board}/items/{uid}/ratings/{raterUid}.
+
+function sharedItems(board) {
+  if (!BOARD_ID.test(board)) throw new Error("Bad board name");
+  return fb.F.collection(fb.db, "shared", board, "items");
+}
+
+const cleanText = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, n);
+
+/** Share (or replace) the player's creation. */
+export async function shareItem(board, { name, data, tags = "" }) {
+  await ready;
+  if (!fb || !user) throw new Error("Not signed in");
+  const { F } = fb;
+  data = String(data);
+  if (data.length > 200_000) throw new Error("That's too big to share");
+  const owner = cleanText(user.displayName || (user.email || "").split("@")[0] || "Player", 24) || "Player";
+  await F.setDoc(F.doc(sharedItems(board), user.uid), { name: cleanText(name, 40) || "Untitled", owner, data, tags: cleanText(tags, 80), at: F.serverTimestamp() });
+  return { ok: true };
+}
+
+/** The most recently shared creations (without their data). */
+export async function listShared(board, n = 20) {
+  await ready;
+  if (!fb) throw new Error("Sharing is unavailable");
+  const { F } = fb;
+  const snap = await F.getDocs(F.query(sharedItems(board), F.orderBy("at", "desc"), F.limit(Math.min(50, n))));
+  return snap.docs.map((d) => {
+    const x = d.data();
+    return { uid: d.id, name: String(x.name || ""), owner: String(x.owner || ""), tags: String(x.tags || ""), mine: Boolean(user && d.id === user.uid) };
+  });
+}
+
+/** One creation with its data and average rating. */
+export async function getShared(board, uid) {
+  await ready;
+  if (!fb) throw new Error("Sharing is unavailable");
+  const { F } = fb;
+  const ref = F.doc(sharedItems(board), String(uid));
+  const snap = await F.getDoc(ref);
+  if (!snap.exists()) throw new Error("That bar isn't shared any more");
+  const ratings = await F.getDocs(F.query(F.collection(ref, "ratings"), F.limit(500)));
+  let sum = 0, count = 0, mine = 0;
+  ratings.forEach((r) => { const st = Number(r.data().stars) || 0; sum += st; count++; if (user && r.id === user.uid) mine = st; });
+  const x = snap.data();
+  return { uid: snap.id, name: String(x.name || ""), owner: String(x.owner || ""), tags: String(x.tags || ""), data: String(x.data || ""), avg: count ? sum / count : 0, count, myStars: mine, mine: Boolean(user && snap.id === user.uid) };
+}
+
+/** Rate someone else's creation, 1 to 5. */
+export async function rateShared(board, uid, stars) {
+  await ready;
+  if (!fb || !user) throw new Error("Not signed in");
+  if (uid === user.uid) throw new Error("You can't rate your own bar");
+  const { F } = fb;
+  stars = Math.max(1, Math.min(5, Math.round(Number(stars) || 0)));
+  await F.setDoc(F.doc(F.collection(F.doc(sharedItems(board), String(uid)), "ratings"), user.uid), { stars, at: F.serverTimestamp() });
+  return { ok: true };
+}
+
 async function deleteAllCloudSaves() {
   const { F, db } = fb;
   const snap = await F.getDocs(F.collection(db, "users", user.uid, "games"));

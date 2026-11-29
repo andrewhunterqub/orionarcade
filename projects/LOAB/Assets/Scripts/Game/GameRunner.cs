@@ -127,6 +127,11 @@ namespace Loab.Game
         /// Today's daily challenge (E8), by the UTC date so everyone plays the same night.
         public void NewDaily() { var g = Sim.Game.NewDaily(DateTime.UtcNow.Date); G = g; Load(g); }
 
+        /// Walk round a bar another player shared (E9). Never saved.
+        public LoabBoard.SharedBar Visiting;
+        public void LoadGame(Sim.Game g) { G = g; Load(g); }
+        public void Visit(Sim.Game g, LoabBoard.SharedBar bar) { Visiting = bar; G = g; Load(g); Ui.ShowVisitBanner(); }
+
         public void NewSandbox() => Load(Sim.Game.NewSandbox((ulong)DateTime.Now.Ticks));
 
         public bool Continue(int mode = -1)
@@ -169,6 +174,7 @@ namespace Loab.Game
         {
             // Only save at a day boundary (Prep) or game over. Saving on the report would replay that night on load.
             if (G == null || (G.Phase != Phase.Prep && G.Phase != Phase.GameOver)) return;
+            if (G.S.mode == 4) return; // visiting someone else's bar (E9): look, don't keep
             try
             {
                 PlayerPrefs.SetString(KeyFor(G.S.mode), JsonUtility.ToJson(G.S));
@@ -274,6 +280,7 @@ namespace Loab.Game
         public void QuitToTitle()
         {
             Paused = false;
+            if (G.S.mode == 4) { Audio.Ambience(0); Audio.Music(null, 0); Visiting = null; Ui.ShowVisitBanner(); Ui.ShowTitle(); return; } // a visit is never saved
             if (G.Phase == Phase.Service)
             {
                 Audio.Ambience(0);

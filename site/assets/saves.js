@@ -494,6 +494,11 @@ function installApi(s) {
     /** Leaderboards, namespaced to this game: board "daily-20261129" is stored as "<slug>-daily-20261129". */
     submitScore: (board, score, detail) => account.submitScore(`${s.slug}-${board}`, score, detail),
     topScores: (board, n) => account.topScores(`${s.slug}-${board}`, n),
-    signIn: () => account.openSignIn("Sign in to put your score on the leaderboard."),
+    signIn: () => account.openSignIn("Sign in to the arcade to share and rate."),
+    /** Shared creations (e.g. LOAB bars), namespaced to this game like the leaderboards. */
+    shareItem: (board, item) => account.shareItem(`${s.slug}-${board}`, item),
+    listShared: (board, n) => account.listShared(`${s.slug}-${board}`, n),
+    getShared: (board, uid) => account.getShared(`${s.slug}-${board}`, uid),
+    rateShared: (board, uid, stars) => account.rateShared(`${s.slug}-${board}`, uid, stars),
   });
 }

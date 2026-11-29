@@ -10,9 +10,16 @@ mergeInto(LibraryManager.library, {
     var A = w.OrionArcade;
     if (!A || !A.topScores) { done({ error: "Leaderboards need the Orion Arcade page." }); return id; }
     var top = function () { return A.topScores(b, 10); };
-    var p = k === "submit"
-      ? A.submitScore(b, score, d).then(function (r) { return top().then(function (t) { return { best: r.best, top: t }; }); })
-      : top().then(function (t) { return { best: -1, top: t }; });
+    var p;
+    if (k === "submit") p = A.submitScore(b, score, d).then(function (r) { return top().then(function (t) { return { best: r.best, top: t }; }); });
+    else if (k === "top") p = top().then(function (t) { return { best: -1, top: t }; });
+    // Shared bars (E9): detail carries the JSON payload or the bar's owner id.
+    else if (!A.shareItem) p = Promise.reject(new Error("Sharing needs the latest arcade page. Try reloading."));
+    else if (k === "share") p = A.shareItem(b, JSON.parse(d)).then(function () { return { ok: true }; });
+    else if (k === "list") p = A.listShared(b, score || 20).then(function (bars) { return { bars: bars }; });
+    else if (k === "get") p = A.getShared(b, d).then(function (bar) { return { bar: bar }; });
+    else if (k === "rate") p = A.rateShared(b, d, score).then(function () { return { ok: true }; });
+    else p = Promise.reject(new Error("Unknown request"));
     p.then(done, function (e) { done({ error: String((e && e.message) || e) }); });
     return id;
   },

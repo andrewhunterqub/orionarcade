@@ -9,6 +9,11 @@ rules_version = '2';
 // Leaderboards (LOAB daily challenge): anyone can read; each signed-in player keeps one entry per
 // board, and it can only go up:
 //   leaderboards/{board}/scores/{uid} = { name: string, score: int, detail: string, at: timestamp }
+//
+// Shared creations (LOAB: visit and rate other players' bars): anyone can read; each signed-in
+// player shares one per board, and can rate other players' (1 to 5), not their own:
+//   shared/{board}/items/{uid} = { name, owner, data (<= 200,000 chars), tags, at }
+//   shared/{board}/items/{uid}/ratings/{raterUid} = { stars: 1..5, at }
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/games/{slug} {
@@ -42,6 +47,28 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == uid
         && validScore() && request.resource.data.score > resource.data.score;
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /shared/{board}/items/{uid} {
+      allow read: if board.matches('^[a-z0-9][a-z0-9-]{0,80}$');
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && board.matches('^[a-z0-9][a-z0-9-]{0,80}$')
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'data', 'tags', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.owner is string && request.resource.data.owner.size() <= 24
+        && request.resource.data.data is string && request.resource.data.data.size() <= 200000
+        && request.resource.data.tags is string && request.resource.data.tags.size() <= 80
+        && request.resource.data.at == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+
+      match /ratings/{rater} {
+        allow read: if true;
+        allow create, update: if request.auth != null && request.auth.uid == rater && rater != uid
+          && request.resource.data.keys().hasOnly(['stars', 'at'])
+          && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+          && request.resource.data.at == request.time;
+        allow delete: if request.auth != null && request.auth.uid == rater;
+      }
     }
   }
 }
