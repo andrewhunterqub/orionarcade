@@ -175,6 +175,8 @@ namespace Loab.Sim
         public bool lateLicence, functionRoom, rooms; // more prestige builds (owner follow-up 1a)
         // Second venue (task P5): the district of this bar ("" = the original), and the first bar, now run by a manager.
         public string district = "";
+        public List<StreetShop> street = new List<StreetShop>(); // the living neighbourhood (E4); empty until week 2 of a career
+        public float gentrify;                                    // 0 down at heel .. 1 gentrified
         public int venues = 1;
         public string firstBarName = "";
         public float managedIncome; // paid in each week with the rent

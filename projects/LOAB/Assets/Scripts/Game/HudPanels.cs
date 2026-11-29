@@ -740,6 +740,25 @@ namespace Loab.Game
                 rc.Add(cb);
                 p.Add(rc);
             }
+            // The living neighbourhood (E4).
+            if (Neighbourhood.Active(G.S))
+            {
+                p.Add(Lbl("YOUR STREET", "section"));
+                var sc = El("card");
+                float gi = G.S.gentrify;
+                sc.Add(Row(Lbl(Neighbourhood.Stage(gi), "card-title"), Spacer(), Lbl(Neighbourhood.RentMult(G.S) > 1.005f ? $"rent +{(Neighbourhood.RentMult(G.S) - 1f) * 100:0}%" : "rent as agreed", "chip")));
+                sc.Add(Row(Lbl("Up and coming", "row-label"), Bar(gi, Col(0xc8a2ff)), Pct(gi)));
+                foreach (var sh in G.S.street)
+                {
+                    var k = Neighbourhood.Kind(sh.kind);
+                    var lead = new System.Collections.Generic.List<string>();
+                    for (int i = 0; i < Content.Segments.Count; i++) if (k.Seg[i] >= 0.1f) lead.Add(Content.Segments[i].Plural.ToLowerInvariant());
+                    sc.Add(Lbl(sh.kind == "boarded" ? "An empty unit, boarded up." : $"{sh.name}: {k.Label.ToLowerInvariant()}, {k.Blurb}" + (lead.Count > 0 ? $" (brings {string.Join(" and ", lead)})" : "") + ".", "card-sub"));
+                }
+                sc.Add(Lbl(gi >= 0.35f ? "A trendier street brings young professionals, creatives, tourists and couples, prices out students and locals, and pushes the rent up." : "A cheaper street suits students, locals and sports fans. A good reputation lifts the whole street over time.", "hint"));
+                if (G.S.GetFlag("nb_levy") == 1) sc.Add(Lbl($"You back the late-night levy: £{Neighbourhood.LevyPerWeek} a week, a few more people out at night.", "card-sub"));
+                p.Add(sc);
+            }
             p.Add(Lbl("CAMPAIGNS", "section"));
             var post = El("card");
             post.Add(Lbl("Post on social media (free, once a day)", "card-title"));

@@ -27,13 +27,13 @@ namespace Loab.Sim
         public static float DistrictShare(GameState s, int seg)
         {
             var d = Content.District(s.district);
-            return d == null || seg >= d.ShareMult.Length ? 1f : d.ShareMult[seg];
+            return (d == null || seg >= d.ShareMult.Length ? 1f : d.ShareMult[seg]) * Neighbourhood.ShareMult(s, seg);
         }
         /// The landlord reviews the rent as the bar's reputation grows, and a bigger unit costs more.
         public static float WeeklyRent(GameState s)
         {
             float diff = s.difficulty == 0 ? 0.8f : s.difficulty == 2 ? 1.2f : 1f;
-            float rent = RentPerWeek * diff * (1f + s.reputation / 100f * 0.75f) * (float)Math.Pow(s.gridW / 16f, 0.7) * (Content.District(s.district)?.RentMult ?? 1f);
+            float rent = RentPerWeek * diff * (1f + s.reputation / 100f * 0.75f) * (float)Math.Pow(s.gridW / 16f, 0.7) * (Content.District(s.district)?.RentMult ?? 1f) * Neighbourhood.RentMult(s);
             return (float)Math.Round(rent / 10f) * 10f;
         }
 
@@ -108,7 +108,7 @@ namespace Loab.Sim
         /// <summary>Expected customers per segment tonight, plus extra event-driven arrivals.</summary>
         public static void ExpectedArrivals(GameState s, VibeReport v, float[] outExpected, BookedEvent ev, out float eventExtra)
         {
-            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * Rivals.FootfallMult(s, v) * (1f - s.rivalPressure * 0.3f);
+            float foot = BaseFootfall * FootfallMult(s) * SeasonMult(s) * SeasonalVibeMult(s, v) * WeatherMult(s.weather) * GardenMult(s) * RooftopMult(s) * LateLicenceFootfall(s) * Rivals.FootfallMult(s, v) * Neighbourhood.FootMult(s) * (1f - s.rivalPressure * 0.3f);
             if (s.day == 0) foot *= 1.5f; // opening-night curiosity
             float rep = 0.35f + s.reputation / 100f * 1.25f;
             float ratio = VibeCalc.PriceRatio(s);

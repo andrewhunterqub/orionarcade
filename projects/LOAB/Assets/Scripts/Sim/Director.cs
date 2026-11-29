@@ -197,6 +197,29 @@ namespace Loab.Sim
                     Opt("Candlelit opening", "Open an hour late by candlelight. Couples love it; everyone else is confused.", g => { g.S.SetFlag("late_open", g.S.day + 1); g.S.awareness[(int)Seg.Couples] += 0.03f; }),
                 },
             });
+            // ---- The living neighbourhood (E4): the council and the locals have their say ----
+            Cards.Add(new CardDef
+            {
+                Id = "nb_council", Title = "Council consultation", Art = "clipboard", Weight = 6f, Once = true,
+                Text = "The street's changed, and the council wants a late-night levy: every bar chips in for street wardens and better lighting. They're asking local businesses to back it or oppose it.",
+                When = s => s.GetFlag("nb_council") == 1,
+                Options =
+                {
+                    Opt($"Back the levy (£{Neighbourhood.LevyPerWeek} a week)", "Safer streets: a few more people come out at night.", g => { g.S.SetFlag("nb_council", 2); g.S.SetFlag("nb_levy", 1); g.S.reputation += 1; }),
+                    Opt("Oppose it", "No levy. The other landlords buy you a drink; the residents' group is less keen.", g => { g.S.SetFlag("nb_council", 2); g.S.awareness[(int)Seg.Locals] = Math.Min(1f, g.S.awareness[(int)Seg.Locals] + 0.02f); g.S.awareness[(int)Seg.Couples] = Math.Max(0.05f, g.S.awareness[(int)Seg.Couples] - 0.02f); }),
+                },
+            });
+            Cards.Add(new CardDef
+            {
+                Id = "nb_petition", Title = "\"The street's lost its soul\"", Art = "phone", Weight = 6f, Once = true,
+                Text = "The old regulars have started a petition: the street's all flat whites and boutique gyms now, and they feel priced out. They're asking whether you're still their local.",
+                When = s => s.GetFlag("nb_petition") == 1,
+                Options =
+                {
+                    Opt("Host a locals' night (£150)", "Old prices for one night a month, a raffle, the lot. The regulars stay; the street cools a little.", g => { g.Spend(150, "Locals' night"); g.S.SetFlag("nb_petition", 2); g.S.awareness[(int)Seg.Locals] = Math.Min(1f, g.S.awareness[(int)Seg.Locals] + 0.06f); g.S.gentrify = Math.Max(0, g.S.gentrify - 0.05f); }, Afford(150)),
+                    Opt("Move with the times", "The new crowd spends more. The old one drifts away.", g => { g.S.SetFlag("nb_petition", 2); g.S.awareness[(int)Seg.Locals] = Math.Max(0.05f, g.S.awareness[(int)Seg.Locals] - 0.06f); g.S.awareness[(int)Seg.YoungPros] = Math.Min(1f, g.S.awareness[(int)Seg.YoungPros] + 0.03f); }),
+                },
+            });
             Cards.Add(new CardDef
             {
                 Id = "burst_keg", Title = "Burst keg", Art = "keg", Weight = 0.8f,

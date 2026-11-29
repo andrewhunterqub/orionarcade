@@ -110,6 +110,7 @@ namespace Loab.Game
             }
             if (QaHook("pride")) { g.S.day = 3 * 28 + 11; g.S.weather = "Sunny"; g.Recompute(); } // a city week: rainbow bunting
             if (QaHook("snow")) { g.S.day = 28 + 5; g.S.weather = "Rain"; g.Recompute(); }          // winter rain falls as snow; the markets are up
+            if (QaHook("street")) { g.S.day = 7 * 10; g.S.reputation = 55; Sim.Neighbourhood.Init(g.S, new Sim.Rng(5)); g.S.gentrify = 0.55f; g.Recompute(); } // E4: the street card
             if (QaHook("winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
             G = g;
             Ui.Tip("welcome");

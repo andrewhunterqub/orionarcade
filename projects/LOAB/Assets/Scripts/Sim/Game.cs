@@ -1096,6 +1096,7 @@ namespace Loab.Sim
             }
             if ((S.day + 1) % 28 == 0) rec.moments.Add($"{Content.Seasons[(S.Season + 1) % 4]} starts tomorrow.");
             Rivals.Weekly(this, _r, rec.moments); // the bar across the road (S1)
+            Neighbourhood.Weekly(this, _r, rec.moments); // the street around you (E4)
 
             // Reviews & rating
             foreach (var rv in rec.reviews) { S.reviews.Insert(0, rv); S.reviewCount++; }

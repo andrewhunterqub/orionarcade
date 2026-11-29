@@ -66,6 +66,7 @@ public static class Tests
         Test("mini-games: pint, shake and ID check scoring (E12)", MiniGames);
         Test("design your own drinks: quality, names, house beers, the drinks writer (E3)", DesignDrinks);
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
+        Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -1091,5 +1092,28 @@ public static class Tests
         Assert(Scenarios.DailyScore(na) == Scenarios.DailyScore(nb), "the same play should score the same");
         Assert(Scenarios.DailyScore(na) > 0, $"a sensible night should score ({Scenarios.DailyScoreText(na)})");
         Check(a);
+    }
+
+    static void Street()
+    {
+        var g = Game.NewCareer(21, 1);
+        for (int d = 0; d < 8; d++) PlayDay(g, true);
+        Assert(Neighbourhood.Active(g.S) && g.S.street.Count == Neighbourhood.Slots, "the street should be set up in week 2");
+        float g0 = g.S.gentrify; var kinds0 = string.Join(",", g.S.street.ConvertAll(x => x.kind + x.name));
+        bool council = false;
+        for (int d = 0; d < 140 && PlayDay(g, true); d++) if (g.S.GetFlag("nb_council") >= 1) council = true;
+        Assert(g.S.gentrify > g0, $"a well-run bar should lift the street ({g0:0.00} -> {g.S.gentrify:0.00})");
+        Assert(string.Join(",", g.S.street.ConvertAll(x => x.kind + x.name)) != kinds0, "shops should change over twenty weeks");
+        Assert(Neighbourhood.RentMult(g.S) >= 1f, "rent never drops below the lease");
+        // Who walks past follows the street.
+        var s = g.S; float keep = s.gentrify;
+        s.gentrify = 0.9f; float upYP = Neighbourhood.ShareMult(s, (int)Seg.YoungPros), upSt = Neighbourhood.ShareMult(s, (int)Seg.Students);
+        s.gentrify = 0.1f; float dnYP = Neighbourhood.ShareMult(s, (int)Seg.YoungPros), dnSt = Neighbourhood.ShareMult(s, (int)Seg.Students);
+        s.gentrify = keep;
+        Assert(upYP > dnYP && upSt < dnSt, "a trendy street brings young professionals and prices out students");
+        Assert(council || g.S.gentrify < 0.4f, "crossing into up-and-coming should prompt the council consultation");
+        var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
+        Assert(copy.S.street.Count == Neighbourhood.Slots && Math.Abs(copy.S.gentrify - g.S.gentrify) < 1e-4, "the street survives save and load");
+        Check(g);
     }
 }
