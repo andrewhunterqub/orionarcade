@@ -63,6 +63,7 @@ public static class Tests
         Test("sandbox smoke: 14 nights", () => Invariants(Game.NewSandbox(9), 14, true));
         Test("fuzz: random service actions don't break invariants", Fuzz);
         Test("crises: each kind starts, resolves and reports (E7)", Crises);
+        Test("mini-games: pint, shake and ID check scoring (E12)", MiniGames);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -1010,5 +1011,37 @@ public static class Tests
                 Assert(g.S.history[g.S.history.Count - 1].moments.Exists(m => m == seen.outcome), $"{kind}: outcome missing from the report");
                 Check(g);
             }
+    }
+
+    static void MiniGames()
+    {
+        Assert(Service.PintQuality(0.92f) == 1f && Service.PintQuality(1.02f) == -1f && Service.PintQuality(0.5f) < 0 && Service.PintQuality(0.99f) > 0, "pint scoring");
+        Assert(Service.ShakeQuality(new[] { 0.01f, -0.02f, 0.0f, 0.03f }) > 0.75f, "a tight shake should be great");
+        Assert(Service.ShakeQuality(new[] { 0.2f, -0.22f, 0.25f, 0.2f }) < 0.2f, "a sloppy shake should be poor");
+        Assert(Service.ShakeQuality(new[] { 0f, 0f }) < Service.ShakeQuality(new[] { 0f, 0f, 0f, 0f }), "missing shakes cost");
+        var g = Game.NewCareer(5, 1);
+        PlayDay(g, true); PlayDay(g, true);
+        int refuse = 0, n = 200; float cash0 = 0;
+        PlayDay(g, true, (game, tick) =>
+        {
+            if (tick != 50) return;
+            var svc = game.Svc;
+            Assert(svc.StartDoorShift() == null, "door shift refused");
+            for (int i = 0; i < n; i++)
+            {
+                var c = svc.NextIdCase(i);
+                Assert(c.name == svc.NextIdCase(i).name && c.born == svc.NextIdCase(i).born, "ID cases should be deterministic");
+                bool should = c.ShouldRefuse(svc.Today);
+                if (should) refuse++;
+                svc.JudgeId(c, !should);
+            }
+            Assert(svc.DoorCorrect == n && svc.DoorMistakes == 0 && svc.DoorCalm > 0.29f, "right calls should all count");
+            var bad = svc.NextIdCase(999); int k = 999;
+            while (!bad.ShouldRefuse(svc.Today)) bad = svc.NextIdCase(++k);
+            Assert(svc.JudgeId(bad, true) != null && svc.DoorMistakes == 1, "letting a refusal in is a mistake");
+            cash0 = game.S.cash;
+        });
+        Assert(refuse > n * 0.2 && refuse < n * 0.55, $"refusal share {refuse}/{n} should be a real choice");
+        Check(g);
     }
 }

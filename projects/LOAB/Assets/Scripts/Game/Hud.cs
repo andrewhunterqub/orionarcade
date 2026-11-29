@@ -268,11 +268,16 @@ namespace Loab.Game
             _rushBtn.tooltip = $"When {Sim.Service.RushQueue}+ are queuing: 30 seconds of pouring yourself. Pick the drink each customer wants; every right one is served on the spot.";
             _rushBtn.style.display = DisplayStyle.None;
             _actions.Add(_rushBtn);
-            _actions.Add(_happyBtn); _actions.Add(_collectBtn); _actions.Add(_behindBtn); _actions.Add(emerg); _actions.Add(_lastOrdersBtn);
+            _doorBtn = Btn("Work the door\n(check IDs)", () => StartDoor(), "action");
+            _doorBtn.tooltip = "30 seconds on the door checking IDs. Over-18s with valid ID only. Get it right and troublemakers think twice; let the wrong people in and you could be fined.";
+            _actions.Add(_happyBtn); _actions.Add(_collectBtn); _actions.Add(_behindBtn); _actions.Add(emerg); _actions.Add(_doorBtn); _actions.Add(_lastOrdersBtn);
             _root.Add(_actions);
             _rushPanel = El("panel", "rush");
             _rushPanel.style.display = DisplayStyle.None;
             _root.Add(_rushPanel);
+            _doorPanel = El("panel", "rush", "door");
+            _doorPanel.style.display = DisplayStyle.None;
+            _root.Add(_doorPanel);
             _crisisPanel = El("panel", "crisis");
             _crisisPanel.style.display = DisplayStyle.None;
             _root.Add(_crisisPanel);
@@ -474,9 +479,10 @@ namespace Loab.Game
                 _behindBtn.EnableInClassList("btn-on", svc.OwnerBehindBar);
                 bool rushing = Time.unscaledTime < _rushUntil;
                 if (svc.RushAvailable) _rushOfferUntil = Time.unscaledTime + 20f; // keep the offer up a while, so it doesn't flicker as the queue moves
-                _rushBtn.style.display = !rushing && !svc.Finished && Time.unscaledTime < _rushOfferUntil ? DisplayStyle.Flex : DisplayStyle.None;
+                _rushBtn.style.display = !rushing && _doorUntil < 0 && !svc.Finished && Time.unscaledTime < _rushOfferUntil ? DisplayStyle.Flex : DisplayStyle.None;
                 UpdateRush(svc);
                 UpdateCrisis(svc);
+                UpdateDoor(svc);
                 UpdateInspector(svc);
                 UpdateBadges(svc);
             }
@@ -657,10 +663,11 @@ namespace Loab.Game
             if (left <= 0 || svc.Finished)
             {
                 int poured = svc.RushServed - _rushStartServed;
-                _rushUntil = -1; _rushPanel.style.display = DisplayStyle.None;
+                _rushUntil = -1; _rushPanel.style.display = DisplayStyle.None; _skill = 0;
                 Flash(poured > 0 ? $"Rush hour over: you poured {poured} drink{(poured == 1 ? "" : "s")}, best streak {_rushBest}." : "Rush hour over. The staff carry on.");
                 return;
             }
+            if (_skill != 0) { UpdateSkill(svc, left); return; }
             var (who, drink) = svc.NextRushOrder();
             if (who == _rushShown && _rushPanel.childCount > 0)
             {
@@ -680,12 +687,157 @@ namespace Loab.Game
                 row.Add(Btn(dd.Name, () =>
                 {
                     if (G.Svc == null) return;
+                    if (dd.Id == drink.Id && (Sim.Service.IsKeg(dd) || dd.Cat == Sim.DrinkCat.Cocktail)) { StartSkill(dd); return; } // the hands-on part (E12)
                     if (G.Svc.RushPour(dd.Id)) { _rushCombo++; _rushBest = Mathf.Max(_rushBest, _rushCombo); _run.Audio.Play(_rushCombo >= 3 ? "coin" : "till", 0.5f); }
                     else { _rushCombo = 0; _run.Audio.Play("error", 0.4f); }
                     _rushShown = null; // next order
                 }, "btn", "rush-choice"));
             }
             _rushPanel.Add(row);
+        }
+
+        // ---- E12: the perfect pint and the cocktail shake, inside rush hour ----
+        int _skill; Sim.DrinkDef _skillDrink; float _fill, _shakeStart, _skillDoneAt = -1; bool _holding;
+        readonly List<float> _shakeOffs = new List<float>();
+        VisualElement _pintFill, _shakeRing; Label _skillMsg; readonly List<VisualElement> _shakeDots = new List<VisualElement>();
+
+        void StartSkill(Sim.DrinkDef d)
+        {
+            _skillDrink = d; _fill = 0; _holding = false; _skillDoneAt = -1; _shakeOffs.Clear(); _shakeDots.Clear();
+            _skill = Sim.Service.IsKeg(d) ? 1 : 2;
+            _rushPanel.Clear();
+            var t = Lbl("RUSH HOUR", "section"); t.name = "rush-timer"; _rushPanel.Add(t);
+            if (_skill == 1)
+            {
+                _rushPanel.Add(Lbl($"Pull a perfect {d.Name}: hold to pour, let go in the gold band.", "body"));
+                var glass = El("pint-glass");
+                var band = El("pint-band");
+                band.style.bottom = Length.Percent(Sim.Service.PintSweetLow * 100f);
+                band.style.height = Length.Percent((Sim.Service.PintSweetHigh - Sim.Service.PintSweetLow) * 100f);
+                _pintFill = El("pint-fill");
+                glass.Add(_pintFill); glass.Add(band);
+                var hold = El("btn", "btn-primary", "skill-hold");
+                hold.Add(Lbl("HOLD TO POUR", "option-label"));
+                hold.RegisterCallback<PointerDownEvent>(e => { if (_skillDoneAt < 0) { _holding = true; hold.CapturePointer(e.pointerId); _run.Audio.Play("pour", 0.3f); } });
+                hold.RegisterCallback<PointerUpEvent>(e => { hold.ReleasePointer(e.pointerId); if (_holding) { _holding = false; FinishSkill(Sim.Service.PintQuality(_fill), Sim.Service.PintVerdict(Sim.Service.PintQuality(_fill))); } });
+                _rushPanel.Add(Row(glass, hold));
+            }
+            else
+            {
+                _shakeStart = Time.unscaledTime + 0.9f; // a count-in before the first beat
+                _rushPanel.Add(Lbl($"Shake the {d.Name}: tap SHAKE each time the ring flashes. Four beats.", "body"));
+                _shakeRing = El("shake-ring");
+                var dots = Row();
+                for (int i = 0; i < 4; i++) { var dot = El("shake-dot"); _shakeDots.Add(dot); dots.Add(dot); }
+                var shake = Btn("SHAKE!", () => ShakeTap(), "btn", "btn-primary", "skill-hold");
+                var col = El("skill-col"); col.Add(_shakeRing); col.Add(dots);
+                _rushPanel.Add(Row(col, shake));
+            }
+            _skillMsg = Lbl("", "card-title"); _rushPanel.Add(_skillMsg);
+        }
+
+        void ShakeTap()
+        {
+            if (_skill != 2 || _skillDoneAt >= 0 || _shakeOffs.Count >= 4) return;
+            float t = Time.unscaledTime - _shakeStart;
+            int beat = Mathf.Clamp(Mathf.RoundToInt(t / Sim.Service.ShakeBeat), 0, 3);
+            if (beat < _shakeOffs.Count) beat = _shakeOffs.Count;
+            float off = t - beat * Sim.Service.ShakeBeat;
+            _shakeOffs.Add(off);
+            _shakeDots[_shakeOffs.Count - 1].EnableInClassList(Mathf.Abs(off) < 0.08f ? "shake-good" : "shake-meh", true);
+            _run.Audio.Play("clink0", 0.35f);
+            if (_shakeOffs.Count >= 4) { float q = Sim.Service.ShakeQuality(_shakeOffs); FinishSkill(q, Sim.Service.ShakeVerdict(q)); }
+        }
+
+        void FinishSkill(float q, string verdict)
+        {
+            _skillDoneAt = Time.unscaledTime;
+            bool ok = G.Svc != null && G.Svc.RushPour(_skillDrink.Id, q);
+            if (ok) { _rushCombo++; _rushBest = Mathf.Max(_rushBest, _rushCombo); _run.Audio.Play(q >= 0.75f ? "coin" : "till", 0.5f); }
+            else { _rushCombo = 0; _run.Audio.Play("error", 0.4f); verdict = "Someone else served them first."; }
+            if (_skillMsg != null) _skillMsg.text = verdict;
+        }
+
+        void UpdateSkill(Sim.Service svc, float left)
+        {
+            var timer = _rushPanel.Q<Label>("rush-timer");
+            if (timer != null) timer.text = $"RUSH HOUR  {left:0}s" + (_rushCombo > 1 ? $"   streak ×{_rushCombo}" : "");
+            if (_skillDoneAt >= 0) { if (Time.unscaledTime - _skillDoneAt > 0.9f) { _skill = 0; _rushShown = null; } return; }
+            if (_skill == 1)
+            {
+                if (_holding) _fill += Time.unscaledDeltaTime * 0.62f;
+                if (_pintFill != null) _pintFill.style.height = Length.Percent(Mathf.Min(1f, _fill) * 100f);
+                _pintFill?.EnableInClassList("pint-over", _fill > 1f);
+                if (_fill > 1.05f) { _holding = false; FinishSkill(-1f, Sim.Service.PintVerdict(-1f)); }
+            }
+            else
+            {
+                float t = Time.unscaledTime - _shakeStart;
+                float near = t < -0.05f ? 1f : Mathf.Abs(t / Sim.Service.ShakeBeat - Mathf.Round(t / Sim.Service.ShakeBeat)) * Sim.Service.ShakeBeat;
+                bool flash = t > -0.08f && t < 3 * Sim.Service.ShakeBeat + 0.08f && near < 0.08f;
+                _shakeRing?.EnableInClassList("shake-flash", flash);
+                if (t > 3 * Sim.Service.ShakeBeat + 0.45f) // missed the rest
+                {
+                    float q = Sim.Service.ShakeQuality(_shakeOffs);
+                    FinishSkill(q, Sim.Service.ShakeVerdict(q));
+                }
+            }
+        }
+
+        // ---- E12: checking IDs on the door ----
+        Button _doorBtn; VisualElement _doorPanel;
+        float _doorUntil = -1, _doorNextAt; int _doorIndex, _doorStartCorrect, _doorStartChecks; Sim.IdCase _doorCase;
+        public const float DoorSeconds = 30f;
+
+        void StartDoor()
+        {
+            var svc = G.Svc; if (svc == null) return;
+            var e = svc.StartDoorShift(); if (e != null) { Flash(e); return; }
+            _doorUntil = Time.unscaledTime + DoorSeconds; _doorCase = null; _doorNextAt = 0;
+            _doorStartCorrect = svc.DoorCorrect; _doorStartChecks = svc.DoorChecks;
+            _doorPanel.style.display = DisplayStyle.Flex;
+            _run.Audio.Play("door", 0.4f);
+        }
+
+        void UpdateDoor(Sim.Service svc)
+        {
+            _doorBtn.SetEnabled(svc.DoorShifts < Sim.Service.DoorShiftsPerNight && svc.T < svc.LastOrdersAt && _rushUntil < 0 && _doorUntil < 0);
+            _doorBtn.text = $"Work the door\n(check IDs, {Sim.Service.DoorShiftsPerNight - svc.DoorShifts} left)";
+            if (_doorUntil < 0) return;
+            float left = _doorUntil - Time.unscaledTime;
+            if (left <= 0 || svc.Finished)
+            {
+                _doorUntil = -1; _doorPanel.style.display = DisplayStyle.None;
+                int n = svc.DoorChecks - _doorStartChecks, right = svc.DoorCorrect - _doorStartCorrect;
+                Flash(n > 0 ? $"Door shift over: {right} of {n} calls right." : "Door shift over.");
+                return;
+            }
+            var timer = _doorPanel.Q<Label>("door-timer");
+            if (timer != null) timer.text = $"ON THE DOOR  {left:0}s   {svc.DoorCorrect - _doorStartCorrect}/{svc.DoorChecks - _doorStartChecks} right";
+            if (_doorCase != null || Time.unscaledTime < _doorNextAt) return;
+            _doorCase = svc.NextIdCase(_doorIndex++);
+            var c = _doorCase;
+            _doorPanel.Clear();
+            var t = Lbl("ON THE DOOR", "section"); t.name = "door-timer"; _doorPanel.Add(t);
+            _doorPanel.Add(Lbl($"Tonight is {svc.Today:ddd d MMM yyyy}. Over-18s with valid ID only.", "card-sub"));
+            var card = El("id-card");
+            card.Add(Lbl(c.card, "card-sub"));
+            card.Add(Lbl(c.name, "card-title"));
+            card.Add(Lbl($"Born  {c.born:d MMM yyyy}", "body"));
+            card.Add(Lbl($"Expires  {c.expires:d MMM yyyy}", "body"));
+            _doorPanel.Add(card);
+            _doorPanel.Add(Lbl(c.looks, "card-sub"));
+            var result = Lbl("", "card-title"); _doorPanel.Add(result);
+            void Decide(bool letIn)
+            {
+                if (_doorCase != c || G.Svc == null) return;
+                bool right = letIn == !c.ShouldRefuse(G.Svc.Today);
+                result.text = G.Svc.JudgeId(c, letIn);
+                result.EnableInClassList("good", right); result.EnableInClassList("bad", !right);
+                _run.Audio.Play(right ? "till" : "error", 0.4f);
+                _doorCase = null; _doorNextAt = Time.unscaledTime + 1.1f;
+            }
+            _doorPanel.Add(Row(Btn("Let them in", () => Decide(true), "btn", "btn-primary", "rush-choice"), Btn("Turn away", () => Decide(false), "btn", "rush-choice")));
         }
 
         public void SetLargeText(bool on)

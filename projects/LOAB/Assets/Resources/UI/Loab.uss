@@ -193,6 +193,21 @@
 .crisis-choice { width: 250px; min-height: 64px; margin: 4px; white-space: normal; flex-direction: column; justify-content: center; }
 .crisis-choice .option-detail { white-space: normal; font-size: 12px; }
 .crisis-compact { width: auto; max-width: 620px; padding: 6px 12px; border-width: 1px; }
+.pint-glass { width: 54px; height: 110px; border-width: 3px; border-top-width: 0; border-color: rgb(220, 230, 240); border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; margin: 6px 16px; overflow: hidden; }
+.pint-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background-color: rgb(214, 150, 40); border-top-width: 6px; border-color: rgb(250, 244, 225); }
+.pint-over { background-color: rgb(230, 90, 60); }
+.pint-band { position: absolute; left: -2px; right: -2px; border-top-width: 2px; border-bottom-width: 2px; border-color: rgb(255, 209, 102); background-color: rgba(255, 209, 102, 0.18); }
+.skill-hold { min-width: 170px; height: 70px; justify-content: center; align-items: center; margin: 6px; }
+.skill-col { align-items: center; margin: 6px 16px; }
+.shake-ring { width: 64px; height: 64px; border-radius: 32px; border-width: 4px; border-color: rgb(120, 130, 150); margin-bottom: 6px; }
+.shake-flash { border-color: rgb(255, 209, 102); background-color: rgba(255, 209, 102, 0.35); scale: 1.15 1.15; }
+.shake-dot { width: 12px; height: 12px; border-radius: 6px; margin: 2px; background-color: rgb(70, 75, 90); }
+.shake-good { background-color: rgb(102, 220, 140); }
+.shake-meh { background-color: rgb(255, 150, 90); }
+.id-card { width: 300px; padding: 8px 12px; margin: 6px; border-radius: 8px; background-color: rgb(232, 236, 244); }
+.id-card Label { color: rgb(30, 34, 44); }
+.good { color: rgb(102, 220, 140); }
+.bad { color: rgb(255, 120, 110); }
 .rush-choice { min-width: 100px; height: 44px; font-size: 14px; margin: 4px; }
 .goal-label { font-size: 11px; color: rgb(255, 190, 110); -unity-font-style: bold; letter-spacing: 1px; }
 .goal-text { font-size: 13px; white-space: normal; }

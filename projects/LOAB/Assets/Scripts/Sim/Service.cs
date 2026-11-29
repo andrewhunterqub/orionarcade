@@ -252,7 +252,7 @@ namespace Loab.Sim
                 foreach (var c in Customers) if (c.Inside && c.state != CState.Leaving) Leave(c, false);
             }
             Customers.RemoveAll(c => c.state == CState.Gone);
-            if ((T >= CloseAt && Customers.Count == 0) || T >= HardEnd) Finished = true;
+            if ((T >= CloseAt && Customers.Count == 0) || T >= HardEnd) { Finished = true; DoorConsequences(); }
         }
 
         /// <summary>Run the rest of the night instantly.</summary>
@@ -981,6 +981,7 @@ namespace Loab.Sim
                 float p = 0.00022f * (c.alcoholic - 2) * d.RowdyBase * (V.Axes[Axis.Energy] / 55f)
                           * (S.responsibleService ? 0.5f : 1f) * (S.difficulty == 0 ? 0.5f : S.difficulty == 2 ? 1.5f : 1f)
                           * (DoorStaffOn ? 0.55f : 1f) // a visible bouncer keeps people in line
+                          * (1f - DoorCalm)               // you checked IDs on the door yourself (E12)
                           * (S.GetFlag("stag") == S.day + 1 ? 1.5f : 1f) // the stag do
                           * (Event != null && Event.kind == EventKinds.Karaoke && EventPhase >= 1 && EventPhase <= 3 ? 1.4f : 1f); // karaoke gets lively
                 if (R.Chance(p)) MakeRowdy(c);
@@ -1679,7 +1680,10 @@ namespace Loab.Sim
         }
 
         /// The player pours a drink. Right drink: the customer is served now, pleased to be served by the owner.
-        public bool RushPour(string drinkId)
+        public bool RushPour(string drinkId) => RushPour(drinkId, 0f);
+
+        /// quality: how well the hands-on pour went (E12), -1 (botched) to 1 (perfect); 0 for a plain pour.
+        public bool RushPour(string drinkId, float quality)
         {
             var (c, d) = NextRushOrder();
             if (c == null) return false;
@@ -1696,7 +1700,9 @@ namespace Loab.Sim
             c.drink = d;
             c.state = CState.Ordering;
             if (CleanGlasses > 0) CleanGlasses--;
-            c.mood += 4; // served by the owner, quick as you like
+            c.mood += 4 + quality * 5f; // served by the owner, quick as you like; a perfect pint or a cracking cocktail on top
+            if (quality >= 0.75f) { Think(c, d.Cat == DrinkCat.Cocktail ? "Best cocktail I've had all year." : "Now THAT is a proper pint."); c.Mark(Note.LovedDrink); }
+            if (quality >= 0.75f) { if (d.Cat == DrinkCat.Cocktail) GreatCocktails++; else PerfectPints++; }
             CompleteServe(owner);
             RushServed++;
             _rushCustomer = null; _rushDrink = null;
