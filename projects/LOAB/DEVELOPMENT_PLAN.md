@@ -410,6 +410,7 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 - Your street: the first two units show on next door's ground floor; all four are on the Promote tab.
 - First-person walking has no ceiling: above the walls is the night studio, as it's a model.
 - Visiting a bar rebuilds its furniture and finishes, not its staff, drinks or prices; the night you run there uses default staff.
+- **Playtime (estimate, no playtest data yet):** a year is 112 nights; at about 6 minutes a night (2 minutes of prep, 3 of service at mixed speeds, half a minute on the report) an average player takes 10–12 hours, a fast player about 4 and someone savouring it at 1× about 18–20. Act 1 lands around 2.5–3 hours in and Bar of the Year around 10 hours. If that's long, 21 nights a season instead of 28 cuts a quarter off. Time real players' sessions to confirm.
 - Exact draw-call counts haven't been measured (no profiler in CI); the merged-mesh estimate is about 4 draws per item.
 
 ---
