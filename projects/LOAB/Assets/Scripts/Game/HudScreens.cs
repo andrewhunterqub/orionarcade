@@ -98,9 +98,15 @@ namespace Loab.Game
             _overlay.Add(col);
         }
 
-        const int NewsVersion = 3;
+        const int NewsVersion = 4;
         static readonly (string title, string text)[] News =
         {
+            ("Rush hour", "When the queue gets long, hit RUSH HOUR and pour drinks yourself for 30 seconds. Pick the right one and they're served on the spot."),
+            ("The bar across the road", "A rival opens in week four. It copies your look, undercuts your match nights and poaches unhappy staff. Fight back from the Promote tab."),
+            ("Regulars with stories", "Your regulars have lives: first dates, quiz leagues, a busker on the way up. Follow them in the Reviews tab."),
+            ("City weeks", "Beer festival, Christmas markets, a food festival, Pride and a summer festival bring the city to your door, with snow in winter."),
+            ("Bands you can hear", "Booked acts play their own music, and the room cheers the good songs."),
+            ("Awards night", "Bar of the Year is now a proper ceremony. Good luck."),
             ("Sitting outside", "Garden and rooftop customers now head out through the back door and sit at the tables. Watch them come back in for the next round."),
             ("More to build", "A late licence (busier Fridays and Saturdays), a function room (private hire on Mondays and Tuesdays) and rooms upstairs for guests."),
             ("Kitchen, rooftop and brewery", "Big late-game builds in the Build tab: a kitchen (food on every bill), a rooftop terrace (50 more in good weather) and a microbrewery (sells to other pubs). Each costs money every night to run."),

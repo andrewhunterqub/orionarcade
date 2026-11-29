@@ -51,6 +51,7 @@ public static class Tests
         Test("live music you can hear: the act plays its genre and songs end in cheers or applause", LiveMusicSound);
         Test("regulars with stories: arcs start, advance with visits, pay off once, and appear over a career", RegularStories);
         Test("rival bar: opens in week 4, moves weekly, takes footfall, can be pushed back, raises the awards bar", RivalBarTest);
+        Test("hands-on rush hour: offered when the queue builds; the right pour serves now, a wrong one doesn't", RushHour);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -557,6 +558,38 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void RushHour()
+    {
+        // A busy Friday with one bartender: the queue builds.
+        var g = Game.NewCareer(71, 1);
+        g.S.day = 4; for (int i = 0; i < g.S.awareness.Length; i++) g.S.awareness[i] = 0.9f;
+        g.Recompute();
+        g.OpenDoors();
+        var svc = g.Svc;
+        int t = 0;
+        while (!svc.RushAvailable && g.Phase == Phase.Service && t++ < 20000) { svc.Step(); g.EndServiceIfDone(); }
+        Assert(svc.RushAvailable, "rush hour never offered on a busy night");
+        int poured = 0, wrong = 0;
+        for (int k = 0; k < 10; k++)
+        {
+            var (who, drink) = svc.NextRushOrder();
+            if (who == null) { svc.Step(); continue; }
+            var choices = svc.RushChoices(drink, k);
+            Assert(choices.Exists(d => d.Id == drink.Id) && choices.Count >= 2 && choices.Count <= 4, "choices don't include the right drink");
+            var wrongDrink = choices.Find(d => d.Id != drink.Id);
+            int servedBefore = svc.Served;
+            if (wrongDrink != null) { Assert(!svc.RushPour(wrongDrink.Id) && svc.Served == servedBefore, "a wrong pour served someone"); wrong++; }
+            float takings = svc.Takings;
+            Assert(svc.RushPour(drink.Id), "the right pour failed");
+            Assert(svc.Served == servedBefore + 1 && svc.Takings > takings && who.drink?.Id == drink.Id, "right pour didn't serve");
+            Assert(!svc.BarPoints.Exists(bp => bp.queue.Contains(who)), "served customer still queuing");
+            poured++;
+        }
+        Assert(poured >= 5 && svc.RushServed == poured && svc.RushMisses == wrong, $"poured {poured}");
+        while (g.Phase == Phase.Service && t++ < 40000) { svc.Step(); g.EndServiceIfDone(); }
+        Assert(g.Phase != Phase.Service, "night didn't finish after a rush");
     }
 
     static void RivalBarTest()

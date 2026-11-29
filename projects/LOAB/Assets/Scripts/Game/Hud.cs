@@ -264,8 +264,15 @@ namespace Loab.Game
             var emerg = Btn("Emergency\ndelivery", () => ShowEmergency(), "action");
             _lastOrdersBtn = Btn("Last orders\n(close early)", () => { var e = G.Svc?.CallLastOrdersEarly(); if (e != null) Flash(e); else _run.Audio.Play("bell"); }, "action");
             _lastOrdersBtn.tooltip = "Call last orders now and close 30 minutes later. Fewer drinks sold, but it calms a rowdy night.";
+            _rushBtn = Btn("RUSH HOUR!\nJump in and pour", () => StartRush(), "action", "btn-primary");
+            _rushBtn.tooltip = $"When {Sim.Service.RushQueue}+ are queuing: 30 seconds of pouring yourself. Pick the drink each customer wants; every right one is served on the spot.";
+            _rushBtn.style.display = DisplayStyle.None;
+            _actions.Add(_rushBtn);
             _actions.Add(_happyBtn); _actions.Add(_collectBtn); _actions.Add(_behindBtn); _actions.Add(emerg); _actions.Add(_lastOrdersBtn);
             _root.Add(_actions);
+            _rushPanel = El("panel", "rush");
+            _rushPanel.style.display = DisplayStyle.None;
+            _root.Add(_rushPanel);
 
             _feed = El("feed");
             _feed.pickingMode = PickingMode.Ignore;
@@ -462,6 +469,9 @@ namespace Loab.Game
                 _collectBtn.text = svc.CollectCooldown > 0 ? "Collect glasses\n(washing...)" : $"Collect glasses\n({CountGlasses(svc)} dirty)";
                 _behindBtn.text = svc.OwnerBehindBar ? "Behind the bar\n(you're serving)" : "Help behind\nthe bar";
                 _behindBtn.EnableInClassList("btn-on", svc.OwnerBehindBar);
+                bool rushing = Time.unscaledTime < _rushUntil;
+                _rushBtn.style.display = !rushing && svc.RushAvailable ? DisplayStyle.Flex : DisplayStyle.None;
+                UpdateRush(svc);
                 UpdateInspector(svc);
                 UpdateBadges(svc);
             }
@@ -576,6 +586,59 @@ namespace Loab.Game
         {
             float s = Application.isMobilePlatform && !tall ? 1.6f : 1f; // phones fit to height (task Z6), so a bit more to keep the same size
             return largeText ? s * 1.18f : s;
+        }
+
+        // ---- Hands-on rush hour (stretch goal S5) ----
+        Button _rushBtn; VisualElement _rushPanel;
+        float _rushUntil = -1; int _rushCombo, _rushBest, _rushStartServed, _rushOrderSeed;
+        Customer _rushShown;
+        public const float RushSeconds = 30f;
+
+        void StartRush()
+        {
+            var svc = G.Svc; if (svc == null) return;
+            _rushUntil = Time.unscaledTime + RushSeconds;
+            _rushCombo = 0; _rushBest = 0; _rushStartServed = svc.RushServed; _rushShown = null;
+            _run.Audio.Play("bell");
+            _rushPanel.style.display = DisplayStyle.Flex;
+        }
+
+        void UpdateRush(Sim.Service svc)
+        {
+            if (_rushUntil < 0) return;
+            float left = _rushUntil - Time.unscaledTime;
+            if (left <= 0 || svc.Finished)
+            {
+                int poured = svc.RushServed - _rushStartServed;
+                _rushUntil = -1; _rushPanel.style.display = DisplayStyle.None;
+                Flash(poured > 0 ? $"Rush hour over: you poured {poured} drink{(poured == 1 ? "" : "s")}, best streak {_rushBest}." : "Rush hour over. The staff carry on.");
+                return;
+            }
+            var (who, drink) = svc.NextRushOrder();
+            if (who == _rushShown && _rushPanel.childCount > 0)
+            {
+                var timer = _rushPanel.Q<Label>("rush-timer");
+                if (timer != null) timer.text = $"RUSH HOUR  {left:0}s" + (_rushCombo > 1 ? $"   streak ×{_rushCombo}" : "");
+                return;
+            }
+            _rushShown = who;
+            _rushPanel.Clear();
+            var t = Lbl($"RUSH HOUR  {left:0}s", "section"); t.name = "rush-timer"; _rushPanel.Add(t);
+            if (who == null) { _rushPanel.Add(Lbl("Nobody waiting right now...", "body")); return; }
+            _rushPanel.Add(Lbl($"{who.name} wants a {drink.Name}", "card-title"));
+            var row = Row(); row.AddToClassList("wrap");
+            foreach (var d in svc.RushChoices(drink, ++_rushOrderSeed))
+            {
+                var dd = d;
+                row.Add(Btn(dd.Name, () =>
+                {
+                    if (G.Svc == null) return;
+                    if (G.Svc.RushPour(dd.Id)) { _rushCombo++; _rushBest = Mathf.Max(_rushBest, _rushCombo); _run.Audio.Play(_rushCombo >= 3 ? "coin" : "till", 0.5f); }
+                    else { _rushCombo = 0; _run.Audio.Play("error", 0.4f); }
+                    _rushShown = null; // next order
+                }, "btn", "rush-choice"));
+            }
+            _rushPanel.Add(row);
         }
 
         public void SetLargeText(bool on)

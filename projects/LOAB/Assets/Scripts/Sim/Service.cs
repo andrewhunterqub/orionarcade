@@ -1646,6 +1646,70 @@ namespace Loab.Sim
             return null;
         }
 
+        // ---- Hands-on rush hour (stretch goal S5): you pour, they're served on the spot ----
+        public const int RushQueue = 6;
+        Customer _rushCustomer; DrinkDef _rushDrink;
+        public int RushServed, RushMisses;
+
+        public int QueueLength { get { int n = 0; foreach (var bp in BarPoints) n += bp.queue.Count; return n; } }
+        public bool RushAvailable => !Finished && QueueLength >= RushQueue;
+
+        /// The next order for the player: the front of the longest queue that no bartender is already making.
+        public (Customer who, DrinkDef drink) NextRushOrder()
+        {
+            if (_rushCustomer != null && _rushCustomer.barPoint >= 0 && _rushCustomer.state == CState.Queue) return (_rushCustomer, _rushDrink);
+            _rushCustomer = null; _rushDrink = null;
+            BarPoint best = null;
+            foreach (var bp in BarPoints)
+            {
+                if (bp.queue.Count == 0 || bp.queue[0].state != CState.Queue) continue;
+                if (best == null || bp.queue.Count > best.queue.Count) best = bp;
+            }
+            if (best == null) return (null, null);
+            var c = best.queue[0];
+            var d = ChooseDrink(c, out _);
+            if (d == null) return (null, null);
+            _rushCustomer = c; _rushDrink = d;
+            return (c, d);
+        }
+
+        /// The player pours a drink. Right drink: the customer is served now, pleased to be served by the owner.
+        public bool RushPour(string drinkId)
+        {
+            var (c, d) = NextRushOrder();
+            if (c == null) return false;
+            if (d.Id != drinkId)
+            {
+                RushMisses++;
+                c.mood -= 2;
+                Think(c, $"That's not a {d.Name}...");
+                return false;
+            }
+            BarPoints[c.barPoint].queue.Remove(c); // take them off the queue ourselves, leaving any bartender at that point alone
+            var owner = new StaffAgent { m = new StaffMember { uid = -1, name = "You" }, IsOwner = true, present = true, barPoint = -1 };
+            owner.serving = c;
+            c.drink = d;
+            c.state = CState.Ordering;
+            if (CleanGlasses > 0) CleanGlasses--;
+            c.mood += 4; // served by the owner, quick as you like
+            CompleteServe(owner);
+            RushServed++;
+            _rushCustomer = null; _rushDrink = null;
+            return true;
+        }
+
+        /// Three other drinks on the menu to choose between, plus the right one, shuffled.
+        public List<DrinkDef> RushChoices(DrinkDef right, int seed)
+        {
+            var pool = new List<DrinkDef>();
+            foreach (var m in S.menu) { var dd = Content.Drink(m.id); if (m.onMenu && m.stock > 0 && dd != null && dd.Id != right.Id) pool.Add(dd); }
+            var rng = new Rng((ulong)(seed * 7919 + 13));
+            var picks = new List<DrinkDef> { right };
+            while (picks.Count < 4 && pool.Count > 0) { int i = rng.Range(0, pool.Count); picks.Add(pool[i]); pool.RemoveAt(i); }
+            for (int i = picks.Count - 1; i > 0; i--) { int j = rng.Range(0, i + 1); var t = picks[i]; picks[i] = picks[j]; picks[j] = t; }
+            return picks;
+        }
+
         public void SetOwnerBehindBar(bool on)
         {
             OwnerBehindBar = on;
