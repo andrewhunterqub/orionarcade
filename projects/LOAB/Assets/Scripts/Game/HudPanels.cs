@@ -82,8 +82,10 @@ namespace Loab.Game
             // Prestige builds (owner decision D7, option a): shown once you're within 15 reputation of each.
             foreach (var (id, title, cost, rep, have, blurb) in new[]
             {
-                ("kitchen", "Kitchen", Economy.KitchenCost, Economy.KitchenRep, G.S.kitchen,
-                    $"Proper food: every customer spends about £{Economy.FoodSpend:0.00} more. £{Economy.KitchenUpkeep} a night to run."),
+                ("galley", "Galley kitchen", Food.GalleyCost, Food.GalleyRep, G.S.galley || G.S.kitchen,
+                    $"A small kitchen behind the bar: one chef station and up to {6} hot dishes (small plates and pub classics). Hire a chef on the Staff tab. £{Food.GalleyUpkeep} a night to run."),
+                ("kitchen", "Full kitchen", Economy.KitchenCost, Economy.KitchenRep, G.S.kitchen,
+                    $"A proper restaurant kitchen: three chef stations, up to 14 dishes, Sunday roasts, desserts and the fancy plates. £{Economy.KitchenUpkeep} a night to run."),
                 ("rooftop", "Rooftop terrace", Economy.RooftopCost, Economy.RooftopRep, G.S.rooftop,
                     $"Room for {Economy.RooftopCapacity} more and a bigger draw in good weather. Closed in rain and all winter. £{Economy.RooftopUpkeep} a night to run."),
                 ("brewery", "Microbrewery", Economy.BreweryCost, Economy.BreweryRep, G.S.brewery,
@@ -363,6 +365,7 @@ namespace Loab.Game
             p.Add(hh);
 
             p.Add(CocktailLab());
+            p.Add(FoodMenu());
 
             DrinkCat? lastCat = null;
             foreach (var m in G.S.menu)
@@ -405,6 +408,60 @@ namespace Loab.Game
             foreach (var s in Content.Suppliers) p.Add(Lbl($"{s.Name}: {s.Blurb} (quality {s.Quality:0})", "hint"));
         }
 
+        // ---- Food (Phase 8) ----
+        VisualElement FoodMenu()
+        {
+            var c = El("card");
+            int tier = Food.Tier(G.S);
+            int chefs = G.S.staff.FindAll(m => m.role == Roles.Chef).Count;
+            c.Add(Row(Lbl("FOOD", "section"), Spacer(), Lbl(Food.TierName(tier) + (tier > 0 ? $"  -  {chefs} chef{(chefs == 1 ? "" : "s")}" : ""), "chip")));
+            string status = tier == 0 ? "Bar snacks only. Build the galley kitchen (Build tab) to cook hot food."
+                : chefs == 0 ? "You've got a kitchen but no chef: hire one on the Staff tab, or there's no hot food."
+                : $"{Food.OnMenuHot(G.S)}/{Food.MaxHot(G.S)} hot dishes, {Food.OnMenuSnacks(G.S)}/{Food.MaxSnacks} snacks. {Math.Min(chefs, Food.Stations(G.S))} cooking at once."
+                  + (tier == 1 ? " The full kitchen adds roasts, desserts and the bigger plates." : "");
+            var st = Lbl(status, "card-sub");
+            if (tier > 0 && chefs == 0) st.AddToClassList("bad-text");
+            c.Add(st);
+            var last = G.LastNight;
+            Course? lastCourse = null;
+            foreach (var f in G.S.food)
+            {
+                var d = Food.Dish(f.id);
+                if (d == null) continue;
+                bool avail = Food.Available(G.S, d);
+                if (!avail && d.Tier > tier + 1) continue; // only show the next kitchen's dishes as a teaser
+                if (lastCourse != d.Course) { c.Add(Lbl(Food.CourseName(d.Course).ToUpperInvariant(), "section")); lastCourse = d.Course; }
+                var fe = f;
+                var row = El("drink-row");
+                var tog = Btn(f.onMenu ? "ON" : "off", () => { var e = G.ToggleDish(fe.id); if (e != null) Flash(e); else MarkDirty(); }, "btn-small");
+                tog.style.width = 38;
+                tog.EnableInClassList("btn-good", f.onMenu);
+                tog.SetEnabled(avail || f.onMenu);
+                row.Add(tog);
+                var col = El("col");
+                col.Add(Lbl(d.Name + (d.Veg ? "  (v)" : ""), "drink-name"));
+                string meta = !avail ? (d.Tier == 2 ? "Needs the full kitchen" : "Needs the galley kitchen")
+                    : $"{d.Blurb}" + (d.Season >= 0 ? $"  -  best in {Content.Seasons[d.Season].ToLowerInvariant()}" : "") + (f.soldTonight > 0 && last != null ? $"  -  {f.soldTonight} sold last night" : "");
+                col.Add(Lbl(meta, "drink-meta"));
+                row.Add(col);
+                row.Add(Spacer());
+                if (avail)
+                {
+                    row.Add(Btn("-", () => { G.SetDishPrice(fe.id, fe.price - 0.5f); MarkDirty(); }, "btn-small"));
+                    var price = Lbl($"£{f.price:0.00}", "price");
+                    price.style.width = 50; price.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    float ratio = f.price / d.Price;
+                    if (ratio > 1.2f) price.AddToClassList("bad-text"); else if (ratio < 0.9f) price.style.color = Col(0x4cc9f0);
+                    price.tooltip = $"Usual price £{d.Price:0.00}. Ingredients about £{d.Cost * Economy.CostMult(G.S):0.00} a plate (margin {(1 - d.Cost * Economy.CostMult(G.S) / f.price) * 100:0}%).";
+                    row.Add(price);
+                    row.Add(Btn("+", () => { G.SetDishPrice(fe.id, fe.price + 0.5f); MarkDirty(); }, "btn-small"));
+                }
+                c.Add(row);
+            }
+            c.Add(Lbl("People order food at the bar with a drink and take it to a table. Floor staff run plates from the pass; with nobody on the floor, click a plate to run it yourself. Plates left on the pass go cold.", "hint"));
+            return c;
+        }
+
         static string CatName(DrinkCat c) => c switch
         {
             DrinkCat.Lager => "Lager", DrinkCat.Ale => "Ale", DrinkCat.Stout => "Stout", DrinkCat.Craft => "Craft beer", DrinkCat.Cider => "Cider",
@@ -417,7 +474,7 @@ namespace Loab.Game
 
         void BuildStaff(VisualElement p)
         {
-            Title(p, "Staff", "Bartenders serve (one per serving point). Floor staff collect glasses, mop spills and calm rowdy customers. New applicants every Monday.");
+            Title(p, "Staff", "Bartenders serve (one per serving point). Floor staff collect glasses, mop spills, calm rowdy customers and run food. Chefs cook (once you have a kitchen). New applicants every Monday.");
             float wages = G.S.staff.Sum(m => m.wage);
             p.Add(Lbl($"Team of {G.S.staff.Count}  -  wages {Money(wages)} a night", "body"));
             // Staffing guidance for tonight (task B1).

@@ -108,6 +108,10 @@ namespace Loab.Sim
         /// End of night: letting underage drinkers in can come back to bite you.
         void DoorConsequences()
         {
+            if (Covers + SnacksSold > 0)
+                Moments.Add(Covers > 0
+                    ? $"The kitchen sent out {Covers} plate{(Covers == 1 ? "" : "s")} (average {AvgFoodQuality:0}/100)" + (SnacksSold > 0 ? $" and you sold {SnacksSold} bar snack{(SnacksSold == 1 ? "" : "s")}" : "") + $": £{FoodTakings:#,0} of food." + (PlatesCold > 0 ? $" {PlatesCold} went cold on the pass." : "") + (FoodWalkouts > 0 ? $" {FoodWalkouts} left before their food came." : "")
+                    : $"You sold {SnacksSold} bar snack{(SnacksSold == 1 ? "" : "s")}: £{FoodTakings:#,0}.");
             if (PerfectPints + GreatCocktails > 0)
                 Moments.Add(PerfectPints > 0 && GreatCocktails > 0 ? $"You pulled {PerfectPints} perfect pint{(PerfectPints == 1 ? "" : "s")} and shook {GreatCocktails} great cocktail{(GreatCocktails == 1 ? "" : "s")}."
                     : PerfectPints > 0 ? $"You pulled {PerfectPints} perfect pint{(PerfectPints == 1 ? "" : "s")} yourself." : $"You shook {GreatCocktails} great cocktail{(GreatCocktails == 1 ? "" : "s")} yourself.");

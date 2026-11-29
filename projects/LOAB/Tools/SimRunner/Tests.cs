@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("dining: snacks from night one, a kitchen and chef cook, plates reach tables, the money adds up (Phase 8)", Dining);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -1141,5 +1142,37 @@ public static class Tests
         Assert(bad.Validate() != null, "a bar needs a bar");
         bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items.Add(new SharedItem { id = bad.items[1].id, x = bad.items[1].x, y = bad.items[1].y });
         Assert(bad.Validate() == null && bad.Build(9, false, out int sk2).S.items.Count == g.S.items.Count && sk2 == 1, "overlapping furniture is skipped, not crashed on");
+    }
+
+    static void Dining()
+    {
+        var g = Game.NewCareer(41, 1);
+        PlayDay(g, true);
+        Assert(g.LastNight.takings > 0 && Food.Entry(g.S, "crisps").onMenu, "snacks on from night one");
+        Assert(g.ToggleDish("burger") != null, "a burger needs a kitchen");
+        g.S.cash = 50000; g.S.reputation = 30;
+        Assert(g.BuyPrestige("galley") == null && Food.Tier(g.S) == 1, "galley");
+        Assert(g.ToggleDish("steak") != null, "steak needs the full kitchen");
+        foreach (var id in new[] { "burger", "fish_chips", "pie", "loaded_fries", "wings", "curry" }) Assert(g.ToggleDish(id) == null, "dish " + id);
+        Assert(g.ToggleDish("halloumi") != null, "the galley cooks six at most");
+        // No chef: hot food is off.
+        int covers = -1, snacks = 0, plates = 0; float foodTakings = 0, quality = 0;
+        PlayDay(g, false, (game, t) => { if (game.Svc.Finished) { covers = game.Svc.Covers; } });
+        Assert(covers == 0, $"no chef should mean no hot food ({covers})");
+        var a = g.S.applicants[0]; a.role = Roles.Chef; Assert(g.Hire(a.uid) == null, "hire a chef");
+        var f = g.S.applicants.FirstOrDefault(x => x.role == Roles.Floor) ?? g.S.applicants[0]; f.role = Roles.Floor; g.Hire(f.uid);
+        for (int d = 0; d < 6; d++)
+            PlayDay(g, false, (game, t) =>
+            {
+                var svc = game.Svc;
+                foreach (var i in svc.Incidents) if (i.kind == IncidentKind.Plate && !i.resolved) plates = Math.Max(plates, 1);
+                if (svc.Finished) { covers = Math.Max(covers, svc.Covers); snacks += svc.SnacksSold; foodTakings += svc.FoodTakings; quality = Math.Max(quality, svc.AvgFoodQuality); }
+            });
+        Assert(covers > 3 && plates > 0 && foodTakings > 50 && quality > 10, $"the kitchen should serve: covers {covers}, plates {plates}, food £{foodTakings:0}, quality {quality:0}");
+        var n = g.LastNight;
+        Assert(Math.Abs(n.takings - n.costs - n.profit) < 1f, "the night's money adds up");
+        var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
+        Assert(Food.Entry(copy.S, "burger").onMenu && copy.S.galley, "the menu survives save and load");
+        Check(g);
     }
 }

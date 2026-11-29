@@ -168,7 +168,7 @@ namespace Loab.Sim
         public const int RoomsCost = 80000, RoomsRep = 85, RoomsUpkeep = 300, RoomsIncome = 1100;
         public static float RoomsSeasonMult(GameState s) => s.Season == 3 ? 1.3f : s.Season == 1 ? 0.7f : 1f;
 
-        public static int PrestigeUpkeep(GameState s) => (s.kitchen ? KitchenUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0)
+        public static int PrestigeUpkeep(GameState s) => (s.kitchen ? KitchenUpkeep : s.galley ? Food.GalleyUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0)
             + (s.lateLicence ? LateLicenceUpkeep : 0) + (s.functionRoom ? FunctionRoomUpkeep : 0) + (s.rooms ? RoomsUpkeep : 0);
         public static float LateLicenceFootfall(GameState s) => s.lateLicence && (s.DayOfWeek == 4 || s.DayOfWeek == 5) ? LateLicenceMult : 1f;
 
@@ -209,6 +209,7 @@ namespace Loab.Sim
         {
             Note.WaitedLong, Note.GaveUpQueue, Note.Dirty, Note.OutOfStock, Note.Pricey, Note.NoSeat, Note.Crowded,
             Note.ToiletQueue, Note.NoToilet, Note.HatedVibe, Note.HatedMusic, Note.RowdyNearby, Note.GrumpyStaff, Note.BadDrink,
+            Note.FoodSlow, Note.BadFood, Note.NoTableToEat,
         };
 
         /// What to do about each complaint, in the mentor's plain words.
@@ -230,6 +231,9 @@ namespace Loab.Sim
                 case Note.RowdyNearby: return "Keep responsible service on, call last orders early on rough nights, and deal with rowdy customers quickly.";
                 case Note.GrumpyStaff: return "Low morale: check wages on the Staff tab and don't overwork people.";
                 case Note.BadDrink: return "Clean the beer lines (Drinks tab).";
+                case Note.FoodSlow: return "The kitchen can't keep up: hire another chef, keep a floor person free to run plates, or cut the menu to quicker dishes.";
+                case Note.BadFood: return "A better chef (skill matters most), easier dishes, and a cleaner kitchen. Plates left on the pass go cold too.";
+                case Note.NoTableToEat: return "People need somewhere to sit and eat: add tables (dining tables or long tables).";
                 default: return null;
             }
         }
@@ -263,7 +267,7 @@ namespace Loab.Sim
             else
             {
                 Note best = Note.Count; int bestCount = 0;
-                foreach (var n in new[] { Note.LovedVibe, Note.LovedDrink, Note.FriendlyStaff, Note.LovedMusic, Note.ComfySeat, Note.Bargain, Note.Dog, Note.Games })
+                foreach (var n in new[] { Note.LovedVibe, Note.LovedDrink, Note.LovedFood, Note.FriendlyStaff, Note.LovedMusic, Note.ComfySeat, Note.Bargain, Note.Dog, Note.Games })
                     if (noteCounts[(int)n] > bestCount) { best = n; bestCount = noteCounts[(int)n]; }
                 if (best != Note.Count && arrivals > 0 && bestCount >= Math.Max(3, arrivals * 0.1f)) rec.highlight = PraiseText(best, bestCount, arrivals);
             }
@@ -311,6 +315,9 @@ namespace Loab.Sim
                 case Note.RowdyNearby: return $"{count} were bothered by rowdy customers.";
                 case Note.GrumpyStaff: return $"{count} found the staff grumpy.";
                 case Note.BadDrink: return $"{Pct(count, total)} said a drink tasted off.";
+                case Note.FoodSlow: return $"{count} waited too long for their food.";
+                case Note.BadFood: return $"{count} didn't enjoy their food.";
+                case Note.NoTableToEat: return $"{count} had nowhere to sit and eat.";
                 default: return null;
             }
         }
@@ -321,6 +328,7 @@ namespace Loab.Sim
             {
                 case Note.LovedVibe: return $"{Pct(count, total)} loved the vibe.";
                 case Note.LovedDrink: return $"{Pct(count, total)} loved their drinks.";
+                case Note.LovedFood: return $"{count} loved the food.";
                 case Note.FriendlyStaff: return $"{Pct(count, total)} said the staff were lovely.";
                 case Note.LovedMusic: return $"{Pct(count, total)} liked the music.";
                 case Note.ComfySeat: return $"{Pct(count, total)} loved the comfy seating.";
@@ -404,7 +412,10 @@ namespace Loab.Sim
             for (int i = 0; i < 4; i++)
             {
                 int role = i < 2 ? Roles.Bartender : i == 2 ? (r.Chance(0.5) ? Roles.Bartender : Roles.Floor) : (r.Chance(0.5) ? Roles.Floor : (s.reputation >= 15 ? (s.Week % 2 == 0 ? Roles.Door : Roles.Cleaner) : Roles.Floor));
-                s.applicants.Add(MakeApplicant(s, r, role, baseQ + r.Range(-2, 4)));
+                if (i == 3 && Food.Tier(s) > 0 && (r.Chance(0.5) || !s.staff.Exists(m => m.role == Roles.Chef))) role = Roles.Chef; // a cook, once there's a kitchen (F2)
+                var ap = MakeApplicant(s, r, role, baseQ + r.Range(-2, 4));
+                if (role == Roles.Chef) ap.wage = (int)Math.Round(ap.wage * 1.3f);                                              // chefs cost more
+                s.applicants.Add(ap);
             }
         }
 
@@ -470,6 +481,7 @@ namespace Loab.Sim
         static readonly Dictionary<Note, string[]> Good = new Dictionary<Note, string[]>
         {
             { Note.LovedDrink, new[] { "The {drink} was spot on.", "Best {drink} I've had in ages.", "They really know their drinks." } },
+            { Note.LovedFood, new[] { "The food is seriously good.", "Come for the drinks, stay for the food.", "Best pub food round here, easily.", "Clean plates all round." } },
             { Note.Bargain, new[] { "Prices are a steal.", "Great value for money." } },
             { Note.ComfySeat, new[] { "Comfiest seats in the city.", "Sank into a lovely seat for the night." } },
             { Note.LovedVibe, new[] { "Love the atmosphere.", "Just the right vibe.", "Feels like my kind of place." } },
@@ -489,6 +501,9 @@ namespace Loab.Sim
             { Note.WaitedLong, new[] { "Waited forever at the bar.", "Service was painfully slow.", "Lovely place but waited ages for a drink." } },
             { Note.GaveUpQueue, new[] { "Gave up queuing and left.", "Never actually got served." } },
             { Note.BadDrink, new[] { "The {drink} tasted off.", "Clean your lines, please." } },
+            { Note.BadFood, new[] { "The food was a let-down.", "Stick to the drinks: the food's not great.", "My dinner came out sad and beige." } },
+            { Note.FoodSlow, new[] { "Waited forever for our food.", "The kitchen can't keep up.", "Ordered food at eight, ate at nine." } },
+            { Note.NoTableToEat, new[] { "Had to eat standing up.", "Nowhere to sit and eat." } },
             { Note.OutOfStock, new[] { "They'd run out of half the menu.", "No {drink}? Really?" } },
             { Note.Pricey, new[] { "Overpriced for what it is.", "Daylight robbery at the bar.", "Bit of a rip-off." } },
             { Note.Dirty, new[] { "Sticky tables and empties everywhere.", "Could do with a good clean." } },

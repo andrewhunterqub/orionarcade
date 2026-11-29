@@ -147,7 +147,7 @@ namespace Loab.Sim
             // Staff
             foreach (var m in s.staff)
             {
-                if (!Roles.WorksService(m.role) || m.OffOn(s.DayOfWeek)) continue;
+                if (!Roles.WorksService(m.role) || m.role == Roles.Chef || m.OffOn(s.DayOfWeek)) continue; // chefs stay in the kitchen
                 var a = new StaffAgent { m = m, x = L.Door.x, y = L.Door.y, arriveAt = 0 };
                 if (m.HasTrait("always_late") && R.Chance(0.3)) a.arriveAt = 45;
                 Staff.Add(a);
@@ -171,6 +171,7 @@ namespace Loab.Sim
             if (s.staff.Find(m => m.role == Roles.Bartender) == null) Say("No bartenders on the rota. You'll have to serve everyone yourself.", 2);
             if (s.staff.Find(m => m.role == Roles.Bartender) == null) SetOwnerBehindBar(true);
             PlanCrisis();
+            SetupKitchen();
             if (s.difficulty == 2 && s.DayOfWeek >= 4 && s.DayOfWeek <= 5 && s.staff.Find(m => m.role == Roles.Door) == null)
                 Say("A weekend night with no door staff. The licensing officer won't like a rough one.", 2);
         }
@@ -225,6 +226,7 @@ namespace Loab.Sim
             SpawnArrivals();
             UpdateEvent();
             UpdateCrisis();
+            UpdateKitchen();
             for (int i = _washing.Count - 1; i >= 0; i--)
                 if (_washing[i].t <= T) { CleanGlasses += _washing[i].n; _washing.RemoveAt(i); }
             for (int i = _deliveries.Count - 1; i >= 0; i--)
@@ -710,6 +712,7 @@ namespace Loab.Sim
         void Leave(Customer c, bool walkout)
         {
             if (c.state == CState.Leaving || c.state == CState.Gone) return;
+            FoodOnLeave(c);
             ReleaseAll(c);
             if (walkout)
             {
@@ -961,6 +964,7 @@ namespace Loab.Sim
             if (c.regular != null) target += 5;
             if (_busker) target += 4;
             target += CrisisMood(c, like);
+            target += FoodMinute(c);
             if (S.GetFlag("dog") == 1) { target += 3; if (R.Chance(0.008)) { c.Mark(Note.Dog); Think(c, "Is that a dog? Best bar ever."); } }
             foreach (var a in Staff) if (a.present && a.m != null && a.m.HasTrait("life_soul")) { target += 3; break; }
             if (HappyHour && d.PriceSensitivity > 0.5f) { target += 4; c.Mark(Note.HappyHour); }
@@ -1016,6 +1020,8 @@ namespace Loab.Sim
 
         string PickThought(Customer c)
         {
+            if (c.foodState == 1 && T - c.foodOrderedAt > LongWaitForFood) return "Where's my food?";
+            if (c.foodState == 2 && c.dish != null) return c.foodQuality >= 70 ? $"This {c.dish.Name.ToLowerInvariant()} is gorgeous." : c.foodQuality < 42 ? $"This {c.dish.Name.ToLowerInvariant()} is a bit sad." : $"Tucking into the {c.dish.Name.ToLowerInvariant()}.";
             if (c.Has(Note.OutOfStock)) return "They've run out of my usual.";
             if (c.Has(Note.Dirty)) return "This place could do with a clean.";
             if (c.state == CState.Standing) return "Wish I could find a seat.";
@@ -1286,6 +1292,7 @@ namespace Loab.Sim
                 if (charm <= 6 && R.Chance(0.12)) c.Mark(Note.GrumpyStaff);
                 if (a.m.HasTrait("butterfingers") && R.Chance(0.05)) { AddSpill(BarPoints[Math.Max(0, a.barPoint)].cell); Say($"{a.m.name} dropped a glass. Again.", 0); }
             }
+            MaybeOrderFood(c); // anything to eat? (Phase 8)
             Settle(c);
         }
 
@@ -1305,7 +1312,7 @@ namespace Loab.Sim
                 {
                     if (i.resolved || i.claimed || T < i.retryAt) continue;
                     if (doorOnly && i.kind != IncidentKind.Rowdy) continue;
-                    float pri = i.kind == IncidentKind.Rowdy ? 0 : i.kind == IncidentKind.Spill ? 5 : i.kind == IncidentKind.Toilet ? 8 : (i.count >= 3 ? 10 : 18);
+                    float pri = i.kind == IncidentKind.Rowdy ? 0 : i.kind == IncidentKind.Plate ? 2 : i.kind == IncidentKind.Spill ? 5 : i.kind == IncidentKind.Toilet ? 8 : (i.count >= 3 ? 10 : 18);
                     Cell at = i.kind == IncidentKind.Rowdy && i.customer != null ? new Cell((int)Math.Round(i.customer.x), (int)Math.Round(i.customer.y)) : i.cell;
                     float score = pri + Math.Abs(at.x - a.x) + Math.Abs(at.y - a.y);
                     if (score < bestScore) { bestScore = score; best = i; }
@@ -1329,6 +1336,7 @@ namespace Loab.Sim
                     IncidentKind.Spill => "Heading to a spill",
                     IncidentKind.Glasses => "Collecting glasses",
                     IncidentKind.Toilet => "Off to unblock a toilet",
+                    IncidentKind.Plate => t.count == 0 ? "Picking up food from the pass" : "Running food",
                     _ => "Going to have a word",
                 };
                 // walk
@@ -1341,15 +1349,26 @@ namespace Loab.Sim
                     else { a.x += dx / dist * step; a.y += dy / dist * step; step = 0; }
                 }
                 if (a.path == null || a.pathIdx >= a.path.Count)
-                    a.taskTimer = (t.kind == IncidentKind.Spill ? 1.5f : t.kind == IncidentKind.Toilet ? 4f : t.kind == IncidentKind.Rowdy ? 2f : 0.4f + t.count * 0.15f)
+                    a.taskTimer = (t.kind == IncidentKind.Plate ? 0.3f : t.kind == IncidentKind.Spill ? 1.5f : t.kind == IncidentKind.Toilet ? 4f : t.kind == IncidentKind.Rowdy ? 2f : 0.4f + t.count * 0.15f)
                                 * (a.m != null && a.m.HasTrait("neat_freak") && t.kind != IncidentKind.Rowdy ? 0.6f : 1f);
                 return;
             }
             a.taskTimer -= Tick;
             a.busyMinutes += Tick;
             if (a.taskTimer > 0) return;
+            if (t.kind == IncidentKind.Plate && t.count == 0)
+            {
+                // Picked up from the pass: now take it to the table.
+                t.count = 1;
+                var to = t.customer != null ? DeliveryCell(t.customer) : PassCell;
+                a.path = L.Path(new Cell((int)Math.Round(a.x), (int)Math.Round(a.y)), to);
+                a.pathIdx = 0; a.taskTimer = -1;
+                if (a.path == null) { DeliverPlate(t, null); a.task = null; }
+                return;
+            }
             switch (t.kind)
             {
+                case IncidentKind.Plate: DeliverPlate(t, null); a.task = null; return;
                 case IncidentKind.Glasses: _washing.Add((T + 3, t.count)); t.count = 0; break;
                 case IncidentKind.Toilet: _blockedToilets.Remove(t.itemUid); break;
                 case IncidentKind.Rowdy:
@@ -1572,6 +1591,7 @@ namespace Loab.Sim
                 case IncidentKind.Spill: break;
                 case IncidentKind.Glasses: _washing.Add((T + 3, i.count)); break;
                 case IncidentKind.Toilet: _blockedToilets.Remove(i.itemUid); Say("Sorted. Don't ask.", 1); break;
+                case IncidentKind.Plate: DeliverPlate(i, "You ran the food out yourself."); return true;
                 case IncidentKind.Rowdy:
                     if (i.customer != null && i.customer.rowdy)
                     {

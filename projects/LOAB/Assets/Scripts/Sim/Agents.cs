@@ -9,7 +9,7 @@ namespace Loab.Sim
         WaitedLong, GaveUpQueue, LovedDrink, BadDrink, OutOfStock, Pricey, Bargain, Dirty, NoSeat, ComfySeat,
         LovedVibe, HatedVibe, LovedEvent, EventBombed, ToiletQueue, NoToilet, FriendlyStaff, GrumpyStaff,
         RowdyNearby, Slipped, Dog, Games, Screens, LovedMusic, HatedMusic, HappyHour, ShownDoor, Crowded, Regular,
-        Refused, Count,
+        Refused, LovedFood, BadFood, FoodSlow, NoTableToEat, Count,
     }
 
     public sealed class Customer
@@ -53,6 +53,11 @@ namespace Loab.Sim
         public float slowWait;             // minutes of waiting beyond what they'd call reasonable, this visit
         public float crushed;              // minutes spent in a packed room this visit
         public float rowdyFor;
+        // Food (Phase 8, F3): 0 not eating, 1 waiting for a hot dish, 2 eating.
+        public int foodState;
+        public DishDef dish;
+        public float foodLeft, foodOrderedAt, foodQuality;
+        public int courses;                // hot dishes eaten tonight (a dessert can follow a main)
 
         public readonly bool[] notes = new bool[(int)Note.Count];
         public string thought;
@@ -87,7 +92,7 @@ namespace Loab.Sim
         public int Duty => duty >= 0 ? duty : (m != null ? m.role : 0);
     }
 
-    public enum IncidentKind { Spill, Glasses, Toilet, Rowdy }
+    public enum IncidentKind { Spill, Glasses, Toilet, Rowdy, Plate }
 
     public sealed class Incident
     {

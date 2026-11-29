@@ -143,6 +143,8 @@ public static class Program
         }
         // Push back on a strong rival (S1).
         if (Rivals.Active(s) && s.rival.strength > 50 && s.cash > 4000) Rivals.Counter(g);
+        // Food (Phase 8): a galley kitchen once known, a chef or two, and a menu that suits the crowd.
+        if (s.mode != 1) PlayKitchen(g);
         // Prestige builds when comfortably rich (D7 option a).
         foreach (var (id, cost, rep) in new[] { ("kitchen", Economy.KitchenCost, Economy.KitchenRep), ("rooftop", Economy.RooftopCost, Economy.RooftopRep), ("brewery", Economy.BreweryCost, Economy.BreweryRep),
             ("latelicence", Economy.LateLicenceCost, Economy.LateLicenceRep), ("function", Economy.FunctionRoomCost, Economy.FunctionRoomRep), ("rooms", Economy.RoomsCost, Economy.RoomsRep) })
@@ -235,5 +237,26 @@ public static class Program
         for (int y = 1; y < g.S.gridH; y++)
             for (int x = 0; x < g.S.gridW; x++)
                 if (g.Execute(new PlaceCmd { Id = id, X = x, Y = y, Rot = 0 }) == null) return;
+    }
+
+    public static void PlayKitchen(Game g)
+    {
+        var s = g.S;
+        if (Food.Tier(s) == 0 && s.reputation >= Food.GalleyRep && s.cash > Food.GalleyCost + 6000 && g.BuyPrestige("galley") == null) Console.WriteLine($"   built the galley on day {s.day}");
+        if (Food.Tier(s) == 0) return;
+        int chefs = s.staff.Count(m => m.role == Roles.Chef);
+        if (chefs < Math.Min(2, Food.Stations(s)) && s.cash > 3000 && (chefs == 0 || (g.LastNight != null && g.LastNight.thoughts.Any(t => t.Contains("food took")))))
+        {
+            var a = s.applicants.Where(x => x.role == Roles.Chef).OrderByDescending(x => x.skill).FirstOrDefault() ?? s.applicants.OrderByDescending(x => x.skill).FirstOrDefault();
+            if (a != null) { a.role = Roles.Chef; g.Hire(a.uid); }
+        }
+        // The menu: the dishes the bar's crowd loves most, up to what the kitchen can cook.
+        var last = g.LastNight;
+        float[] mix = new float[Content.Segments.Count];
+        for (int i = 0; i < mix.Length; i++) mix[i] = last != null && last.segCounts.Count > i ? last.segCounts[i] + 1 : 1;
+        float Score(DishDef d) { float t = 0; for (int i = 0; i < mix.Length; i++) t += d.Love[i] * mix[i] * Food.Appetite[i]; return t; }
+        var hot = Food.Dishes.Where(d => d.Hot && Food.Available(s, d)).OrderByDescending(Score).Take(Food.MaxHot(s)).Select(d => d.Id).ToHashSet();
+        foreach (var f in s.food) if (f.onMenu && Food.Dish(f.id)?.Hot == true && !hot.Contains(f.id)) g.ToggleDish(f.id);
+        foreach (var f in s.food) if (!f.onMenu && hot.Contains(f.id)) g.ToggleDish(f.id);
     }
 }

@@ -162,6 +162,7 @@ namespace Loab.Sim
             Item(s, "plant", 15, 0, 0);
             Item(s, "darts", 0, 6, 0);
             SetupMenu(s, new[] { "lager", "bitter", "stout", "cider", "house_red", "house_white", "gin_tonic", "rum_cola", "zero_lager", "soft" });
+            Food.EnsureMenu(s); Food.Entry(s, "crisps").onMenu = true; Food.Entry(s, "nuts").onMenu = true; // bar snacks from night one (Phase 8)
             var bartender = Economy.MakeApplicant(s, r, 0, 10);
             bartender.name = "Sam Okafor";
             bartender.traits.Clear(); bartender.traits.Add("calm");
@@ -365,6 +366,31 @@ namespace Loab.Sim
             if (m == null) return;
             m.price = (float)Math.Round(Math.Max(0.5f, Math.Min(30f, price)) * 10f) / 10f;
             Recompute();
+        }
+
+        // ---- The food menu (Phase 8, F1) ----
+        public string ToggleDish(string id)
+        {
+            var d = Food.Dish(id); var f = Food.Entry(S, id);
+            if (d == null || f == null) return Fail("Unknown dish");
+            if (!f.onMenu)
+            {
+                if (!Food.Available(S, d)) return Fail(d.Tier == 2 ? "That needs the full kitchen" : "That needs a kitchen: build the galley kitchen first");
+                if (d.Hot && Food.OnMenuHot(S) >= Food.MaxHot(S)) return Fail($"The {Food.TierName(Food.Tier(S)).ToLowerInvariant()} can only cook {Food.MaxHot(S)} dishes. Take one off first");
+                if (!d.Hot && Food.OnMenuSnacks(S) >= Food.MaxSnacks) return Fail($"{Food.MaxSnacks} bar snacks is plenty. Take one off first");
+            }
+            f.onMenu = !f.onMenu;
+            Changed?.Invoke();
+            return null;
+        }
+
+        public string SetDishPrice(string id, float price)
+        {
+            var d = Food.Dish(id); var f = Food.Entry(S, id);
+            if (d == null || f == null) return Fail("Unknown dish");
+            f.price = (float)Math.Round(Math.Max(d.Price * 0.5f, Math.Min(d.Price * 2.5f, price)) * 2f) / 2f;
+            Changed?.Invoke();
+            return null;
         }
 
         public string ToggleMenu(string id)
@@ -691,7 +717,8 @@ namespace Loab.Sim
             int cost, rep; string name;
             switch (what)
             {
-                case "kitchen": if (S.kitchen) return Fail("You've already got a kitchen"); cost = Economy.KitchenCost; rep = Economy.KitchenRep; name = "Kitchen"; break;
+                case "galley": if (S.galley || S.kitchen) return Fail("You've already got a kitchen"); cost = Food.GalleyCost; rep = Food.GalleyRep; name = "Galley kitchen"; break;
+                case "kitchen": if (S.kitchen) return Fail("You've already got a full kitchen"); cost = Economy.KitchenCost; rep = Economy.KitchenRep; name = "Full kitchen"; break;
                 case "rooftop": if (S.rooftop) return Fail("You've already got a rooftop terrace"); cost = Economy.RooftopCost; rep = Economy.RooftopRep; name = "Rooftop terrace"; break;
                 case "brewery": if (S.brewery) return Fail("You've already got a microbrewery"); cost = Economy.BreweryCost; rep = Economy.BreweryRep; name = "Microbrewery"; break;
                 case "latelicence": if (S.lateLicence) return Fail("You've already got a late licence"); cost = Economy.LateLicenceCost; rep = Economy.LateLicenceRep; name = "Late licence"; break;
@@ -704,6 +731,7 @@ namespace Loab.Sim
             Spend(cost, name);
             switch (what)
             {
+                case "galley": S.galley = true; break;
                 case "kitchen": S.kitchen = true; break;
                 case "rooftop": S.rooftop = true; break;
                 case "brewery": S.brewery = true; break;
@@ -779,6 +807,7 @@ namespace Loab.Sim
             var a = S.applicants.Find(x => x.uid == uid);
             if (a == null) return Fail("They've taken another job");
             if (S.staff.Count >= 10) return Fail("That's enough staff for one bar");
+            if (a.role == Roles.Chef && Food.Tier(S) == 0) return Fail("A chef needs a kitchen: build the galley kitchen first (Build tab)");
             S.applicants.Remove(a);
             S.staff.Add(a);
             Changed?.Invoke();
@@ -1060,7 +1089,7 @@ namespace Loab.Sim
             float builds = (S.garden ? Economy.GardenUpkeep : 0) + Economy.PrestigeUpkeep(S); // shown on its own line in the report
             float takingsBefore = rec.takings;
             // Prestige builds (D7 option a): food from the kitchen, trade sales from the brewery.
-            float food = S.kitchen && !S.closedTonight ? rec.customers * Economy.FoodSpend : 0, foodCost = food * Economy.FoodCostShare;
+            float food = 0, foodCost = svc != null ? svc.FoodCogs : 0; // food is sold in service now (Phase 8): takings and Cogs already include it; it's bought fresh, so pay for it here
             float trade = S.brewery ? Economy.BreweryTrade : 0;
             if (food > 0) { rec.takings += food; rec.cogs += foodCost; }
             if (trade > 0) { rec.takings += trade; rec.moments.Add($"The brewery sold £{trade:0} of beer to other pubs."); }
@@ -1383,6 +1412,10 @@ namespace Loab.Sim
                 case Note.Crowded: return $"{pct} found it too crowded";
                 case Note.HappyHour: return $"{count} enjoyed the happy hour";
                 case Note.Screens: return $"{count} enjoyed the screens";
+                case Note.LovedFood: return $"{count} loved the food";
+                case Note.BadFood: return $"{count} didn't enjoy their food";
+                case Note.FoodSlow: return $"{count} said the food took ages";
+                case Note.NoTableToEat: return $"{count} had nowhere to sit and eat";
                 default: return null;
             }
         }

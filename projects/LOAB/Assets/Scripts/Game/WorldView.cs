@@ -392,6 +392,18 @@ namespace Loab.Game
         // roof of the building behind, and copper brewing tanks beside the bar.
         void BuildPrestige(Transform st, GameState s, float w, float h, float maxZ)
         {
+            if (s.galley && !s.kitchen)
+            {
+                // The galley kitchen (Phase 8): a small hatch in the back wall with one heat lamp.
+                float kx = w / 2f + 1.5f, kz = h - 0.53f;
+                var steel = ModelFactory.Mat(0xB8BEC4);
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.7f, kz), new Vector3(0.9f, 0.7f, 0.06f), ModelFactory.Mat(0x2a2a2a));
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.33f, kz - 0.1f), new Vector3(1.0f, 0.05f, 0.24f), steel);
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 2.08f, kz - 0.04f), new Vector3(1.0f, 0.07f, 0.12f), steel);
+                var lamp = new Vector3(kx, 1.98f, kz - 0.1f);
+                Part(st, PrimitiveType.Cube, lamp, new Vector3(0.24f, 0.05f, 0.1f), ModelFactory.Glow(0xFF9A3C, 1.6f));
+                Halo(st, lamp + Vector3.down * 0.1f, 0.5f, 0xFF9A3C, 0.5f);
+            }
             if (s.kitchen)
             {
                 float kx = w / 2f + 1.5f, kz = h - 0.53f; // just in front of the back wall's inner face (h - 0.5)
@@ -1015,6 +1027,21 @@ namespace Loab.Game
                     int n = Mathf.Min(6, inc.count);
                     for (int i = 0; i < go.transform.childCount; i++) go.transform.GetChild(i).gameObject.SetActive(i < n);
                 }
+                if (inc.kind == IncidentKind.Plate)
+                {
+                    // On the bar at the pass until someone picks it up; it steams while it's hot.
+                    go.SetActive(inc.count == 0);
+                    if (svc.BarPoints.Count > 0)
+                    {
+                        var bp = svc.BarPoints[svc.BarPoints.Count - 1];
+                        var pos = new Vector3(Mathf.Lerp(bp.cell.x, bp.sx, 0.55f), 1.12f, Mathf.Lerp(bp.cell.y, bp.sy, 0.55f));
+                        int k = 0; foreach (var o in svc.Incidents) { if (o == inc) break; if (!o.resolved && o.kind == IncidentKind.Plate && o.count == 0) k++; }
+                        go.transform.position = pos + new Vector3((k % 3 - 1) * 0.36f, 0, (k / 3) * 0.3f);
+                    }
+                    var steam = go.transform.childCount > 2 ? go.transform.GetChild(2) : null;
+                    if (steam != null) { bool hot = svc.T - inc.time < Service.PlateColdAfter; steam.gameObject.SetActive(hot); steam.localPosition = new Vector3(0, 0.25f + Mathf.Repeat(Time.time * 0.4f + inc.id * 0.3f, 0.3f), 0); }
+                    continue;
+                }
                 if (inc.kind != IncidentKind.Spill)
                 {
                     float bob = Mathf.Sin(Time.time * 4f + inc.id) * 0.08f;
@@ -1105,6 +1132,16 @@ namespace Loab.Game
                         Part(root.transform, PrimitiveType.Cylinder, new Vector3(Mathf.Cos(a) * 0.18f, 0.08f, Mathf.Sin(a) * 0.18f), new Vector3(0.1f, 0.08f, 0.1f), m);
                     }
                     var gc = root.AddComponent<BoxCollider>(); gc.size = new Vector3(0.7f, 0.4f, 0.7f); gc.center = new Vector3(0, 0.1f, 0);
+                    break;
+                }
+                case IncidentKind.Plate:
+                {
+                    var dish = inc.customer?.dish;
+                    uint food = dish == null ? 0xC8893Au : dish.Course == Course.Dessert ? 0x7B3F2Au : dish.Veg ? 0x8FB339u : dish.Course == Course.Small ? 0xE0B040u : 0xB5651Du;
+                    Part(root.transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.34f, 0.015f, 0.34f), ModelFactory.Mat(0xF5F1E8));          // the plate
+                    Part(root.transform, PrimitiveType.Sphere, new Vector3(0, 0.05f, 0), new Vector3(0.2f, 0.08f, 0.18f), ModelFactory.Mat(food));     // the food
+                    Part(root.transform, PrimitiveType.Sphere, new Vector3(0, 0.3f, 0), new Vector3(0.08f, 0.12f, 0.08f), ModelFactory.Mat(0xFFFFFF)); // steam
+                    var col = root.AddComponent<BoxCollider>(); col.size = new Vector3(0.6f, 0.6f, 0.6f); col.center = new Vector3(0, 0.2f, 0);
                     break;
                 }
                 case IncidentKind.Toilet:

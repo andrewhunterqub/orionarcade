@@ -171,6 +171,8 @@ namespace Loab.Sim
         public int volume = 50;
         public bool responsibleService = true;
         public bool garden, gardenHeaters; // beer garden behind the bar (task O1)
+        public bool galley;                    // the early galley kitchen (Phase 8, F2); kitchen = the full kitchen
+        public List<FoodEntry> food = new List<FoodEntry>(); // the food menu (F1)
         public bool kitchen, rooftop, brewery; // late-game prestige builds (owner decision D7, option a)
         public bool lateLicence, functionRoom, rooms; // more prestige builds (owner follow-up 1a)
         // Second venue (task P5): the district of this bar ("" = the original), and the first bar, now run by a manager.

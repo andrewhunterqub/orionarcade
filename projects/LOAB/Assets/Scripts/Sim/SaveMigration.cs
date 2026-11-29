@@ -15,6 +15,7 @@ namespace Loab.Sim
 
         public static void Migrate(GameState s)
         {
+            Food.EnsureMenu(s); // the food menu (Phase 8)
             if (s == null) return;
 
             // Anything a save might be missing (older versions, or fields JsonUtility skipped).
