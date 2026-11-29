@@ -205,6 +205,10 @@ namespace Loab.Game
                 for (int k = 0; k < 6; k++)
                     Part(aw, PrimitiveType.Cube, new Vector3(-1.05f + k * 0.42f, 0, 0), new Vector3(0.42f, 0.04f, 0.7f), ModelFactory.Mat(k % 2 == 0 ? s.awningColor : 0xF5F1E8u));
                 Part(aw, PrimitiveType.Cube, new Vector3(0, -0.08f, -0.34f), new Vector3(2.52f, 0.16f, 0.03f), ModelFactory.Mat(s.awningColor)); // valance
+                // Two poles down to the pavement, so it reads as a canopy even when the front wall is cut away.
+                float ax = Mathf.Max(0.8f, dx - 2.1f);
+                foreach (float px in new[] { ax - 1.2f, ax + 1.2f })
+                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 1.15f, -1.36f), new Vector3(0.05f, 1.15f, 0.05f), ModelFactory.Mat(0x2b2b2b));
             }
             // Planters either side of the door
             foreach (var px in new[] { dx - 1.4f, dx + 2.6f })
