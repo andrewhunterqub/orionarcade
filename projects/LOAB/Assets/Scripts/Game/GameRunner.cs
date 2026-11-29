@@ -158,6 +158,7 @@ namespace Loab.Game
 
         void Load(Sim.Game g)
         {
+            if (Rig != null && Rig.FirstPerson) StopWalk();
             G = g;
             G.Changed += () => Ui?.MarkDirty();
             World.Bind(G);
@@ -235,6 +236,7 @@ namespace Loab.Game
             float strength = Mathf.Lerp(0.55f, 1f, t);
             float band = Mathf.Lerp(0.3f, 0.15f, t);
             if (building) { strength *= 0.3f; band = 0.35f; }
+            if (Rig.FirstPerson) { strength = 0f; band = 0.5f; } // no miniature lens at eye height (E13)
             Blur.Strength = Mathf.Lerp(Blur.Strength, strength, 0.15f);
             Blur.Band = Mathf.Lerp(Blur.Band, band, 0.15f);
             Blur.Softness = Mathf.Lerp(0.3f, 0.2f, t);
@@ -346,7 +348,7 @@ namespace Loab.Game
         {
             if (G == null) return;
             HandleKeys();
-            HandlePointer();
+            if (!Walking) HandlePointer();
             if (G.Phase == Phase.Service && !Ui.TitleOpen) TickService();
             UpdateGhost();
             UpdateBlur();
@@ -393,9 +395,86 @@ namespace Loab.Game
             if (G.Phase == Phase.Report) { Audio.Ambience(0); Audio.Music(G.S.music, 0.2f); Audio.Play("till"); ClearInteraction(); Ui.OnReport(); }
         }
 
+        // ---- First-person walkabout (E13) ----
+        public bool Walking => Rig.FirstPerson;
+        Vector2 _walkTouchStart, _lookLast; int _walkFinger = -1, _lookFinger = -1; bool _mouseLook;
+
+        public void StartWalk()
+        {
+            if (G == null) return;
+            ClearInteraction();
+            var door = G.L.Door;
+            Rig.EnterFirstPerson(new Vector3(door.x, 0, 1.2f), 0f);
+            Ui.OnWalkChanged(true);
+        }
+
+        public void StopWalk() { Rig.ExitFirstPerson(); Ui.OnWalkChanged(false); }
+
+        bool CanStand(Vector3 p)
+        {
+            var c = new Cell(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z));
+            if (!G.L.InBounds(c)) return c.y < 0 && Mathf.Abs(c.x - G.L.Door.x) <= 1 && p.z > -1.6f; // step out onto the pavement by the door
+            return G.L.Walkable(c);
+        }
+
+        void WalkStep(Vector2 move)
+        {
+            if (move.sqrMagnitude < 0.0001f) return;
+            float speed = 2.6f * Time.unscaledDeltaTime;
+            var yaw = Quaternion.Euler(0, Rig.FpYaw, 0);
+            var d = yaw * new Vector3(move.x, 0, move.y) * speed;
+            var p = Rig.FpPos;
+            // Slide along whatever's in the way: try both axes, then each one.
+            if (CanStand(p + d)) p += d;
+            else if (CanStand(p + new Vector3(d.x, 0, 0))) p.x += d.x;
+            else if (CanStand(p + new Vector3(0, 0, d.z))) p.z += d.z;
+            Rig.FpPos = p;
+        }
+
+        void HandleWalk()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) { StopWalk(); return; }
+            var move = new Vector2((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
+                                   (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
+            if (Input.GetKey(KeyCode.Q)) Rig.FpYaw -= 90f * Time.unscaledDeltaTime;
+            if (Input.GetKey(KeyCode.E)) Rig.FpYaw += 90f * Time.unscaledDeltaTime;
+            if (Input.touchCount > 0)
+            {
+                // Touch: the left half of the screen is a joystick, the right half looks around.
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    var t = Input.GetTouch(i);
+                    if (t.phase == TouchPhase.Began && !Ui.IsOverUI(t.position))
+                    {
+                        if (t.position.x < Screen.width * 0.5f && _walkFinger < 0) { _walkFinger = t.fingerId; _walkTouchStart = t.position; }
+                        else if (_lookFinger < 0) { _lookFinger = t.fingerId; _lookLast = t.position; }
+                    }
+                    if (t.fingerId == _walkFinger)
+                    {
+                        if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) _walkFinger = -1;
+                        else move += Vector2.ClampMagnitude((t.position - _walkTouchStart) / (Screen.height * 0.12f), 1f);
+                    }
+                    if (t.fingerId == _lookFinger)
+                    {
+                        if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) _lookFinger = -1;
+                        else { Rig.Look((t.position - _lookLast) * 1.4f); _lookLast = t.position; }
+                    }
+                }
+            }
+            else
+            {
+                // Mouse: drag to look.
+                if (Input.GetMouseButtonDown(0) && !Ui.IsOverUI(Input.mousePosition)) { _mouseLook = true; _lookLast = Input.mousePosition; }
+                if (Input.GetMouseButtonUp(0)) _mouseLook = false;
+                if (_mouseLook) { Vector2 mp = Input.mousePosition; Rig.Look((mp - _lookLast) * 1.2f); _lookLast = mp; }
+            }
+            WalkStep(Vector2.ClampMagnitude(move, 1f));
+        }
+
         void HandleKeys()
         {
             if (Ui.TextFocused) return;
+            if (Walking) { HandleWalk(); return; }
             if (Input.GetKeyDown(KeyCode.Escape)) { if (PlaceId != null || Moving || Selected != null || Inspected != null) ClearInteraction(); else Ui.CloseSide(); }
             if (Input.GetKeyDown(KeyCode.R)) RotateSelectedOrGhost();
             if (Input.GetKeyDown(KeyCode.H)) Ui.TogglePhotoMode();

@@ -348,3 +348,4 @@
 .name-field { flex-grow: 1; min-width: 160px; }
 .visit-banner { position: absolute; left: 50%; top: 52px; translate: -50% 0; padding: 6px 12px; align-items: center; border-color: rgb(155, 93, 229); border-width: 2px; }
 .star-btn { min-width: 30px; font-size: 18px; margin: 0 1px; color: rgb(255, 209, 102); }
+.walk-hint { position: absolute; left: 50%; bottom: 150px; translate: -50% 0; padding: 6px 14px; }

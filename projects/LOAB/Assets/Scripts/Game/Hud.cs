@@ -22,7 +22,20 @@ namespace Loab.Game
         Label _goalLabel;
         Label _barName, _dayText, _cash, _rating, _rep, _custLabel, _custVal, _clock, _goalText, _hint;
         Button _openBtn;
-        VisualElement _speedBox, _stats, _camBox;
+        VisualElement _speedBox, _stats, _camBox, _walkHint; Button _walkBtn;
+
+        /// First-person walkabout (E13) switched on or off.
+        public void OnWalkChanged(bool on)
+        {
+            _walkBtn.text = on ? "Back to model" : "Walk";
+            _walkBtn.EnableInClassList("btn-primary", on);
+            foreach (var c in _camBox.Children()) if (c != _walkBtn) c.style.display = on ? DisplayStyle.None : DisplayStyle.Flex;
+            _walkHint.Clear();
+            _walkHint.Add(Lbl(Application.isMobilePlatform || Input.touchSupported ? "Drag on the left to walk, on the right to look around." : "W A S D or the arrow keys to walk, drag to look, Q and E to turn. Esc to come back.", "card-sub"));
+            _walkHint.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (on) { CloseSide(); _walkHintUntil = Time.unscaledTime + 6f; }
+        }
+        float _walkHintUntil;
         readonly List<Button> _speedBtns = new List<Button>();
         readonly List<(VisualElement el, float until)> _toasts = new List<(VisualElement, float)>();
         string _tab;
@@ -255,7 +268,14 @@ namespace Loab.Game
             AddCam(">", () => _run.Rig.Rotate(1), "Rotate view (E)");
             AddCam("+", () => _run.Rig.ZoomBy(-0.15f), "Zoom in");
             AddCam("-", () => _run.Rig.ZoomBy(0.15f), "Zoom out");
+            _walkBtn = Btn("Walk", () => { if (_run.Walking) _run.StopWalk(); else _run.StartWalk(); }, "btn-small", "cam-btn");
+            _walkBtn.tooltip = "Walk round your bar at eye height (Esc to come back)";
+            _camBox.Add(_walkBtn);
             _root.Add(_camBox);
+            _walkHint = El("panel", "walk-hint");
+            _walkHint.style.display = DisplayStyle.None;
+            _walkHint.pickingMode = PickingMode.Ignore;
+            _root.Add(_walkHint);
 
             _actions = El("actions");
             _happyBtn = Btn("Happy Hour\n(1 hour, once a night)", () => { var e = G.Svc?.StartHappyHour(); if (e != null) Flash(e); else _run.Audio.Play("coin"); }, "action");
@@ -425,6 +445,7 @@ namespace Loab.Game
         {
             ApplyAspect(); // the window, the phone's orientation or fullscreen can change at any time
             LoabBoard.Update(); // leaderboard replies (E8)
+            if (_walkHint != null && _walkHint.style.display == DisplayStyle.Flex && Time.unscaledTime > _walkHintUntil) _walkHint.style.display = DisplayStyle.None;
             if (_visitBanner != null && _visitBanner.style.display == DisplayStyle.Flex && (G == null || G.S.mode != 4 || TitleOpen)) _visitBanner.style.display = DisplayStyle.None;
             if (_grain != null) _grain.style.opacity = 1f - 0.6f * WorldView.Night01; // fainter once the lights go down
             if (G == null) return;

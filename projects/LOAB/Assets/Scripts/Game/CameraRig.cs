@@ -83,7 +83,42 @@ namespace Loab.Game
             return Mathf.Min(55f, 2f * Mathf.Atan(Mathf.Tan(halfH) / aspect) * Mathf.Rad2Deg);
         }
 
+        // ---- First-person walkabout (E13): walk your own bar at eye height ----
+        public const float EyeHeight = 1.25f, WalkFov = 62f;
+        public bool FirstPerson;
+        public Vector3 FpPos;
+        public float FpYaw, FpPitch;
+        float _fpBlend; // 0 diorama .. 1 eyes
+
+        public void EnterFirstPerson(Vector3 pos, float yaw) { FirstPerson = true; FpPos = pos; FpYaw = yaw; FpPitch = 4f; }
+        public void ExitFirstPerson() => FirstPerson = false;
+
+        public void Look(Vector2 delta)
+        {
+            FpYaw += delta.x * 0.18f;
+            FpPitch = Mathf.Clamp(FpPitch - delta.y * 0.15f, -50f, 60f);
+        }
+
         void Apply(bool snap)
+        {
+            _fpBlend = Mathf.MoveTowards(_fpBlend, FirstPerson ? 1f : 0f, Time.unscaledDeltaTime / 0.6f);
+            if (_fpBlend > 0f)
+            {
+                ApplyDiorama(snap);
+                float b = Mathf.SmoothStep(0, 1, _fpBlend);
+                var eye = FpPos + Vector3.up * EyeHeight;
+                var rotFp = Quaternion.Euler(FpPitch, FpYaw, 0);
+                Cam.transform.position = Vector3.Lerp(Cam.transform.position, eye, b);
+                Cam.transform.rotation = Quaternion.Slerp(Cam.transform.rotation, rotFp, b);
+                Cam.fieldOfView = Mathf.Lerp(FovFor(Cam.aspect), Mathf.Max(WalkFov, FovFor(Cam.aspect)), b);
+                Cam.nearClipPlane = b > 0.5f ? 0.05f : 1f;
+                return;
+            }
+            Cam.nearClipPlane = 1f;
+            ApplyDiorama(snap);
+        }
+
+        void ApplyDiorama(bool snap)
         {
             float targetYaw = 45f + YawStep * 90f;
             float dt = Time.unscaledDeltaTime;
@@ -100,6 +135,7 @@ namespace Loab.Game
         /// <summary>Which room edges currently face the camera (those walls get cut away).</summary>
         public void FrontWalls(out bool south, out bool west, out bool north, out bool east)
         {
+            if (FirstPerson || _fpBlend > 0f) { south = west = north = east = false; return; } // walking round: all four walls stand
             var f = Cam.transform.forward;
             south = f.z > 0.1f; north = f.z < -0.1f;
             west = f.x > 0.1f; east = f.x < -0.1f;
