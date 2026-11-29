@@ -18,6 +18,7 @@ namespace Loab.Game
         VisualElement _top, _tabs, _side, _sideBody, _feed, _goal, _mentor, _actions, _inspector, _overlay;
         Label _tooltip, _thought, _sign, _plaque;
         readonly Label[] _posterLbl = new Label[3]; Label _aboardLbl;
+        readonly Label[] _shopLbl = new Label[WorldView.ShopsShown];
         (Label lbl, string text, float size)[] _buildSigns = new (Label, string, float)[0];
         ScrollView _sideScroll;
         Label _goalLabel;
@@ -201,6 +202,7 @@ namespace Loab.Game
             foreach (var (l, _, _) in _buildSigns) { l.pickingMode = PickingMode.Ignore; l.style.display = DisplayStyle.None; _root.Add(l); }
             // Street front: poster headlines and the A-board's chalked special.
             for (int i = 0; i < _posterLbl.Length; i++) { _posterLbl[i] = Lbl("", "sign"); _posterLbl[i].pickingMode = PickingMode.Ignore; _posterLbl[i].style.display = DisplayStyle.None; _root.Add(_posterLbl[i]); }
+            for (int i = 0; i < _shopLbl.Length; i++) { _shopLbl[i] = Lbl("", "sign", "sign-warm"); _shopLbl[i].pickingMode = PickingMode.Ignore; _shopLbl[i].style.display = DisplayStyle.None; _root.Add(_shopLbl[i]); }
             _aboardLbl = Lbl("", "sign", "chalk"); _aboardLbl.pickingMode = PickingMode.Ignore; _aboardLbl.style.display = DisplayStyle.None; _root.Add(_aboardLbl);
 
             _top = El("topbar");
@@ -580,6 +582,21 @@ namespace Loab.Game
                 _posterLbl[i].style.color = Col(ink);
                 _posterLbl[i].style.whiteSpace = WhiteSpace.NoWrap;
                 _posterLbl[i].style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+            }
+            // Next door's shops (E4): their names on the fascias.
+            for (int i = 0; i < _shopLbl.Length; i++)
+            {
+                var sh = s.street != null && i < s.street.Count ? s.street[i] : null;
+                bool on = showSign && facingFront && sh != null;
+                _shopLbl[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!on) continue;
+                var pp = WorldToPanel(WorldView.ShopSignPos(i) + new Vector3(0, 0, -0.05f));
+                float ppu4 = _root.layout.height / _run.Rig.VisibleHeight;
+                _shopLbl[i].text = sh.kind == "boarded" ? "TO LET" : sh.name.ToUpperInvariant();
+                _shopLbl[i].style.left = pp.x; _shopLbl[i].style.top = pp.y;
+                _shopLbl[i].style.fontSize = Mathf.Clamp(0.12f * ppu4, 4, 18);
+                _shopLbl[i].style.whiteSpace = WhiteSpace.NoWrap;
+                _shopLbl[i].style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
             }
             var ap = _run.World._aboardPos;
             bool abOn = showSign && facingFront && s.aboard && !float.IsNaN(ap.x);

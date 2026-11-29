@@ -623,6 +623,45 @@ namespace Loab.Game
         // next door's ground-floor windows lit for the function room, and its upper windows for the rooms.
         // The words are screen labels pinned to these points (see Hud), like the pub sign.
         public static Vector3 RightMassCentre, RightMassSize;
+
+        // ---- Your street on the model (E4): the first two units are next door's ground floor ----
+        Transform _shopRoot; string _shopKey;
+        public const int ShopsShown = 2;
+        public static Vector3 ShopSignPos(int i) => new Vector3(RightMassCentre.x + (i == 0 ? -1 : 1) * RightMassSize.x / 4f, 0.92f, RightMassCentre.z - RightMassSize.z / 2f - 0.06f);
+
+        void SyncShops()
+        {
+            var st = _g.S.street;
+            string key = st == null ? "" : string.Join(",", st.ConvertAll(x => x.kind + ":" + x.name));
+            if (key == _shopKey && _shopRoot != null) return;
+            _shopKey = key;
+            if (_shopRoot != null) Destroy(_shopRoot.gameObject);
+            _shopRoot = new GameObject("Shops").transform;
+            _shopRoot.SetParent(_roomRoot, false);
+            if (st == null) return;
+            float w = RightMassSize.x / 2f - 0.35f, z = RightMassCentre.z - RightMassSize.z / 2f - 0.03f;
+            for (int i = 0; i < Mathf.Min(ShopsShown, st.Count); i++)
+            {
+                var k = Sim.Neighbourhood.Kind(st[i].kind);
+                var c = ShopSignPos(i);
+                if (k.Id == "boarded")
+                {
+                    // Boarded up: plywood over the window and a faded fascia.
+                    Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.01f), new Vector3(w * 0.55f, 0.75f, 0.02f), ModelFactory.Mat(0xA0805A));
+                    var x1 = Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.025f), new Vector3(0.05f, 0.85f, 0.01f), ModelFactory.Mat(0x7a5a3a)); x1.transform.localRotation = Quaternion.Euler(0, 0, 35);
+                    var x2 = Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.025f), new Vector3(0.05f, 0.85f, 0.01f), ModelFactory.Mat(0x7a5a3a)); x2.transform.localRotation = Quaternion.Euler(0, 0, -35);
+                    Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, c.y, z), new Vector3(w, 0.24f, 0.04f), ModelFactory.Mat(0x9a9a9a));
+                    continue;
+                }
+                // A shopfront: fascia in the shop's colour, a lit window and a short striped awning.
+                Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, c.y, z), new Vector3(w, 0.26f, 0.04f), ModelFactory.Mat(k.Color));
+                Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.005f), new Vector3(w * 0.55f, 0.66f, 0.015f), ModelFactory.Glow(0xFFE6B0, 0.6f));
+                var aw = new GameObject("ShopAwning").transform; aw.SetParent(_shopRoot, false);
+                aw.localPosition = new Vector3(c.x, 0.76f, z - 0.2f); aw.localRotation = Quaternion.Euler(-25f, 0, 0);
+                int n = 5;
+                for (int j = 0; j < n; j++) Part(aw, PrimitiveType.Cube, new Vector3(-w * 0.3f + j * w * 0.6f / (n - 1), 0, 0), new Vector3(w * 0.6f / n, 0.03f, 0.36f), ModelFactory.Mat(j % 2 == 0 ? k.Color : 0xF5F1E8u));
+            }
+        }
         // Hung from the street lamp on a short arm (the front wall is cut away when it faces the camera).
         public static Vector3 LateSignPos(GameState s) => new Vector3(s.doorX - 2.2f, 2.0f, -2.6f);
         public static Vector3 FunctionSignPos(GameState s) => new Vector3(RightMassCentre.x, -0.755f + 1.85f, RightMassCentre.z - RightMassSize.z / 2f - 0.05f);
@@ -1098,6 +1137,7 @@ namespace Loab.Game
             if (_festive != null) { bool winter = _g.S.Season == 1; if (_festive.gameObject.activeSelf != winter) _festive.gameObject.SetActive(winter); }
             var cityWeek = Calendar.Today(_g.S)?.City;
             foreach (var kv in _cityDress) if (kv.Value != null && kv.Value.gameObject.activeSelf != (kv.Key == cityWeek)) kv.Value.gameObject.SetActive(kv.Key == cityWeek);
+            SyncShops();
             SyncStyle();
             SyncItems();
             var svc = _g.Phase == Phase.Service ? _g.Svc : null;
