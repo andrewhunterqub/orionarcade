@@ -369,6 +369,7 @@ namespace Loab.Game
             bool squeeze = service && _root.ClassListContains("mobile");
             _repStat.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
             _ratingStat.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
+            _dayText.style.display = squeeze ? DisplayStyle.None : DisplayStyle.Flex;
             bool sideOpen = prep && (_tab != null || _run.Selected != null);
             bool hasGoal = G.CurrentGoal != null || (G.Scenario != null && G.S.scenarioResult == 0);
             _goal.style.display = (prep || service) && hasGoal && !sideOpen && !(service && _tall) ? DisplayStyle.Flex : DisplayStyle.None;
