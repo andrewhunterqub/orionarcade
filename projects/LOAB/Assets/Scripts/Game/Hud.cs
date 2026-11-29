@@ -470,7 +470,8 @@ namespace Loab.Game
                 _behindBtn.text = svc.OwnerBehindBar ? "Behind the bar\n(you're serving)" : "Help behind\nthe bar";
                 _behindBtn.EnableInClassList("btn-on", svc.OwnerBehindBar);
                 bool rushing = Time.unscaledTime < _rushUntil;
-                _rushBtn.style.display = !rushing && svc.RushAvailable ? DisplayStyle.Flex : DisplayStyle.None;
+                if (svc.RushAvailable) _rushOfferUntil = Time.unscaledTime + 20f; // keep the offer up a while, so it doesn't flicker as the queue moves
+                _rushBtn.style.display = !rushing && !svc.Finished && Time.unscaledTime < _rushOfferUntil ? DisplayStyle.Flex : DisplayStyle.None;
                 UpdateRush(svc);
                 UpdateInspector(svc);
                 UpdateBadges(svc);
@@ -590,7 +591,7 @@ namespace Loab.Game
 
         // ---- Hands-on rush hour (stretch goal S5) ----
         Button _rushBtn; VisualElement _rushPanel;
-        float _rushUntil = -1; int _rushCombo, _rushBest, _rushStartServed, _rushOrderSeed;
+        float _rushUntil = -1, _rushOfferUntil = -1; int _rushCombo, _rushBest, _rushStartServed, _rushOrderSeed;
         Customer _rushShown;
         public const float RushSeconds = 30f;
 
