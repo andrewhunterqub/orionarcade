@@ -392,7 +392,7 @@ namespace Loab.Game
             if (Input.GetKeyDown(KeyCode.Escape)) { if (PlaceId != null || Moving || Selected != null || Inspected != null) ClearInteraction(); else Ui.CloseSide(); }
             if (Input.GetKeyDown(KeyCode.R)) RotateSelectedOrGhost();
             if (Input.GetKeyDown(KeyCode.H)) Ui.TogglePhotoMode();
-            if (G.Phase == Phase.Report && !Ui.TitleOpen && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) && G.S.pendingCard == null && !G.S.bankrupt) NextDay();
+            if (G.Phase == Phase.Report && !Ui.TitleOpen && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) && G.S.pendingCard == null && !G.S.bankrupt && !(G.IsDaily && G.S.scenarioResult == 1)) NextDay();
             if (Input.GetKeyDown(KeyCode.Q)) Rig.Rotate(-1);
             if (Input.GetKeyDown(KeyCode.E)) Rig.Rotate(1);
             if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) SellSelected();

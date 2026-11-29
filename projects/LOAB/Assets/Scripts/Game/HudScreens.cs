@@ -188,7 +188,7 @@ namespace Loab.Game
         void FillBoard(VisualElement into, LoabBoard.Result r)
         {
             into.Clear();
-            if (r.error != null) { into.Add(Lbl(r.error, "card-sub")); return; }
+            if (r.error != null) { into.Add(Lbl(r.error.Contains("permission") ? "The leaderboard isn't switched on yet (the arcade's database needs its new rules). Your score is above." : r.error, "card-sub")); return; }
             if (r.top.Count == 0) { into.Add(Lbl("No scores yet today. Be the first!", "card-sub")); return; }
             for (int i = 0; i < r.top.Count; i++)
             {
@@ -223,7 +223,7 @@ namespace Loab.Game
             {
                 board.Add(Lbl("Sign in to the arcade to put your score on today's leaderboard.", "card-sub"));
                 board.Add(Row(Btn("Sign in", () => LoabBoard.SignIn(), "btn-small"), Btn("I've signed in: post it", () => { if (LoabBoard.SignedIn) Post(); else Flash("Not signed in yet"); }, "btn-small")));
-                LoabBoard.Fetch(DailyBoard, r => { if (!LoabBoard.SignedIn) { var keep = new List<VisualElement>(board.Children()); FillBoard(board, r); foreach (var k in keep) board.Insert(0, k); } });
+                LoabBoard.Fetch(DailyBoard, r => { if (!LoabBoard.SignedIn) { var keep = new List<VisualElement>(board.Children()); FillBoard(board, r); for (int i = keep.Count - 1; i >= 0; i--) board.Insert(0, keep[i]); } });
             }
             c.Add(Lbl("TODAY'S LEADERBOARD", "section"));
             c.Add(board);
@@ -548,7 +548,7 @@ namespace Loab.Game
 
             if (s.pendingCard != "loan")
             {
-                var quick = Row(Lbl($"{s.weather}  -  {Content.Seasons[s.Season]}, week {s.Week}", "hint"), Spacer(), Btn("Next day (Enter)", () => _run.NextDay(), "btn-primary"));
+                var quick = Row(Lbl($"{s.weather}  -  {Content.Seasons[s.Season]}, week {s.Week}", "hint"), Spacer(), (G.IsDaily && s.scenarioResult == 1 ? Btn("Back to title", () => { _run.NextDay(); ShowTitle(); }, "btn-primary") : Btn("Next day (Enter)", () => _run.NextDay(), "btn-primary")));
                 m.Add(quick);
             }
             var kpis = Row();
@@ -666,7 +666,8 @@ namespace Loab.Game
                 right.Add(tags);
             }
 
-            var next = Btn(s.pendingCard == "loan" ? "Talk to the bank" : $"Next day: {Content.DayNames[(n.day + 1) % 7]}", () => { _run.NextDay(); }, "btn-primary", "option");
+            var next = G.IsDaily && s.scenarioResult == 1 ? Btn("Back to title", () => { _run.NextDay(); ShowTitle(); }, "btn-primary", "option")
+                : Btn(s.pendingCard == "loan" ? "Talk to the bank" : $"Next day: {Content.DayNames[(n.day + 1) % 7]}", () => { _run.NextDay(); }, "btn-primary", "option");
             next.style.marginTop = 12;
             m.Add(next);
             Tip("report");
