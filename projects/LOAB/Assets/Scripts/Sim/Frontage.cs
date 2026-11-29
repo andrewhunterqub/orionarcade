@@ -47,7 +47,7 @@ namespace Loab.Sim
         {
             float a = 0;
             if (s.facadeColor != 0) a += 0.2f;
-            if (s.planterStyle >= 2) a += 0.15f; else if (s.planterStyle == 1) a += 0.08f;
+            if (s.planterStyle >= 2) a += 0.15f; // the default box hedges count as nothing: an untouched front plays as before
             if (s.baskets) a += 0.15f;
             if (s.festoon) a += 0.15f;
             if (s.lanterns) a += 0.08f;
