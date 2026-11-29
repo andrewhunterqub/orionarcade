@@ -248,6 +248,19 @@ In priority order:
 - [x] **Z11 · Zones.** A second floor finish around the bar and a feature wall.
 - [x] **Z12 · Frontage.** Sign board colours and an awning colour; the awning sits over the front window, left of the door, because the pub sign hangs to its right.
 
+### Phase 7: elaborate stretch goals (owner picked Sun 29 Nov ~10:00: 12, 14, 13, 9, 8, 7, 4, 3)
+
+About 35–45 sessions against about 20 left before Monday 08:00, so not all will land; the handover will say exactly what did. Work order:
+
+- [ ] **E7 · Inspections and crises (3–4).** A health-inspector walkround, a cellar flood, a power cut (candles and an acoustic set) and a burst keg mid-final; each a choice or a quick action with consequences.
+- [ ] **E14 · Full soundscape (2–3).** Ambience by room size, theme and crowd; glass clinks tied to service; weather audio.
+- [ ] **E12 · Deeper mini-games (4–6).** Cocktail shaking with timing, pulling the perfect pint, ID checks at the door. Optional, feeding the simulation.
+- [ ] **E3 · Design your own drinks (5–6).** Ingredient-based house cocktails and house beers with names; critics review them; great ones become products.
+- [ ] **E8 · Daily challenge and leaderboard (3–4).** A seeded night for everyone; scores to the arcade's Firebase. **The owner must publish new Firestore rules.**
+- [ ] **E4 · Living neighbourhood (6–8).** Shops opening and closing, council licence decisions, a gentrification arc that shifts rent and crowds.
+- [ ] **E9 · Visit and rate other players' bars (5–6).** Share layouts and paint through the arcade; browse, rate, copy. **Needs Firestore rules.**
+- [ ] **E13 · First-person walkabout (6–10).** Walk your own bar at night among the customers.
+
 ### Phase 6: stretch goals (owner picked Sat 28 Nov 23:05: rival bars, regulars with stories, hands-on rush hour, live music, city-wide seasons, the ceremony)
 
 Work order: S6 live music, S7 ceremony, S2 regulars, S1 rivals, S8 seasons, S5 rush hour. Not picked this time: S3, S4, S9, S10.
