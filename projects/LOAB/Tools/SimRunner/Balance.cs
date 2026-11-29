@@ -291,7 +291,7 @@ public static class Balance
         {
             var l = grp.ToList();
             string act1 = l.All(r => r.Act1Day < 0) ? "  -  " : $"{l.Where(r => r.Act1Day >= 0).Average(r => r.Act1Day / 7.0 + 1),5:0.0}";
-            Console.WriteLine($"{grp.Key.Strategy,-9} {grp.Key.Diff,4}  {l.Count(r => r.Bankrupt),3}/{l.Count,-3}  {act1}  £{l.Average(r => r.CashWeek4),6:0}  £{l.Average(r => r.CashWeek8),6:0}  £{l.Average(r => r.CashWeek12),6:0}  {l.Average(r => r.RatingEnd),5:0.00}  {l.Average(r => r.RepEnd),3:0}  {l.Average(r => r.DirtyShare) * 100,4:0}%  {l.Average(r => r.StockOutShare) * 100,6:0.0}%  {l.Average(r => r.SlowShare) * 100,3:0}%  {l.GroupBy(r => r.TopNote).OrderByDescending(x => x.Count()).First().Key}");
+            Console.WriteLine($"{grp.Key.Strategy,-9} {grp.Key.Diff,4}  {l.Count(r => r.Bankrupt),3}/{l.Count,-3}  {act1}  £{l.Average(r => r.CashWeek4),6:0}  £{l.Average(r => r.CashWeek8),6:0}  £{l.Average(r => r.CashWeek12),6:0}  {l.Average(r => r.RatingEnd),5:0.00}  {l.Average(r => r.RepEnd),3:0}  {l.Average(r => r.DirtyShare) * 100,4:0}%  {l.Average(r => r.StockOutShare) * 100,6:0.0}%  {l.Average(r => r.SlowShare) * 100,3:0}%  {l.GroupBy(r => r.TopNote).OrderByDescending(x => x.Count()).First().Key} ({l.Average(r => r.TopNoteShare) * 100:0}%)");
         }
         Console.WriteLine();
         var bands = Evaluate(runs);
