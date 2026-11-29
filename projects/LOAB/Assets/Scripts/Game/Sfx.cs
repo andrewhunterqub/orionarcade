@@ -8,8 +8,9 @@ namespace Loab.Game
     {
         const int Rate = 22050;
         readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
-        AudioSource _one, _amb, _music;
-        float _ambTarget, _musicTarget;
+        AudioSource _one, _amb, _music, _roar, _weather, _street;
+        float _ambTarget, _musicTarget, _roarTarget, _weatherTarget, _streetTarget, _thunderAt = -1;
+        string _weatherId;
         string _musicId;
         readonly Dictionary<string, AudioClip> _musicClips = new Dictionary<string, AudioClip>();
         public bool Muted;
@@ -95,6 +96,89 @@ namespace Loab.Game
                 return brown * (0.7f + 0.3f * Mathf.Sin(t * 1.3f)) * 1.6f + clink;
             });
             _amb.Play();
+
+            // ---- Full soundscape (E14) -------------------------------------------------------
+            // A packed room: denser, brighter babble with swells of laughter and the odd shout.
+            _roar = Loop();
+            float lp1 = 0, lp2 = 0; var r2 = new System.Random(5);
+            _roar.clip = Make(5f, (t, i) =>
+            {
+                float w = (float)(r2.NextDouble() * 2 - 1);
+                lp1 += (w - lp1) * 0.12f; lp2 += (lp1 - lp2) * 0.12f;            // band-limited "voices"
+                float swell = 0.65f + 0.35f * Mathf.Sin(t * 0.9f) * Mathf.Sin(t * 2.3f + 1f);
+                float laugh = t > 2.1f && t < 2.9f ? 0.5f * Mathf.Max(0, Mathf.Sin(2 * Mathf.PI * 5f * t)) * Sin(t, 300 - 40 * t) * Env(t - 2.1f, 0.05f, 0.6f) : 0;
+                return (lp1 - lp2) * 5f * swell + laugh * 0.25f;
+            });
+            _roar.Play();
+            // Rain on the windows: hiss plus random drips.
+            _weather = Loop();
+            _clips["w_rain"] = Make(4f, (t, i) =>
+            {
+                float w = Noise(i); float hp = w - lp1; lp1 = w * 0.3f + lp1 * 0.7f;
+                float drip = (i * 7919 % 4409 < 90) ? Env((i * 7919 % 4409) / (float)Rate, 0.0005f, 0.01f) * Sin(t, 1800 + (i % 7) * 230) : 0;
+                return hp * 0.22f + drip * 0.3f;
+            });
+            // Wind: low noise breathing in slow gusts.
+            float wl = 0;
+            _clips["w_wind"] = Make(6f, (t, i) => { wl += (Noise(i) - wl) * 0.02f; float gust = 0.4f + 0.6f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * Mathf.PI / 3f)), 2); return wl * 3.2f * gust; });
+            // Storm: heavier rain and wind together.
+            float sl = 0;
+            _clips["w_storm"] = Make(6f, (t, i) => { float w = Noise(i); sl += (w - sl) * 0.03f; float hp = w - lp2; lp2 = w * 0.3f + lp2 * 0.7f; return hp * 0.3f + sl * 2.5f * (0.5f + 0.5f * Mathf.Sin(t * 1.05f)); });
+            _clips["thunder"] = Make(3f, (t, i) => { sl += (Noise(i) - sl) * 0.01f; return sl * 6f * Env(t, 0.08f, 2.4f) * (1f + 0.6f * Mathf.Sin(t * 9f)); });
+            // The street outside: a low traffic rumble and the odd bird or passing car.
+            _street = Loop();
+            float tl = 0;
+            _street.clip = Make(8f, (t, i) =>
+            {
+                tl += (Noise(i) - tl) * 0.008f;
+                float car = Mathf.Exp(-Mathf.Pow((t - 5f) / 0.9f, 2)) * 0.7f;
+                float bird = (t > 1.2f && t < 1.5f) || (t > 6.4f && t < 6.6f) ? 0.12f * Sin(t, 3400 + 900 * Mathf.Sin(t * 60f)) * Mathf.Max(0, Mathf.Sin(t * 70f)) : 0;
+                return tl * (3f + car * 6f) + bird;
+            });
+            _street.Play();
+            // Service one-shots: glasses, the pour, the door.
+            for (int k = 0; k < 3; k++) { float f = 2600 + k * 650; _clips["clink" + k] = Make(0.35f, (t, i) => Env(t, 0.001f, 0.12f) * 0.3f * (Sin(t, f) + 0.6f * Sin(t, f * 1.51f) + 0.3f * Sin(t, f * 2.32f))); }
+            float pl = 0;
+            _clips["pour"] = Make(1.2f, (t, i) => { pl += (Noise(i) - pl) * 0.25f; return pl * 0.5f * (t < 0.05f ? t / 0.05f : t > 1f ? (1.2f - t) / 0.2f : 1f) * (0.8f + 0.2f * Mathf.Sin(t * 40f)); });
+            _clips["door"] = Make(0.7f, (t, i) => t < 0.4f ? 0.2f * Env(t, 0.02f, 0.35f) * Sin(t, 420 + 160 * t) : 0.4f * Env(t - 0.4f, 0.002f, 0.12f) * (Sin(t, 90) + 0.3f * Noise(i)));
+        }
+
+        AudioSource Loop() { var a = gameObject.AddComponent<AudioSource>(); a.loop = true; a.volume = 0; return a; }
+
+        /// The crowd: a murmur for a few people, a roar when it's packed and lively (E14).
+        public void Crowd(int inside, float energy01)
+        {
+            float level = Mathf.Clamp01(Mathf.Sqrt(inside / 60f));
+            float roarMix = Mathf.Clamp01((inside - 20) / 70f + (energy01 - 0.5f) * 0.6f);
+            _ambTarget = Muted ? 0 : level * (1f - roarMix * 0.7f) * 0.35f;
+            _roarTarget = Muted ? 0 : level * roarMix * 0.3f;
+        }
+
+        /// Weather and the street outside. indoors: true when the doors are shut for service (muffled).
+        public void Outdoors(string weather, bool winter, bool indoors, bool on)
+        {
+            string id = weather == "Rain" ? "w_rain" : weather == "Storm" ? (winter ? "w_wind" : "w_storm") : winter || weather == "Cloudy" ? "w_wind" : null;
+            float level = id == null ? 0 : id == "w_wind" && weather != "Storm" ? 0.05f : weather == "Storm" ? 0.2f : 0.14f;
+            if (indoors) level *= 0.6f;
+            _weatherTarget = Muted || !on ? 0 : level;
+            if (id != null && id != _weatherId) { _weatherId = id; _weather.clip = _clips[id]; _weather.Play(); }
+            _streetTarget = Muted || !on ? 0 : indoors ? 0.04f : weather == "Storm" ? 0.05f : 0.12f;
+            if (on && !Muted && id == "w_storm")
+            {
+                if (_thunderAt < 0) _thunderAt = Time.unscaledTime + Random.Range(8f, 25f);
+                else if (Time.unscaledTime >= _thunderAt) { _one.PlayOneShot(_clips["thunder"], indoors ? 0.35f : 0.5f); _thunderAt = Time.unscaledTime + Random.Range(20f, 45f); }
+            }
+            else _thunderAt = -1;
+        }
+
+        float _lastClink;
+        /// A served drink: a glass clink (and, now and then, the sound of a pour), rate-limited.
+        public void Served(bool draught)
+        {
+            if (Muted || Time.unscaledTime - _lastClink < 0.18f) return;
+            _lastClink = Time.unscaledTime;
+            _one.PlayOneShot(_clips["clink" + Random.Range(0, 3)], Random.Range(0.08f, 0.16f));
+            if (draught && Random.value < 0.35f) _one.PlayOneShot(_clips["pour"], 0.12f);
         }
 
         static float Sin(float t, float f) => Mathf.Sin(2 * Mathf.PI * f * t);
@@ -119,7 +203,7 @@ namespace Loab.Game
             _one.PlayOneShot(c, volume);
         }
 
-        public void Ambience(float level) => _ambTarget = Muted ? 0 : Mathf.Clamp01(level) * 0.35f;
+        public void Ambience(float level) { _ambTarget = Muted ? 0 : Mathf.Clamp01(level) * 0.35f; _roarTarget = 0; }
 
         /// Background music in one of the bar's styles (task V1). level 0 fades it out.
         public void Music(string id, float level)
@@ -137,6 +221,9 @@ namespace Loab.Game
         {
             _amb.volume = Mathf.MoveTowards(_amb.volume, _ambTarget, Time.unscaledDeltaTime * 0.3f);
             _music.volume = Mathf.MoveTowards(_music.volume, _musicTarget, Time.unscaledDeltaTime * 0.15f);
+            _roar.volume = Mathf.MoveTowards(_roar.volume, _roarTarget, Time.unscaledDeltaTime * 0.2f);
+            _weather.volume = Mathf.MoveTowards(_weather.volume, _weatherTarget, Time.unscaledDeltaTime * 0.2f);
+            _street.volume = Mathf.MoveTowards(_street.volume, _streetTarget, Time.unscaledDeltaTime * 0.2f);
         }
 
         // ---- Music (task V1): a short loop per style, generated the first time it's needed ----------

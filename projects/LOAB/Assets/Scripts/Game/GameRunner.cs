@@ -340,6 +340,7 @@ namespace Loab.Game
             UpdateBlur();
             AutoQuality();
             if (G != null && G.Phase == Phase.Prep) Audio.Music(G.S.music, 0.12f); // a quiet preview while you plan
+            if (G != null) Audio.Outdoors(G.S.weather, G.S.Season == 1, G.Phase == Phase.Service, !Ui.TitleOpen && G.Phase != Phase.GameOver); // weather and the street (E14)
             Ui.Update();
         }
 
@@ -355,7 +356,10 @@ namespace Loab.Game
                 _tickAcc -= steps;
                 int before = svc.Messages.Count;
                 float takings = svc.Takings;
+                int served = svc.Served, arrivals = svc.Arrivals;
                 for (int i = 0; i < steps && !svc.Finished; i++) svc.Step();
+                if (svc.Served > served) Audio.Served(UnityEngine.Random.value < 0.6f);           // glass clinks follow the service (E14)
+                if (svc.Arrivals > arrivals && UnityEngine.Random.value < 0.5f) Audio.Play("door", 0.1f);
                 for (int i = before; i < svc.Messages.Count; i++) Ui.Toast(svc.Messages[i]);
                 foreach (var cue in svc.SoundCues) { Audio.Play(cue, 0.45f); if (cue == "goal") Audio.Play("cheer", 0.55f); }
                 svc.SoundCues.Clear();
@@ -363,7 +367,9 @@ namespace Loab.Game
                 _lastEventPhase = svc.EventPhase;
                 if (svc.Takings > takings && Time.frameCount % 3 == 0) Audio.Play("till", 0.25f);
             }
-            Audio.Ambience(svc.Inside / (float)Mathf.Max(1, svc.Capacity));
+            // The crowd: a murmur, or a roar when it's packed and lively (E14).
+            float energy = svc.V.Axes[Sim.Axis.Energy] / 100f + svc.RowdyNow * 0.08f + (svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && svc.Event.kind == Sim.EventKinds.Match ? 0.3f : 0f) - (svc.Candlelit ? 0.3f : 0f);
+            Audio.Crowd(svc.Inside, energy);
             // The bar's own music under the crowd, scaled by its volume setting (task V1). Bands and the match take over.
             bool liveAct = svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && (svc.Event.kind == Sim.EventKinds.LiveMusic || svc.Event.kind == Sim.EventKinds.Match);
             // A musical act plays its own genre, loud, over the room (stretch goal: live music you can hear).

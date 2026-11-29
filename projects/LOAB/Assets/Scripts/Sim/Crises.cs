@@ -33,6 +33,7 @@ namespace Loab.Sim
         public bool PowerOut => Crisis != null && Crisis.kind == "power" && !Crisis.over;
         public bool Candlelit => PowerOut && Crisis.choice == 0;
         public bool TapsOff => Crisis != null && Crisis.kind == "flood" && !Crisis.over;
+        public int RowdyNow { get { int n = 0; foreach (var c in Customers) if (c.Inside && c.rowdy) n++; return n; } }
         public bool InspectorHere => Crisis != null && Crisis.kind == "inspector" && !Crisis.over;
         /// While a crisis needs a decision the UI offers it; the headless sim just lets the default happen.
         public bool CrisisWaiting => Crisis != null && Crisis.Deciding;
