@@ -22,7 +22,7 @@ namespace Loab.Sim
         public static readonly uint[] Facades = { 0x1f3b2c, 0x1f3b5c, 0x2b2b2b, 0x7a1f2b, 0xE8E0CC, 0xB5532E, 0x6b4226, 0x3a6b6b, 0x4a1f3d, 0xC9A26B };
         public static readonly string[] FacadeNames = { "Racing green", "Navy", "Black", "Oxblood", "Cream", "Terracotta", "Mahogany", "Teal", "Plum", "Ochre" };
         public static readonly uint[] Doors = { 0x7a1f2b, 0x1f3b5c, 0x2b2b2b, 0xC9A26B, 0x2a9d8f, 0xE9C46A, 0x3D8A7A };
-        public static readonly string[] SignStyles = { "Hanging board", "Painted fascia", "Neon" };
+        public static readonly string[] SignStyles = { "Hanging board", "Gilt board", "Neon" };
         public static readonly string[] PlanterStyles = { "None", "Box hedges", "Flowers", "Olive trees" };
         public static readonly uint[] Neons = { 0xFF4FA3, 0x4CC9F0, 0xFFD166, 0x7CFF6B, 0xB388FF };
 
