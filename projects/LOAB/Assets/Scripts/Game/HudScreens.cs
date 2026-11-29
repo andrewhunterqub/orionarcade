@@ -200,10 +200,10 @@ namespace Loab.Game
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 
-        void FillBoard(VisualElement into, LoabBoard.Result r)
+        void FillBoard(VisualElement into, LoabBoard.Result r, bool afterScore = false)
         {
             into.Clear();
-            if (r.error != null) { into.Add(Lbl(r.error.Contains("permission") ? "The leaderboard isn't switched on yet (the arcade's database needs its new rules). Your score is above." : r.error, "card-sub")); return; }
+            if (r.error != null) { into.Add(Lbl(r.error.Contains("permission") ? "The leaderboard isn't switched on yet (the arcade's database needs its new rules)." + (afterScore ? " Your score is above." : "") : r.error, "card-sub")); return; }
             if (r.top.Count == 0) { into.Add(Lbl("No scores yet today. Be the first!", "card-sub")); return; }
             for (int i = 0; i < r.top.Count; i++)
             {
@@ -228,7 +228,7 @@ namespace Loab.Game
                 board.Clear(); board.Add(Lbl("Posting your score...", "card-sub"));
                 LoabBoard.Submit(DailyBoard, score, detail, r =>
                 {
-                    FillBoard(board, r);
+                    FillBoard(board, r, true);
                     if (r.error == null && r.best > score) board.Insert(0, Lbl($"Your best today is still {r.best:#,0}.", "card-sub"));
                     else if (r.error == null) _run.Audio.Play("coin", 0.5f);
                 });
@@ -238,7 +238,7 @@ namespace Loab.Game
             {
                 board.Add(Lbl("Sign in to the arcade to put your score on today's leaderboard.", "card-sub"));
                 board.Add(Row(Btn("Sign in", () => LoabBoard.SignIn(), "btn-small"), Btn("I've signed in: post it", () => { if (LoabBoard.SignedIn) Post(); else Flash("Not signed in yet"); }, "btn-small")));
-                LoabBoard.Fetch(DailyBoard, r => { if (!LoabBoard.SignedIn) { var keep = new List<VisualElement>(board.Children()); FillBoard(board, r); for (int i = keep.Count - 1; i >= 0; i--) board.Insert(0, keep[i]); } });
+                LoabBoard.Fetch(DailyBoard, r => { if (!LoabBoard.SignedIn) { var keep = new List<VisualElement>(board.Children()); FillBoard(board, r, true); for (int i = keep.Count - 1; i >= 0; i--) board.Insert(0, keep[i]); } });
             }
             c.Add(Lbl("TODAY'S LEADERBOARD", "section"));
             c.Add(board);
