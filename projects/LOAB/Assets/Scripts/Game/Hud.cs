@@ -126,7 +126,7 @@ namespace Loab.Game
         static Label Lbl(string text, params string[] cls)
         {
             var l = new Label(text);
-            foreach (var c in cls) l.AddToClassList(c);
+            foreach (var c in cls) if (!string.IsNullOrEmpty(c)) l.AddToClassList(c);
             return l;
         }
 

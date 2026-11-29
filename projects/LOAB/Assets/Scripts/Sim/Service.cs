@@ -357,6 +357,8 @@ namespace Loab.Sim
                 {
                     c.regular = r; c.name = r.name; c.mood += 6; c.patience *= 1.3f; c.Mark(Note.Regular);
                     r.visits++;
+                    var tale = Stories.OnVisit(S, this, r, R); // regulars with stories (S2)
+                    if (tale != null) Moments.Add(tale);
                     if (R.Chance(0.18 * r.loyalty))
                     {
                         friendsToBring = R.Range(1, 3);

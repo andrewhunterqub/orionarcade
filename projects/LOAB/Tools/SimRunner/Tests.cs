@@ -49,6 +49,7 @@ public static class Tests
         Test("outdoor seating: garden and rooftop customers walk out, sit, and come back in for drinks", OutdoorSeating);
         Test("more prestige builds: late licence, function room and rooms upstairs pay their way", MorePrestige);
         Test("live music you can hear: the act plays its genre and songs end in cheers or applause", LiveMusicSound);
+        Test("regulars with stories: arcs start, advance with visits, pay off once, and appear over a career", RegularStories);
         Test("second venue: gated, carries cash and recipes, district changes the crowd and rent, manager pays weekly", SecondVenue);
         foreach (int diff in new[] { 0, 1, 2 })
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
@@ -555,6 +556,30 @@ public static class Tests
         Assert(!fair.When(st), "freshers' fair outside the University Quarter");
         st.district = "campus"; Assert(fair.When(st), "no freshers' fair on campus in autumn");
         st.day = 28 + 3; Assert(!fair.When(st), "freshers' fair in winter");
+    }
+
+    static void RegularStories()
+    {
+        // Driven directly: one regular, many visits.
+        var g = Game.NewCareer(61, 1);
+        g.OpenDoors();
+        var svc = g.Svc;
+        var r = new Regular { uid = 999, name = "Ada Okoro", seg = 0, favDrink = "lager", visits = 10, loyalty = 0.5f };
+        g.S.regulars.Add(r);
+        var rng = new Rng(5);
+        var lines = new List<string>();
+        for (int i = 0; i < 200 && !r.storyDone; i++) { r.visits++; var t = Stories.OnVisit(g.S, svc, r, rng); if (t != null) lines.Add(t); }
+        Assert(r.storyDone && r.story == null, "the story never finished");
+        var def = Stories.All.Find(d => lines[0] == string.Format(d.Stages[0], r.name));
+        Assert(def != null && lines.Count == def.Stages.Length, $"{lines.Count} story lines for a {def?.Stages.Length}-stage arc");
+        Assert(lines[lines.Count - 1].Contains(def.PayoffText), "no payoff line");
+        Assert(r.loyalty == 1f && g.S.GetFlag("stories_done") == 1, "finale didn't stick");
+        // A finished regular doesn't start another.
+        for (int i = 0; i < 50; i++) Assert(Stories.OnVisit(g.S, svc, r, rng) == null, "a second story for the same regular");
+        // Over a real career, stories happen on their own.
+        var h = Game.NewCareer(62, 1);
+        for (int d = 0; d < 140 && PlayDay(h, true); d++) { }
+        Assert(h.S.regulars.Exists(x => x.story != null || x.storyDone), "no regular had a story in 20 weeks");
     }
 
     static void LiveMusicSound()

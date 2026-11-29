@@ -84,6 +84,10 @@ namespace Loab.Sim
         public int visits;
         public float loyalty; // 0..1
         public string lastVisitNote;
+        // Their story, if they have one (stretch goal S2): which arc, how far along, visits since the last step.
+        public string story;
+        public int storyStage, storyVisits;
+        public bool storyDone;
     }
 
     /// <summary>Lifetime numbers for the career stats card (task Y3). History only keeps 42 nights, so these count up.</summary>

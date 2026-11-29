@@ -748,8 +748,10 @@ namespace Loab.Game
                 var regs = Row(); regs.AddToClassList("wrap");
                 foreach (var r in s.regulars.Take(20))
                 {
-                    var chip = Lbl(r.name, "chip");
-                    chip.tooltip = $"{Content.Segments[r.seg].Name}, {r.visits} visits, drinks {Content.Drink(r.favDrink)?.Name}";
+                    var story = Stories.Get(r.story);
+                    var chip = Lbl(story != null ? $"{r.name}  ·  {story.Title} {r.storyStage + 1}/{story.Stages.Length}" : r.storyDone ? $"{r.name} ★" : r.name, "chip", story != null || r.storyDone ? "chip-good" : null);
+                    chip.tooltip = $"{Content.Segments[r.seg].Name}, {r.visits} visits, drinks {Content.Drink(r.favDrink)?.Name}"
+                        + (story != null ? $"\nNow: {string.Format(story.Stages[System.Math.Min(r.storyStage, story.Stages.Length - 1)], r.name)}" : r.storyDone ? "\nTheir story's been told, and they'll never drink anywhere else." : "");
                     regs.Add(chip);
                 }
                 p.Add(regs);
