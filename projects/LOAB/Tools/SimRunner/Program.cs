@@ -8,7 +8,7 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "balance") { Environment.Exit(Balance.Report(args.Length > 1 ? int.Parse(args[1]) : 84, args.Length > 2 ? int.Parse(args[2]) : 5)); return; }
+        if (args.Length > 0 && args[0] == "balance") { Environment.Exit(Balance.Report(args.Length > 1 ? int.Parse(args[1]) : 84, args.Length > 2 ? int.Parse(args[2]) : 10)); return; }
         if (args.Length > 0 && args[0] == "scencal")
         {
             // Scenario calibration (task Z4): play a scenario sensibly on several seeds and print how close it got.
