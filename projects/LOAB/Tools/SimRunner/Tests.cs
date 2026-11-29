@@ -62,6 +62,7 @@ public static class Tests
             Test($"scenario smoke: {sc.Id}", () => Invariants(Game.NewScenario(sc.Id, 5), Math.Min(sc.Days, 28), true));
         Test("sandbox smoke: 14 nights", () => Invariants(Game.NewSandbox(9), 14, true));
         Test("fuzz: random service actions don't break invariants", Fuzz);
+        Test("crises: each kind starts, resolves and reports (E7)", Crises);
 
         Console.WriteLine();
         foreach (var w in Warnings) Console.WriteLine("WARN  " + w);
@@ -972,17 +973,42 @@ public static class Tests
             {
                 if (tick % 37 != 0) return;
                 var svc = game.Svc;
-                switch (r.Next(5))
+                switch (r.Next(6))
                 {
                     case 0: svc.StartHappyHour(); break;
                     case 1: svc.CollectGlasses(); break;
                     case 2: svc.SetOwnerBehindBar(r.Next(2) == 0); break;
                     case 3: if (svc.Incidents.Count > 0) svc.ResolveIncident(svc.Incidents[r.Next(svc.Incidents.Count)].id); break;
                     case 4: svc.EmergencyDelivery(game.S.menu[r.Next(game.S.menu.Count)].id); break;
+                    case 5: svc.ChooseCrisis(r.Next(2)); break;
                 }
             });
             Check(g);
             if (!going) return;
         }
+    }
+
+    static void Crises()
+    {
+        foreach (var kind in new[] { "inspector", "flood", "power", "keg" })
+            for (int opt = -1; opt < 2; opt++)
+            {
+                var g = Game.NewCareer(77, 1);
+                for (int d = 0; d < 8; d++) PlayDay(g, true);
+                Service.ForceCrisis = kind;
+                Crisis seen = null; float cash0 = 0;
+                try
+                {
+                    PlayDay(g, true, (game, tick) =>
+                    {
+                        var svc = game.Svc;
+                        if (svc.Crisis != null && seen == null) { seen = svc.Crisis; cash0 = game.S.cash; if (opt >= 0) Assert(svc.ChooseCrisis(opt) == null, $"{kind}: option {opt} refused"); }
+                        if (svc.TapsOff) foreach (var m in game.S.menu) if (Service.IsKeg(Content.Drink(m.id))) Assert(!svc.InStock(m), "taps should be off");
+                    }, game => { Assert(seen != null, $"{kind}: crisis never started"); Assert(seen.over, $"{kind}/{opt}: crisis never ended"); Assert(seen.outcome != null, $"{kind}: no outcome"); });
+                }
+                finally { Service.ForceCrisis = null; }
+                Assert(g.S.history[g.S.history.Count - 1].moments.Exists(m => m == seen.outcome), $"{kind}: outcome missing from the report");
+                Check(g);
+            }
     }
 }

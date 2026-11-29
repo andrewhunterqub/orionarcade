@@ -100,6 +100,7 @@ namespace Loab.Game
             if (QaHook("prestige")) { g.S.garden = g.S.kitchen = g.S.rooftop = g.S.brewery = g.S.lateLicence = g.S.functionRoom = g.S.rooms = true; g.S.day = 3 * 28 + 3; g.S.weather = "Sunny"; g.Recompute(); } // visual check of the prestige builds
             if (QaHook("awards")) { g.S.day = 3 * 28 + 22; g.S.rating = 4.8f; g.S.reputation = 90; g.S.tags.AddRange(new[] { "Great Service", "Hidden Gem", "Best Comedy Night" }); g.S.pendingCard = "awards"; g.Recompute(); } // the ceremony, won
             if (QaHook("rush")) Sim.Service.RushQueueMin = 1; // rush hour offered as soon as anyone queues
+            foreach (var k in new[] { "inspector", "flood", "power", "keg" }) if (QaHook("crisis-" + k)) Sim.Service.ForceCrisis = k; // E7: a crisis an hour into every night
             if (QaHook("custom")) // the customisation options on show: a painted bar, zones and a frontage
             {
                 foreach (var it in g.S.items) if (Content.Item(it.id)?.Fn == ItemFn.BarCounter || it.id == "pub_table") it.tint = 0x1f3b5c;
@@ -367,7 +368,8 @@ namespace Loab.Game
             bool liveAct = svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && (svc.Event.kind == Sim.EventKinds.LiveMusic || svc.Event.kind == Sim.EventKinds.Match);
             // A musical act plays its own genre, loud, over the room (stretch goal: live music you can hear).
             var liveGenre = svc.LiveGenre;
-            if (liveGenre != null) Audio.Music(liveGenre, 0.55f + (svc.Event?.act?.quality ?? 50) / 100f * 0.4f);
+            if (svc.PowerOut) Audio.Music(svc.Candlelit ? "folk" : null, svc.Candlelit ? 0.4f : 0); // dead speakers; candles mean a guitar
+            else if (liveGenre != null) Audio.Music(liveGenre, 0.55f + (svc.Event?.act?.quality ?? 50) / 100f * 0.4f);
             else Audio.Music(G.S.music, liveAct ? 0.15f : 0.35f + G.S.volume / 100f * 0.65f);
             G.EndServiceIfDone();
             if (G.Phase == Phase.Report) { Audio.Ambience(0); Audio.Music(G.S.music, 0.2f); Audio.Play("till"); ClearInteraction(); Ui.OnReport(); }

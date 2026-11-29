@@ -16,7 +16,7 @@ namespace Loab.Sim
     /// One evening of trade, 18:00 to midnight, simulated at a fixed tick (0.1 game minutes).
     /// Pure logic: the Unity layer only reads this state and sends commands.
     /// </summary>
-    public sealed class Service
+    public sealed partial class Service
     {
         public const float Tick = 0.1f;
         public const float LastOrders = 330f, Close = 360f, HardEnd = 420f;
@@ -170,6 +170,7 @@ namespace Loab.Sim
             if (BarPoints.Count == 0) Say("There's no bar counter! Nobody can be served.", 2);
             if (s.staff.Find(m => m.role == Roles.Bartender) == null) Say("No bartenders on the rota. You'll have to serve everyone yourself.", 2);
             if (s.staff.Find(m => m.role == Roles.Bartender) == null) SetOwnerBehindBar(true);
+            PlanCrisis();
             if (s.difficulty == 2 && s.DayOfWeek >= 4 && s.DayOfWeek <= 5 && s.staff.Find(m => m.role == Roles.Door) == null)
                 Say("A weekend night with no door staff. The licensing officer won't like a rough one.", 2);
         }
@@ -183,7 +184,7 @@ namespace Loab.Sim
         public int Inside { get { int n = 0; foreach (var c in Customers) if (c.Inside) n++; return n; } }
         public bool HappyHour => T < HappyHourUntil || IsScheduledHappyHour();
         bool IsScheduledHappyHour() { if (S.happyHourStart < 0) return false; float h = 18 + T / 60f; return h >= S.happyHourStart && h < S.happyHourStart + 1; }
-        public float Price(MenuEntry m) => HappyHour ? m.price * (1f - S.happyHourDiscount / 100f) : m.price;
+        public float Price(MenuEntry m) => (HappyHour ? m.price * (1f - S.happyHourDiscount / 100f) : m.price) * (T < _swapUntil ? 0.75f : 1f);
 
         /// Below this cleanliness, customers start to notice the mess.
         public const float GrimeThreshold = 45f;
@@ -223,6 +224,7 @@ namespace Loab.Sim
 
             SpawnArrivals();
             UpdateEvent();
+            UpdateCrisis();
             for (int i = _washing.Count - 1; i >= 0; i--)
                 if (_washing[i].t <= T) { CleanGlasses += _washing[i].n; _washing.RemoveAt(i); }
             for (int i = _deliveries.Count - 1; i >= 0; i--)
@@ -528,7 +530,7 @@ namespace Loab.Sim
         {
             float left = c.budget - c.spent;
             foreach (var m in S.menu)
-                if (m.onMenu && m.stock > 0 && Price(m) <= left) return true;
+                if (m.onMenu && InStock(m) && Price(m) <= left) return true;
             return false;
         }
 
@@ -958,6 +960,7 @@ namespace Loab.Sim
 
             if (c.regular != null) target += 5;
             if (_busker) target += 4;
+            target += CrisisMood(c, like);
             if (S.GetFlag("dog") == 1) { target += 3; if (R.Chance(0.008)) { c.Mark(Note.Dog); Think(c, "Is that a dog? Best bar ever."); } }
             foreach (var a in Staff) if (a.present && a.m != null && a.m.HasTrait("life_soul")) { target += 3; break; }
             if (HappyHour && d.PriceSensitivity > 0.5f) { target += 4; c.Mark(Note.HappyHour); }
@@ -1083,15 +1086,15 @@ namespace Loab.Sim
             if (first >= 0)
             {
                 var fm = S.Menu(options[first].Id);
-                if (fm.stock <= 0) { wantedButOut = true; fm.missedTonight++; }
+                if (!InStock(fm)) { wantedButOut = true; fm.missedTonight++; }
                 else if (Price(fm) > left) wantedButPricey = true;
             }
             for (int i = options.Count - 1; i >= 0; i--)
             {
                 var om = S.Menu(options[i].Id);
-                if (om.stock <= 0 || Price(om) > left) { options.RemoveAt(i); weights.RemoveAt(i); }
+                if (!InStock(om) || Price(om) > left) { options.RemoveAt(i); weights.RemoveAt(i); }
             }
-            if (wantedButOut) c.Mark(Note.OutOfStock);
+            if (wantedButOut && T >= _swapUntil) c.Mark(Note.OutOfStock);
             int idx = R.WeightedIndex(weights);
             if (idx < 0)
             {
@@ -1099,7 +1102,7 @@ namespace Loab.Sim
                 return null;
             }
             // If their first choice was out of stock they take something else, grumbling.
-            if (wantedButOut && R.Chance(0.5)) { c.mood -= 4; }
+            if (wantedButOut && T >= _swapUntil && R.Chance(0.5)) { c.mood -= 4; }
             return options[idx];
         }
 
@@ -1113,6 +1116,7 @@ namespace Loab.Sim
             if (m.HasTrait("gossip")) f *= 1.1f;
             int q = 0; foreach (var bp in BarPoints) q += bp.queue.Count;
             if (q > 6 && !m.HasTrait("calm")) f *= 1.15f;
+            f *= CrisisSlowdown;
             float fatigue = T / 360f * (1.2f - m.stamina * 0.04f) * (Economy.Heatwave(S) ? 1.4f : 1f)
                             * (m.HasTrait("workhorse") ? 1f : 1f + Math.Max(0, m.streak - 5) * 0.12f) // worn out after too many nights in a row
                             * (m.HasTrait("night_owl") ? 0.4f : 1f);
@@ -1223,7 +1227,7 @@ namespace Loab.Sim
             if (c == null || c.state != CState.Ordering) return;
             c.barPoint = -1;
             var m = S.Menu(c.drink.Id);
-            if (m == null || m.stock <= 0)
+            if (m == null || !InStock(m))
             {
                 c.drink = null;
                 _washing.Add((T, 1)); // unused glass goes back on the shelf
@@ -1703,7 +1707,7 @@ namespace Loab.Sim
         public List<DrinkDef> RushChoices(DrinkDef right, int seed)
         {
             var pool = new List<DrinkDef>();
-            foreach (var m in S.menu) { var dd = Content.Drink(m.id); if (m.onMenu && m.stock > 0 && dd != null && dd.Id != right.Id) pool.Add(dd); }
+            foreach (var m in S.menu) { var dd = Content.Drink(m.id); if (m.onMenu && InStock(m) && dd != null && dd.Id != right.Id) pool.Add(dd); }
             var rng = new Rng((ulong)(seed * 7919 + 13));
             var picks = new List<DrinkDef> { right };
             while (picks.Count < 4 && pool.Count > 0) { int i = rng.Range(0, pool.Count); picks.Add(pool[i]); pool.RemoveAt(i); }

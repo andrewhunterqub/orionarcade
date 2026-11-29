@@ -273,6 +273,9 @@ namespace Loab.Game
             _rushPanel = El("panel", "rush");
             _rushPanel.style.display = DisplayStyle.None;
             _root.Add(_rushPanel);
+            _crisisPanel = El("panel", "crisis");
+            _crisisPanel.style.display = DisplayStyle.None;
+            _root.Add(_crisisPanel);
 
             _feed = El("feed");
             _feed.pickingMode = PickingMode.Ignore;
@@ -473,6 +476,7 @@ namespace Loab.Game
                 if (svc.RushAvailable) _rushOfferUntil = Time.unscaledTime + 20f; // keep the offer up a while, so it doesn't flicker as the queue moves
                 _rushBtn.style.display = !rushing && !svc.Finished && Time.unscaledTime < _rushOfferUntil ? DisplayStyle.Flex : DisplayStyle.None;
                 UpdateRush(svc);
+                UpdateCrisis(svc);
                 UpdateInspector(svc);
                 UpdateBadges(svc);
             }
@@ -587,6 +591,48 @@ namespace Loab.Game
         {
             float s = Application.isMobilePlatform && !tall ? 1.6f : 1f; // phones fit to height (task Z6), so a bit more to keep the same size
             return largeText ? s * 1.18f : s;
+        }
+
+        // ---- Live crises (E7): a choice card mid-service, then a status line until it's over ----
+        VisualElement _crisisPanel; Sim.Crisis _crisisShown; int _crisisState = -1;
+
+        void UpdateCrisis(Sim.Service svc)
+        {
+            var c = svc.Crisis;
+            if (c == null || c.over || svc.Finished) { if (_crisisPanel.style.display == DisplayStyle.Flex) _crisisPanel.style.display = DisplayStyle.None; _crisisShown = null; return; }
+            int state = c.Deciding ? 0 : 1;
+            if (_crisisShown != c) { _run.SpeedMult = 1; _run.Audio.Play("error", 0.3f); } // slow down so there's time to decide
+            if (_crisisShown != c || _crisisState != state)
+            {
+                _crisisShown = c; _crisisState = state;
+                _crisisPanel.Clear();
+                _crisisPanel.style.display = DisplayStyle.Flex;
+                _crisisPanel.EnableInClassList("crisis-compact", state == 1);
+                var t = Lbl(c.title.ToUpperInvariant(), "section"); t.name = "crisis-timer"; _crisisPanel.Add(t);
+                if (state == 0)
+                {
+                    _crisisPanel.Add(Lbl(c.text, "body"));
+                    var row = Row();
+                    for (int i = 0; i < c.options.Length; i++)
+                    {
+                        int opt = i;
+                        var b = Btn("", () => { var e = G.Svc?.ChooseCrisis(opt); if (e != null) { Flash(e); _run.Audio.Play("error", 0.4f); } else _run.Audio.Play("click"); }, "option", "crisis-choice");
+                        b.tooltip = c.details[i];
+                        b.Add(Lbl(c.options[i], "option-label"));
+                        b.Add(Lbl(c.details[i], "option-detail"));
+                        if (i == 0) b.AddToClassList("btn-primary");
+                        row.Add(b);
+                    }
+                    _crisisPanel.Add(row);
+                }
+            }
+            var timer = _crisisPanel.Q<Label>("crisis-timer");
+            if (timer == null) return;
+            if (state == 0) timer.text = $"{c.title.ToUpperInvariant()}   decide in {Mathf.Max(0, c.decideBy - svc.T):0} min";
+            else if (c.fixedAt >= 0) timer.text = c.kind == "inspector" ? $"Inspector looking round: {Mathf.Max(0, c.fixedAt - svc.T):0} min left. Clear spills, glasses and troublemakers!"
+                : c.kind == "power" ? (svc.Candlelit ? $"Candlelit acoustic set: lights back in about {Mathf.Max(0, c.fixedAt - svc.T):0} min" : $"In the dark: lights back in about {Mathf.Max(0, c.fixedAt - svc.T):0} min")
+                : c.kind == "flood" ? $"Cellar flooded, taps off: back in about {Mathf.Max(0, c.fixedAt - svc.T):0} min"
+                : c.choice == 1 ? "Bottles at a quarter off until the final whistle" : $"Replacement keg arriving in about {Mathf.Max(0, c.fixedAt - svc.T):0} min";
         }
 
         // ---- Hands-on rush hour (stretch goal S5) ----

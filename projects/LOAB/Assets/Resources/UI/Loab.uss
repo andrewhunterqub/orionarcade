@@ -188,6 +188,11 @@
 .ar-wide .mentor { left: 30%; }
 /* Hands-on rush hour (stretch goal S5): the pouring panel sits above the action buttons. */
 .rush { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; width: 460px; padding: 10px; align-items: center; border-color: rgb(255, 209, 102); border-width: 2px; }
+.crisis { position: absolute; left: 50%; top: 64px; translate: -50% 0; width: 560px; padding: 12px; align-items: center; border-color: rgb(255, 107, 107); border-width: 2px; }
+.crisis .body { white-space: normal; -unity-text-align: middle-center; margin-bottom: 6px; }
+.crisis-choice { width: 250px; min-height: 64px; margin: 4px; white-space: normal; flex-direction: column; justify-content: center; }
+.crisis-choice .option-detail { white-space: normal; font-size: 12px; }
+.crisis-compact { width: auto; max-width: 620px; padding: 6px 12px; border-width: 1px; }
 .rush-choice { min-width: 100px; height: 44px; font-size: 14px; margin: 4px; }
 .goal-label { font-size: 11px; color: rgb(255, 190, 110); -unity-font-style: bold; letter-spacing: 1px; }
 .goal-text { font-size: 13px; white-space: normal; }

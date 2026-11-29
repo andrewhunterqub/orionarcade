@@ -970,11 +970,8 @@ namespace Loab.Sim
                     }
                 }
                 // Inspections & critic
-                if (S.GetFlag("inspector") == S.day + 1)
-                {
-                    if (svc.CleanlinessNow < 55 || svc.RowdyCount >= 3) { S.cash -= 300; fines += 300; rec.moments.Add("The licensing inspector was NOT impressed. £300 fine."); S.reputation -= 3; }
-                    else { rec.moments.Add("The inspector left happy. Clean bill of health."); S.reputation += 1.5f; }
-                }
+                // Live crises (E7): the inspector, floods, power cuts and burst kegs are played out in Service.
+                fines += svc.CrisisSpend; S.reputation += svc.CrisisRep;
                 if (S.GetFlag("critic") == S.day + 1)
                 {
                     int stars = rec.satisfaction >= 70 ? 5 : rec.satisfaction >= 60 ? 4 : rec.satisfaction >= 48 ? 3 : 2;

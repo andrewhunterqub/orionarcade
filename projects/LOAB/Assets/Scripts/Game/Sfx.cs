@@ -67,6 +67,10 @@ namespace Loab.Game
             });
             // Quiz chime: a soft two-note ding-dong.
             _clips["chime"] = Make(1.0f, (t, i) => (t < 0.45f ? Env(t, 0.003f, 0.5f) * Sin(t, 1047) : Env(t - 0.45f, 0.003f, 0.5f) * Sin(t, 784)) * 0.32f);
+            // Power cut: a mains hum that sags and dies, then a thunk.
+            _clips["powercut"] = Make(1.1f, (t, i) => t < 0.8f ? Env(t, 0.01f, 0.9f) * 0.28f * (Sin(t, 100f - 60f * t) + 0.5f * Sin(t, 200f - 120f * t)) : Env(t - 0.8f, 0.002f, 0.25f) * 0.35f * Sin(t, 55f));
+            // Splash: a burst of filtered noise that drains away.
+            _clips["splash"] = Make(0.9f, (t, i) => Env(t, 0.01f, 0.8f) * 0.25f * Noise(i) * (0.6f + 0.4f * Mathf.Sin(t * 60f)));
             // Guitar riff: three plucked notes with decaying harmonics.
             _clips["riff"] = Make(1.0f, (t, i) =>
             {

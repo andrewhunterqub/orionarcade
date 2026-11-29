@@ -24,6 +24,7 @@ namespace Loab.Game
         readonly List<CharView> _pool = new List<CharView>();
         readonly List<Light> _lights = new List<Light>();
         Light _sun;
+        float _power = 1f;
         string _floorKey, _wallKey;
         public static Vector3 SignPos(GameState s) => new Vector3(s.doorX + 0.85f, 2.35f, -0.82f);
         GameObject _ghost, _selectFrame;
@@ -680,6 +681,11 @@ namespace Loab.Game
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             var dayAmb = new Color(0.66f, 0.68f, 0.72f) * (0.92f + 0.16f * L);
             var nightAmb = Color.Lerp(new Color(0.25f, 0.19f, 0.17f), new Color(0.44f, 0.35f, 0.29f), L);
+            // Power cut (E7): the lights die; candles give a low warm flicker.
+            var csvc = service ? _g.Svc : null;
+            float powerTarget = csvc != null && csvc.PowerOut ? (csvc.Candlelit ? 0.4f : 0.12f) : 1f;
+            _power = Mathf.MoveTowards(_power, powerTarget, Time.unscaledDeltaTime * (powerTarget < _power ? 6f : 1.2f));
+            if (_power < 0.999f) nightAmb = Color.Lerp(nightAmb * 0.45f, nightAmb, _power);
             RenderSettings.ambientLight = Color.Lerp(dayAmb, nightAmb, n);
             _sun.intensity = Mathf.Lerp(1.05f, 0.16f, n);
             _sun.color = Color.Lerp(new Color(1f, 0.98f, 0.95f), new Color(0.55f, 0.65f, 0.95f), n);
@@ -695,10 +701,11 @@ namespace Loab.Game
                 var l = _practical[i];
                 bool on = service && since > 0.4f + i * 0.3f;
                 float target = on ? (1.1f + 0.9f * L) * l.bounceIntensity * 1.7f : 0f;
-                l.intensity = Mathf.MoveTowards(l.intensity, target, Time.unscaledDeltaTime * 3f);
+                if (_power < 0.999f) target *= _power * (csvc != null && csvc.Candlelit ? 0.85f + 0.15f * Mathf.PerlinNoise(Time.unscaledTime * 3f, i) : 1f);
+                l.intensity = Mathf.MoveTowards(l.intensity, target, Time.unscaledDeltaTime * (_power < 0.5f ? 12f : 3f));
             }
             if (_practicalLamp != null) _practicalLamp.intensity = Mathf.Lerp(0f, 1.5f, n);
-            foreach (var gl in _lights) if (gl != null) gl.intensity = Mathf.Lerp(0.5f, 1.4f, n);
+            foreach (var gl in _lights) if (gl != null) gl.intensity = Mathf.Lerp(0.5f, 1.4f, n) * Mathf.Lerp(0.1f, 1f, _power);
         }
 
         // =====================================================================================
