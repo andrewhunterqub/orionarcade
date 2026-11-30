@@ -173,7 +173,7 @@ namespace Cafe.Game
             if (_tab != null && (_dirty || Time.unscaledTime > _nextRefresh) && !_run.Placing) { _dirty = false; _nextRefresh = Time.unscaledTime + 1f; ShowTab(_tab); }
         }
 
-        static string Stars(float r) { int full = Mathf.Clamp(Mathf.RoundToInt(r), 0, 5); return new string('★', full) + new string('☆', 5 - full); }
+        static string Stars(float r) { int full = Mathf.Clamp(Mathf.RoundToInt(r), 0, 5); return new string('★', full) + (full < 5 ? "<color=#5a4a3a>" + new string('★', 5 - full) + "</color>" : ""); }
 
         public void Flash(string text, bool good = false)
         {
@@ -425,7 +425,7 @@ namespace Cafe.Game
         {
             var m = Modal("Morning!", "It's 6:30 and the shutters are still down. Robin, your barista, is warming up the machine.\n\n" +
                 "Get the place ready on the tabs on the left: furniture on Build, prices on Menu, people on Staff. When you're ready, open the doors. Commuters come early and want it fast; remote workers, parents and shoppers come later and want somewhere to sit.\n\n" +
-                "Tip: a counter assistant to take orders frees your barista to make drinks.");
+                "Tips: a counter assistant to take orders frees your barista to make drinks, and a pastry cabinet (Build, Displays) lets you sell the bakes people keep asking for.");
             m.Add(Btn("Let's go", () => CloseOverlay(), "btn-primary", "option"));
         }
 

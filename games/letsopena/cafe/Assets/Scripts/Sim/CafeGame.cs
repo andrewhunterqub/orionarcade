@@ -62,7 +62,7 @@ namespace Cafe.Sim
             // A tired café: a counter, one machine, a few tables and the toilets.
             void Put(string id, int x, int y, int rot = 0) => s.items.Add(new PlacedItem { uid = s.nextUid++, id = id, x = x, y = y, rot = rot });
             Put("counter", 4, 6, 0);
-            Put("espresso", 5, 7, 2);
+            Put("espresso", 5, 8, 0);
             Put("toilets", 10, 7, 0);
             Put("table4", 1, 1);
             Put("table2", 8, 1);

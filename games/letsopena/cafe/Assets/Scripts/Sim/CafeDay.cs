@@ -380,12 +380,22 @@ namespace Cafe.Sim
                     j.left *= 1.3f - w.m.skill / 40f;
                     if (j.station == 0) busy++;
                     w.doing = "Making a " + CafeContent.Product(j.product).Name.ToLowerInvariant();
+                    // Step up to a machine (or the kitchen corner) while making it.
+                    var at = _s.items.FindAll(i => j.station == 0 ? i.id == "espresso" : i.id == "toaster");
+                    if (at.Count > 0)
+                    {
+                        var it = at[(busy + w.m.uid) % at.Count];
+                        var f = Layout.Facing(it.rot);
+                        Layout.Size(Catalog.Item(it.id), it.rot, out int iw, out int ih);
+                        w.tx = it.x + (iw - 1) / 2f + f.x * 0.9f; w.ty = it.y + (ih - 1) / 2f + f.y * 0.9f;
+                    }
                 }
                 w.job.left -= dt;
                 if (w.job.left > 0) continue;
                 var g = w.job.g;
                 if (w.job.station == 0) busy--;
                 w.job = null; w.doing = "";
+                StaffHome(w, Workers.IndexOf(w));
                 g.pending--;
                 if (g.pending <= 0) Collected(g);
             }
