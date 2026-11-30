@@ -1,0 +1,35 @@
+name: Café WebGL build
+
+# Let's Open A Café! (games/letsopena/cafe). Rebuilds when the café or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/cafe/Assets/**"
+      - "games/letsopena/cafe/Packages/**"
+      - "games/letsopena/cafe/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/cafe-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: cafe-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: cafe
+      slug: cafe
+      method: CafeBuild.BuildWebGL
+      title: "Let's Open A Café!"
+      description: "Early access. Take on a tired high-street café and turn it into the place everyone wants their morning coffee."
+      tags: "early-access,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

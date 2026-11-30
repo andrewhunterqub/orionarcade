@@ -5,9 +5,9 @@ name: LOAB checks
 on:
   push:
     branches: [main]
-    paths: ["games/letsopena/bar/**", "games/letsopena/engine/**", ".github/workflows/loab-ci.yml"]
+    paths: ["games/letsopena/**", ".github/workflows/loab-ci.yml"]
   pull_request:
-    paths: ["games/letsopena/bar/**", "games/letsopena/engine/**", ".github/workflows/loab-ci.yml"]
+    paths: ["games/letsopena/**", ".github/workflows/loab-ci.yml"]
   workflow_dispatch:
 
 permissions:
@@ -16,13 +16,12 @@ permissions:
 jobs:
   sim-and-compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
-            games/letsopena/bar
-            games/letsopena/engine
+            games/letsopena
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
@@ -32,3 +31,7 @@ jobs:
         run: dotnet build games/letsopena/bar/Tools/UnityCheck -nologo
       - name: Engine compile check (on its own, as Unity builds it)
         run: dotnet build "games/letsopena/engine/Tools~/EngineCheck" -nologo
+      - name: Café simulation tests
+        run: dotnet run -c Release --project games/letsopena/cafe/Tools/SimRunner -- test
+      - name: Café script compile check
+        run: dotnet build games/letsopena/cafe/Tools/UnityCheck -nologo

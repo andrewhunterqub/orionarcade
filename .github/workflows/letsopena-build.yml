@@ -1,0 +1,120 @@
+name: Let's Open A... game build (reusable)
+
+# Builds one game of the Let's Open A... series for WebGL with Unity (GameCI), commits the build to
+# site/games/<slug>, registers it in games.json and starts the Pages deploy. Each game has a short caller
+# workflow (e.g. cafe-build.yml) with its own path filters. See games/letsopena/SERIES_DESIGN.md, task E15.
+# The bar still uses loab-build.yml (it moves onto this one later).
+#
+# The game's build method must write to ../../../site/games/<slug> and produce Build/<slug>.*
+on:
+  workflow_call:
+    inputs:
+      game:   { required: true, type: string }   # folder under games/letsopena, e.g. cafe
+      slug:   { required: true, type: string }   # arcade slug, e.g. cafe
+      method: { required: true, type: string }   # e.g. CafeBuild.BuildWebGL
+      title:  { required: true, type: string }
+      description: { required: false, type: string, default: "" }
+      tags:   { required: false, type: string, default: "" }
+      controls: { required: false, type: string, default: "" }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PROJECT: games/letsopena/${{ inputs.game }}
+      SLUG: ${{ inputs.slug }}
+    steps:
+      - name: Check secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT }}/Library
+          key: ${{ inputs.slug }}-library-webgl-${{ hashFiles(format('{0}/Packages/**', env.PROJECT), format('{0}/ProjectSettings/**', env.PROJECT), 'games/letsopena/engine/package.json') }}
+          restore-keys: ${{ inputs.slug }}-library-webgl-
+
+      - name: Build WebGL
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT }}
+          targetPlatform: WebGL
+          unityVersion: 6000.2.9f1
+          buildMethod: ${{ inputs.method }}
+          allowDirtyBuild: true
+
+      - name: Check build output
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "site/games/$SLUG" "$PROJECT" || true
+          ls -la "site/games/$SLUG/Build"
+          for f in "$SLUG.loader.js" "$SLUG.framework.js.unityweb" "$SLUG.data.unityweb" "$SLUG.wasm.unityweb"; do
+            [ -s "site/games/$SLUG/Build/$f" ] || { echo "::error::Build is missing $f"; exit 1; }
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update manifest and validate
+        env:
+          TITLE: ${{ inputs.title }}
+          DESC: ${{ inputs.description }}
+          TAGS: ${{ inputs.tags }}
+          CONTROLS: ${{ inputs.controls }}
+        run: |
+          args=(--title "$TITLE")
+          [ -n "$DESC" ] && args+=(--description "$DESC")
+          [ -n "$TAGS" ] && args+=(--tags "$TAGS")
+          [ -n "$CONTROLS" ] && args+=(--controls "$CONTROLS")
+          npm run -s add-game -- "$SLUG" "${args[@]}"
+          npm run -s check
+
+      - name: Commit the build to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "site/games/$SLUG" site/games/games.json
+          if git diff --cached --quiet; then echo "Build unchanged; nothing to commit."; echo "CHANGED=0" >> "$GITHUB_ENV"; exit 0; fi
+          git commit -m "$SLUG: WebGL build from ${GITHUB_SHA::7}"
+          pushed=0
+          for i in 1 2 3 4 5 6; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && { pushed=1; break; }
+            echo "Push failed, retrying ($i)"; sleep $((i * 10))
+          done
+          [ "$pushed" = 1 ] || { echo "::error::Couldn't push the build to main"; exit 1; }
+          echo "CHANGED=1" >> "$GITHUB_ENV"
+
+      - name: Deploy the arcade
+        if: env.CHANGED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
