@@ -23,16 +23,14 @@ namespace Hotel.Sim
 
     /// The hotel game: rates, rooms and staff; a day of check-outs, housekeeping and check-ins; the night's
     /// takings (series tasks H1-H8).
-    public sealed class HotelGame
+    public sealed class HotelGame : PremisesGame
     {
         static HotelGame() { HotelPack.Ensure(); }
 
         public HotelState S;
-        public Layout L;
         public Phase Phase;
         public HotelDay Day;
         public HotelRecord LastDay;
-        public Rng R;
         public const float Rent = 180f;
 
         public static readonly List<Goal> Goals = new List<Goal>
@@ -46,13 +44,37 @@ namespace Hotel.Sim
         };
         public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
 
-        public HotelGame(HotelState s)
+        public HotelGame(HotelState s) : base(s)
         {
             S = s;
-            R = new Rng(s.seed + (ulong)s.day * 7919UL);
-            L = new Layout(S);
             Phase = Phase.Prep;
             if (S.applicants.Count == 0) Applicants();
+        }
+
+        // ---- This game's side of the shared rules (engine PremisesGame) ----
+        protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
+        protected override int[] ApplicantRoles => new[] { Roles.Reception, Roles.Housekeeper, Roles.Porter, Roles.Cook, Roles.Housekeeper };
+        protected override string[] FirstNames => HotelContent.FirstNames;
+        protected override uint Uniform => 0x1f3b5c;
+        protected override float WageBase => 50f;
+        protected override float WageStep => 2.4f;
+        protected override int MaxStaff => 12;
+        protected override string TooManyStaff => "That's enough staff for a hotel this size";
+        protected override string CantSell(PlacedItem it)
+        {
+            if (it.id == "desk" && Last(it)) return "You need a reception desk";
+            if (S.stays.Exists(st => st.room == it.uid)) return "There are guests in that room";
+            return null;
+        }
+        protected override string CantFire(StaffMember m)
+        {
+            if (m.role == Roles.Reception && OnlyOne(m)) return "Someone has to run reception";
+            return null;
+        }
+        protected override string CantMove(PlacedItem it)
+        {
+            if (S.stays.Exists(st => st.room == it.uid)) return "There are guests in that room";
+            return null;
         }
 
         public static HotelGame NewCareer(ulong seed, int difficulty = 1)
@@ -79,107 +101,11 @@ namespace Hotel.Sim
         //  Building
         // =====================================================================================
 
-        public bool Unlocked(ItemDef d) => d.UnlockRep <= S.day;
-
-        public string Place(string id, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var d = Catalog.Item(id);
-            if (d == null) return "Unknown item";
-            if (!Unlocked(d)) return $"Available from day {d.UnlockRep + 1}";
-            if (S.cash < d.Cost) return "Not enough cash";
-            var err = L.CanPlace(id, x, y, rot);
-            if (err != null) return err;
-            S.cash -= d.Cost;
-            S.items.Add(new PlacedItem { uid = S.nextUid++, id = id, x = x, y = y, rot = rot });
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string Move(int uid, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            if (S.stays.Exists(st => st.room == uid)) return "There are guests in that room";
-            var err = L.CanPlace(it.id, x, y, rot, uid);
-            if (err != null) return err;
-            it.x = x; it.y = y; it.rot = rot;
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public int SellValue(PlacedItem it) => (int)Math.Round(Catalog.Item(it.id).Cost * 0.5f * (1f - it.wear / 200f));
-
-        public string Sell(int uid)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            if (it.id == "desk" && S.items.FindAll(i => i.id == "desk").Count == 1) return "You need a reception desk";
-            if (S.stays.Exists(st => st.room == uid)) return "There are guests in that room";
-            S.cash += SellValue(it);
-            S.items.Remove(it);
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string SetFloor(string id) => Finish(id, true);
-        public string SetWall(string id) => Finish(id, false);
-        string Finish(string id, bool floor)
-        {
-            var st = (floor ? Catalog.Floors : Catalog.Walls).Find(f => f.Id == id);
-            if (st == null) return "Unknown finish";
-            if ((floor ? S.floor : S.wall) == id) return null;
-            if (S.cash < st.Cost) return "Not enough cash";
-            S.cash -= st.Cost;
-            if (floor) S.floor = id; else S.wall = id;
-            return null;
-        }
 
         // =====================================================================================
         //  Staff
         // =====================================================================================
 
-        public StaffMember MakeStaff(int role, int skill)
-        {
-            var m = new StaffMember
-            {
-                uid = S.nextUid++, role = role,
-                name = HotelContent.FirstNames[R.Range(0, HotelContent.FirstNames.Length)],
-                skill = skill, speed = skill, charm = R.Range(4, 17), stamina = R.Range(6, 17), morale = 75,
-                shirt = 0x1f3b5c, skin = R.Pick(new uint[] { 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac }), hair = R.Pick(new uint[] { 0x2b1d14, 0x6b4226, 0xd9b26b, 0x1a1a1a, 0xa0522d }),
-            };
-            m.wage = (int)Math.Round((50 + skill * 2.4f) * Catalog.Role(role).WageMult);
-            return m;
-        }
-
-        void Applicants()
-        {
-            S.applicants.Clear();
-            int[] roles = { Roles.Reception, Roles.Housekeeper, Roles.Porter, Roles.Cook, Roles.Housekeeper };
-            for (int i = 0; i < 4; i++) S.applicants.Add(MakeStaff(roles[R.Range(0, roles.Length)], R.Range(4, 17)));
-        }
-
-        public string Hire(int uid)
-        {
-            var a = S.applicants.Find(x => x.uid == uid);
-            if (a == null) return "They've taken another job";
-            if (S.staff.Count >= 12) return "That's enough staff for a hotel this size";
-            S.applicants.Remove(a); S.staff.Add(a);
-            return null;
-        }
-
-        public string Fire(int uid)
-        {
-            var m = S.Staff(uid);
-            if (m == null) return "Gone";
-            if (m.role == Roles.Reception && S.staff.FindAll(x => x.role == Roles.Reception).Count == 1) return "Someone has to run reception";
-            S.staff.Remove(m);
-            return null;
-        }
-
-        public float WagesPerDay() { float w = 0; foreach (var m in S.staff) w += m.wage; return w; }
 
         // =====================================================================================
         //  The day
@@ -223,14 +149,7 @@ namespace Hotel.Sim
             rec.cleaning += energy;
             rec.profit = rec.roomTakings + rec.breakfastTakings - rec.cleaning - rec.wages - rec.rent;
             S.cash += rec.profit;
-            foreach (var rv in rec.reviews)
-            {
-                S.reviews.Add(rv);
-                int n = Math.Min(60, S.reviewCount);
-                S.rating = (S.rating * n + rv.stars) / (n + 1);
-                S.reviewCount++;
-            }
-            if (S.reviews.Count > 60) S.reviews.RemoveRange(0, S.reviews.Count - 60);
+            AddReviews(rec.reviews);
             S.reputation = Math.Max(0, Math.Min(100, S.reputation + (rec.satisfaction - 55f) / 12f));
             S.guestsTotal += rec.arrivals; S.takingsTotal += rec.roomTakings + rec.breakfastTakings;
             if (rec.turnedAway > 3 && rec.roomsSold >= rec.rooms) rec.moments.Add($"Full tonight: {rec.turnedAway} enquiries turned away. Time for more rooms, or a higher rate?");
@@ -257,7 +176,7 @@ namespace Hotel.Sim
         {
             if (Phase != Phase.Report) return;
             S.day++;
-            R = new Rng(S.seed + (ulong)S.day * 7919UL);
+            Reseed();
             Phase = Phase.Prep;
             Day = null;
             NewWeather();
@@ -265,15 +184,6 @@ namespace Hotel.Sim
             if (S.day == 4) LastDay?.moments.Add("The builders say the old store room could become a family room (Build, Rooms).");
         }
 
-        void NewWeather()
-        {
-            float r = R.NextF();
-            int season = S.Season;
-            float rain = season == 1 ? 0.45f : season == 3 ? 0.15f : 0.3f, sun = season == 3 ? 0.5f : season == 1 ? 0.1f : 0.25f;
-            S.weather = r < rain ? "Rain" : r < rain + sun ? "Sunny" : "Cloudy";
-        }
-
-        public string Clock(float minute) { int h = (int)(minute / 60), m = (int)(minute % 60); return $"{h:00}:{m:00}"; }
     }
 
     static class Ext

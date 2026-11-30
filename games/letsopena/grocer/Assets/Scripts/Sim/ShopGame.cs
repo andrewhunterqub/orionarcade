@@ -22,16 +22,14 @@ namespace Shop.Sim
     }
 
     /// The shop game: the evening's order and the layout, the day, the books (series tasks G1-G6).
-    public sealed class ShopGame
+    public sealed class ShopGame : PremisesGame
     {
         static ShopGame() { ShopPack.Ensure(); }
 
         public ShopState S;
-        public Layout L;
         public Phase Phase;
         public ShopDay Day;
         public ShopRecord LastDay;
-        public Rng R;
         public const float Rent = 150f;
 
         public static readonly List<Goal> Goals = new List<Goal>
@@ -48,13 +46,31 @@ namespace Shop.Sim
         public static int Capacity(ShopState s, Fixture f) { int n = 0; foreach (var it in s.items) if (ShopContent.FixtureOf(it.id) == f) n++; return n * ShopContent.FixtureCap[(int)f]; }
         public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
 
-        public ShopGame(ShopState s)
+        public ShopGame(ShopState s) : base(s)
         {
             S = s;
-            R = new Rng(s.seed + (ulong)s.day * 7919UL);
-            L = new Layout(S);
             Phase = Phase.Prep;
             if (S.applicants.Count == 0) Applicants();
+        }
+
+        // ---- This game's side of the shared rules (engine PremisesGame) ----
+        protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
+        protected override int[] ApplicantRoles => new[] { Roles.Till, Roles.Stacker, Roles.Till, Roles.Security };
+        protected override string[] FirstNames => ShopContent.FirstNames;
+        protected override uint Uniform => 0x2e7d32;
+        protected override float WageBase => 38f;
+        protected override float WageStep => 2f;
+        protected override int MaxStaff => 8;
+        protected override string TooManyStaff => "That's enough staff for a shop this size";
+        protected override string CantSell(PlacedItem it)
+        {
+            if (it.id == "till" && Last(it)) return "You need a till";
+            return null;
+        }
+        protected override string CantFire(StaffMember m)
+        {
+            if (m.role == Roles.Till && OnlyOne(m)) return "Someone has to work the till";
+            return null;
         }
 
         public static ShopGame NewCareer(ulong seed, int difficulty = 1)
@@ -81,105 +97,11 @@ namespace Shop.Sim
         //  Building
         // =====================================================================================
 
-        public bool Unlocked(ItemDef d) => d.UnlockRep <= S.day;
-
-        public string Place(string id, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var d = Catalog.Item(id);
-            if (d == null) return "Unknown item";
-            if (!Unlocked(d)) return $"Available from day {d.UnlockRep + 1}";
-            if (S.cash < d.Cost) return "Not enough cash";
-            var err = L.CanPlace(id, x, y, rot);
-            if (err != null) return err;
-            S.cash -= d.Cost;
-            S.items.Add(new PlacedItem { uid = S.nextUid++, id = id, x = x, y = y, rot = rot });
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string Move(int uid, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            var err = L.CanPlace(it.id, x, y, rot, uid);
-            if (err != null) return err;
-            it.x = x; it.y = y; it.rot = rot;
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public int SellValue(PlacedItem it) => (int)Math.Round(Catalog.Item(it.id).Cost * 0.5f * (1f - it.wear / 200f));
-
-        public string Sell(int uid)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            if (it.id == "till" && S.items.FindAll(i => i.id == "till").Count == 1) return "You need a till";
-            S.cash += SellValue(it);
-            S.items.Remove(it);
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string SetFloor(string id) => Finish(id, true);
-        public string SetWall(string id) => Finish(id, false);
-        string Finish(string id, bool floor)
-        {
-            var st = (floor ? Catalog.Floors : Catalog.Walls).Find(f => f.Id == id);
-            if (st == null) return "Unknown finish";
-            if ((floor ? S.floor : S.wall) == id) return null;
-            if (S.cash < st.Cost) return "Not enough cash";
-            S.cash -= st.Cost;
-            if (floor) S.floor = id; else S.wall = id;
-            return null;
-        }
 
         // =====================================================================================
         //  Staff
         // =====================================================================================
 
-        public StaffMember MakeStaff(int role, int skill)
-        {
-            var m = new StaffMember
-            {
-                uid = S.nextUid++, role = role,
-                name = ShopContent.FirstNames[R.Range(0, ShopContent.FirstNames.Length)],
-                skill = skill, speed = skill, charm = R.Range(4, 17), stamina = R.Range(6, 17), morale = 75,
-                shirt = 0x2e7d32, skin = R.Pick(new uint[] { 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac }), hair = R.Pick(new uint[] { 0x2b1d14, 0x6b4226, 0xd9b26b, 0x1a1a1a, 0xa0522d }),
-            };
-            m.wage = (int)Math.Round((38 + skill * 2f) * Catalog.Role(role).WageMult);
-            return m;
-        }
-
-        void Applicants()
-        {
-            S.applicants.Clear();
-            int[] roles = { Roles.Till, Roles.Stacker, Roles.Till, Roles.Security };
-            for (int i = 0; i < 4; i++) S.applicants.Add(MakeStaff(roles[R.Range(0, roles.Length)], R.Range(4, 17)));
-        }
-
-        public string Hire(int uid)
-        {
-            var a = S.applicants.Find(x => x.uid == uid);
-            if (a == null) return "They've taken another job";
-            if (S.staff.Count >= 8) return "That's enough staff for a shop this size";
-            S.applicants.Remove(a); S.staff.Add(a);
-            return null;
-        }
-
-        public string Fire(int uid)
-        {
-            var m = S.Staff(uid);
-            if (m == null) return "Gone";
-            if (m.role == Roles.Till && S.staff.FindAll(x => x.role == Roles.Till).Count == 1) return "Someone has to work the till";
-            S.staff.Remove(m);
-            return null;
-        }
-
-        public float WagesPerDay() { float w = 0; foreach (var m in S.staff) w += m.wage; return w; }
 
         // =====================================================================================
         //  The day
@@ -230,14 +152,7 @@ namespace Shop.Sim
             if (rec.stolen > 8) rec.moments.Add($"{rec.stolen} items went missing today. Security would put a stop to it.");
             rec.profit = rec.takings - rec.stockCost - rec.wages - rec.rent;
             S.cash += rec.profit;
-            foreach (var rv in rec.reviews)
-            {
-                S.reviews.Add(rv);
-                int n = Math.Min(60, S.reviewCount);
-                S.rating = (S.rating * n + rv.stars) / (n + 1);
-                S.reviewCount++;
-            }
-            if (S.reviews.Count > 60) S.reviews.RemoveRange(0, S.reviews.Count - 60);
+            AddReviews(rec.reviews);
             S.reputation = Math.Max(0, Math.Min(100, S.reputation + (rec.satisfaction - 55f) / 12f));
             S.customersTotal += rec.served; S.takingsTotal += rec.takings;
             if (rec.served > S.bestDay) S.bestDay = rec.served;
@@ -264,7 +179,7 @@ namespace Shop.Sim
         {
             if (Phase != Phase.Report) return;
             S.day++;
-            R = new Rng(S.seed + (ulong)S.day * 7919UL);
+            Reseed();
             Phase = Phase.Prep;
             Day = null;
             NewWeather();
@@ -273,15 +188,6 @@ namespace Shop.Sim
                 if (r.UnlockDay == S.day) LastDay?.moments.Add($"A supplier's offering {r.Name.ToLowerInvariant()}: set an order on the Stock tab.");
         }
 
-        void NewWeather()
-        {
-            float r = R.NextF();
-            int season = S.Season;
-            float rain = season == 1 ? 0.45f : season == 3 ? 0.15f : 0.3f, sun = season == 3 ? 0.5f : season == 1 ? 0.1f : 0.25f;
-            S.weather = r < rain ? "Rain" : r < rain + sun ? "Sunny" : "Cloudy";
-        }
-
-        public string Clock(float minute) { int h = (int)(minute / 60), m = (int)(minute % 60); return $"{h:00}:{m:00}"; }
     }
 
     static class Ext

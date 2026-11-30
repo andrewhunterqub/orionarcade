@@ -22,16 +22,14 @@ namespace Rest.Sim
     }
 
     /// The restaurant game: the morning's prep (build, menu, staff), lunch and dinner, and the books (series tasks R1-R3).
-    public sealed class RestGame
+    public sealed class RestGame : PremisesGame
     {
         static RestGame() { RestPack.Ensure(); }
 
         public RestState S;
-        public Layout L;
         public Phase Phase;
         public RestDay Day;
         public ServiceRecord LastDay;
-        public Rng R;
         public const float Rent = 260f;
 
         public static readonly List<Goal> Goals = new List<Goal>
@@ -45,13 +43,32 @@ namespace Rest.Sim
         };
         public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
 
-        public RestGame(RestState s)
+        public RestGame(RestState s) : base(s)
         {
             S = s;
-            R = new Rng(s.seed + (ulong)s.day * 7919UL);
-            L = new Layout(S);
             Phase = Phase.Prep;
             if (S.applicants.Count == 0) Applicants();
+        }
+
+        // ---- This game's side of the shared rules (engine PremisesGame) ----
+        protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
+        protected override int[] ApplicantRoles => new[] { Roles.Chef, Roles.Waiter, Roles.Waiter, Roles.Chef, Roles.Porter };
+        protected override string[] FirstNames => RestContent.FirstNames;
+        protected override uint Uniform => 0x1a1a1a;
+        protected override float WageBase => 62f;
+        protected override float WageStep => 3f;
+        protected override int MaxStaff => 10;
+        protected override string TooManyStaff => "That's enough staff for a restaurant this size";
+        protected override string CantSell(PlacedItem it)
+        {
+            if (it.id == "pass" && Last(it)) return "You need the pass";
+            if (it.id == "range" && Last(it)) return "You need a range";
+            return null;
+        }
+        protected override string CantFire(StaffMember m)
+        {
+            if (m.role == Roles.Chef && OnlyOne(m)) return "Someone has to cook";
+            return null;
         }
 
         public static RestGame NewCareer(ulong seed, int difficulty = 1)
@@ -80,106 +97,11 @@ namespace Rest.Sim
         //  Building
         // =====================================================================================
 
-        public bool Unlocked(ItemDef d) => d.UnlockRep <= S.day;
-
-        public string Place(string id, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var d = Catalog.Item(id);
-            if (d == null) return "Unknown item";
-            if (!Unlocked(d)) return $"Available from day {d.UnlockRep + 1}";
-            if (S.cash < d.Cost) return "Not enough cash";
-            var err = L.CanPlace(id, x, y, rot);
-            if (err != null) return err;
-            S.cash -= d.Cost;
-            S.items.Add(new PlacedItem { uid = S.nextUid++, id = id, x = x, y = y, rot = rot });
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string Move(int uid, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            var err = L.CanPlace(it.id, x, y, rot, uid);
-            if (err != null) return err;
-            it.x = x; it.y = y; it.rot = rot;
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public int SellValue(PlacedItem it) => (int)Math.Round(Catalog.Item(it.id).Cost * 0.5f * (1f - it.wear / 200f));
-
-        public string Sell(int uid)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            if (it.id == "pass" && S.items.FindAll(i => i.id == "pass").Count == 1) return "You need the pass";
-            if (it.id == "range" && S.items.FindAll(i => i.id == "range").Count == 1) return "You need a range";
-            S.cash += SellValue(it);
-            S.items.Remove(it);
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string SetFloor(string id) => Finish(id, true);
-        public string SetWall(string id) => Finish(id, false);
-        string Finish(string id, bool floor)
-        {
-            var st = (floor ? Catalog.Floors : Catalog.Walls).Find(f => f.Id == id);
-            if (st == null) return "Unknown finish";
-            if ((floor ? S.floor : S.wall) == id) return null;
-            if (S.cash < st.Cost) return "Not enough cash";
-            S.cash -= st.Cost;
-            if (floor) S.floor = id; else S.wall = id;
-            return null;
-        }
 
         // =====================================================================================
         //  Staff
         // =====================================================================================
 
-        public StaffMember MakeStaff(int role, int skill)
-        {
-            var m = new StaffMember
-            {
-                uid = S.nextUid++, role = role,
-                name = RestContent.FirstNames[R.Range(0, RestContent.FirstNames.Length)],
-                skill = skill, speed = skill, charm = R.Range(4, 17), stamina = R.Range(6, 17), morale = 75,
-                shirt = 0x1a1a1a, skin = R.Pick(new uint[] { 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac }), hair = R.Pick(new uint[] { 0x2b1d14, 0x6b4226, 0xd9b26b, 0x1a1a1a, 0xa0522d }),
-            };
-            m.wage = (int)Math.Round((62 + skill * 3f) * Catalog.Role(role).WageMult);
-            return m;
-        }
-
-        void Applicants()
-        {
-            S.applicants.Clear();
-            int[] roles = { Roles.Chef, Roles.Waiter, Roles.Waiter, Roles.Chef, Roles.Porter };
-            for (int i = 0; i < 4; i++) S.applicants.Add(MakeStaff(roles[R.Range(0, roles.Length)], R.Range(4, 17)));
-        }
-
-        public string Hire(int uid)
-        {
-            var a = S.applicants.Find(x => x.uid == uid);
-            if (a == null) return "They've taken another job";
-            if (S.staff.Count >= 10) return "That's enough staff for a restaurant this size";
-            S.applicants.Remove(a); S.staff.Add(a);
-            return null;
-        }
-
-        public string Fire(int uid)
-        {
-            var m = S.Staff(uid);
-            if (m == null) return "Gone";
-            if (m.role == Roles.Chef && S.staff.FindAll(x => x.role == Roles.Chef).Count == 1) return "Someone has to cook";
-            S.staff.Remove(m);
-            return null;
-        }
-
-        public float WagesPerDay() { float w = 0; foreach (var m in S.staff) w += m.wage; return w; }
 
         // =====================================================================================
         //  The day
@@ -221,14 +143,7 @@ namespace Rest.Sim
             rec.rent = Rent;
             rec.profit = rec.takings - rec.cogs - rec.wages - rec.rent;
             S.cash += rec.takings - rec.cogs - rec.wages - rec.rent;
-            foreach (var rv in rec.reviews)
-            {
-                S.reviews.Add(rv);
-                int n = Math.Min(60, S.reviewCount);
-                S.rating = (S.rating * n + rv.stars) / (n + 1);
-                S.reviewCount++;
-            }
-            if (S.reviews.Count > 60) S.reviews.RemoveRange(0, S.reviews.Count - 60);
+            AddReviews(rec.reviews);
             S.reputation = Math.Max(0, Math.Min(100, S.reputation + (rec.satisfaction - 55f) / 12f));
             S.coversTotal += rec.covers - rec.walkouts; S.takingsTotal += rec.takings;
             if (rec.covers > S.bestCovers) S.bestCovers = rec.covers;
@@ -266,7 +181,7 @@ namespace Rest.Sim
         {
             if (Phase != Phase.Report) return;
             S.day++;
-            R = new Rng(S.seed + (ulong)S.day * 7919UL);
+            Reseed();
             Phase = Phase.Prep;
             Day = null;
             NewWeather();
@@ -275,15 +190,6 @@ namespace Rest.Sim
                 if (d.UnlockDay == S.day && S.Menu(d.Id) != null) LastDay?.moments.Add($"Chef's new dish is ready: {d.Name}.");
         }
 
-        void NewWeather()
-        {
-            float r = R.NextF();
-            int season = S.Season;
-            float rain = season == 1 ? 0.45f : season == 3 ? 0.15f : 0.3f, sun = season == 3 ? 0.5f : season == 1 ? 0.1f : 0.25f;
-            S.weather = r < rain ? "Rain" : r < rain + sun ? "Sunny" : "Cloudy";
-        }
-
-        public string Clock(float minute) { int h = (int)(minute / 60), m = (int)(minute % 60); return $"{h:00}:{m:00}"; }
     }
 
     static class Ext

@@ -23,16 +23,14 @@ namespace Gym.Sim
 
     /// The gym game: the floor, the kit, the classes and the fee; each day's visits; members joining and
     /// leaving (series tasks Y1-Y6).
-    public sealed class GymGame
+    public sealed class GymGame : PremisesGame
     {
         static GymGame() { GymPack.Ensure(); }
 
         public GymState S;
-        public Layout L;
         public Phase Phase;
         public GymDay Day;
         public GymRecord LastDay;
-        public Rng R;
         public const float Rent = 160f;
         public const float ReferenceFee = 32f;
 
@@ -47,13 +45,31 @@ namespace Gym.Sim
         };
         public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
 
-        public GymGame(GymState s)
+        public GymGame(GymState s) : base(s)
         {
             S = s;
-            R = new Rng(s.seed + (ulong)s.day * 7919UL);
-            L = new Layout(S);
             Phase = Phase.Prep;
             if (S.applicants.Count == 0) Applicants();
+        }
+
+        // ---- This game's side of the shared rules (engine PremisesGame) ----
+        protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
+        protected override int[] ApplicantRoles => new[] { Roles.Desk, Roles.Instructor, Roles.Trainer, Roles.Trainer, Roles.Cleaner };
+        protected override string[] FirstNames => GymContent.FirstNames;
+        protected override uint Uniform => 0x2b2b2b;
+        protected override float WageBase => 38f;
+        protected override float WageStep => 2f;
+        protected override int MaxStaff => 10;
+        protected override string TooManyStaff => "That's enough staff for a gym this size";
+        protected override string CantSell(PlacedItem it)
+        {
+            if (it.id == "desk" && Last(it)) return "You need a front desk";
+            return null;
+        }
+        protected override string CantFire(StaffMember m)
+        {
+            if (m.role == Roles.Desk && OnlyOne(m)) return "Someone has to run the desk";
+            return null;
         }
 
         public static GymGame NewCareer(ulong seed, int difficulty = 1)
@@ -83,105 +99,11 @@ namespace Gym.Sim
         //  Building
         // =====================================================================================
 
-        public bool Unlocked(ItemDef d) => d.UnlockRep <= S.day;
-
-        public string Place(string id, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var d = Catalog.Item(id);
-            if (d == null) return "Unknown item";
-            if (!Unlocked(d)) return $"Available from day {d.UnlockRep + 1}";
-            if (S.cash < d.Cost) return "Not enough cash";
-            var err = L.CanPlace(id, x, y, rot);
-            if (err != null) return err;
-            S.cash -= d.Cost;
-            S.items.Add(new PlacedItem { uid = S.nextUid++, id = id, x = x, y = y, rot = rot });
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string Move(int uid, int x, int y, int rot)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            var err = L.CanPlace(it.id, x, y, rot, uid);
-            if (err != null) return err;
-            it.x = x; it.y = y; it.rot = rot;
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public int SellValue(PlacedItem it) => (int)Math.Round(Catalog.Item(it.id).Cost * 0.5f * (1f - it.wear / 200f));
-
-        public string Sell(int uid)
-        {
-            if (Phase == Phase.Open) return "Wait until you've closed";
-            var it = S.Item(uid);
-            if (it == null) return "Gone";
-            if (it.id == "desk" && S.items.FindAll(i => i.id == "desk").Count == 1) return "You need a front desk";
-            S.cash += SellValue(it);
-            S.items.Remove(it);
-            L.Rebuild(); L.ClearPathCache();
-            return null;
-        }
-
-        public string SetFloor(string id) => Finish(id, true);
-        public string SetWall(string id) => Finish(id, false);
-        string Finish(string id, bool floor)
-        {
-            var st = (floor ? Catalog.Floors : Catalog.Walls).Find(f => f.Id == id);
-            if (st == null) return "Unknown finish";
-            if ((floor ? S.floor : S.wall) == id) return null;
-            if (S.cash < st.Cost) return "Not enough cash";
-            S.cash -= st.Cost;
-            if (floor) S.floor = id; else S.wall = id;
-            return null;
-        }
 
         // =====================================================================================
         //  Staff
         // =====================================================================================
 
-        public StaffMember MakeStaff(int role, int skill)
-        {
-            var m = new StaffMember
-            {
-                uid = S.nextUid++, role = role,
-                name = GymContent.FirstNames[R.Range(0, GymContent.FirstNames.Length)],
-                skill = skill, speed = skill, charm = R.Range(4, 17), stamina = R.Range(6, 17), morale = 75,
-                shirt = 0x2b2b2b, skin = R.Pick(new uint[] { 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac }), hair = R.Pick(new uint[] { 0x2b1d14, 0x6b4226, 0xd9b26b, 0x1a1a1a, 0xa0522d }),
-            };
-            m.wage = (int)Math.Round((38 + skill * 2f) * Catalog.Role(role).WageMult);
-            return m;
-        }
-
-        void Applicants()
-        {
-            S.applicants.Clear();
-            int[] roles = { Roles.Desk, Roles.Instructor, Roles.Trainer, Roles.Trainer, Roles.Cleaner };
-            for (int i = 0; i < 4; i++) S.applicants.Add(MakeStaff(roles[R.Range(0, roles.Length)], R.Range(4, 17)));
-        }
-
-        public string Hire(int uid)
-        {
-            var a = S.applicants.Find(x => x.uid == uid);
-            if (a == null) return "They've taken another job";
-            if (S.staff.Count >= 10) return "That's enough staff for a gym this size";
-            S.applicants.Remove(a); S.staff.Add(a);
-            return null;
-        }
-
-        public string Fire(int uid)
-        {
-            var m = S.Staff(uid);
-            if (m == null) return "Gone";
-            if (m.role == Roles.Desk && S.staff.FindAll(x => x.role == Roles.Desk).Count == 1) return "Someone has to run the desk";
-            S.staff.Remove(m);
-            return null;
-        }
-
-        public float WagesPerDay() { float w = 0; foreach (var m in S.staff) w += m.wage; return w; }
 
         // =====================================================================================
         //  The day
@@ -230,14 +152,7 @@ namespace Gym.Sim
             rec.profit = rec.fees + rec.ptIncome - rec.upkeep - rec.wages - rec.rent;
             S.cash += rec.profit;
             Membership(rec);
-            foreach (var rv in rec.reviews)
-            {
-                S.reviews.Add(rv);
-                int n = Math.Min(60, S.reviewCount);
-                S.rating = (S.rating * n + rv.stars) / (n + 1);
-                S.reviewCount++;
-            }
-            if (S.reviews.Count > 60) S.reviews.RemoveRange(0, S.reviews.Count - 60);
+            AddReviews(rec.reviews);
             S.reputation = Math.Max(0, Math.Min(100, S.reputation + (rec.satisfaction - 55f) / 12f));
             if (S.MembersTotal() > S.bestMembers) S.bestMembers = S.MembersTotal();
             bool cleaner = S.staff.Exists(m => m.role == Roles.Cleaner);
@@ -265,20 +180,12 @@ namespace Gym.Sim
         {
             if (Phase != Phase.Report) return;
             S.day++;
-            R = new Rng(S.seed + (ulong)S.day * 7919UL);
+            Reseed();
             Phase = Phase.Prep;
             Day = null;
             NewWeather();
             Applicants();
             if (GymContent.January(S.day) && !GymContent.January(S.day - 1)) LastDay?.moments.Add("It's January. Half the town has decided to get fit: expect a rush of New Year joiners, and keep them coming back.");
-        }
-
-        void NewWeather()
-        {
-            float r = R.NextF();
-            int season = S.Season;
-            float rain = season == 1 ? 0.45f : season == 3 ? 0.15f : 0.3f, sun = season == 3 ? 0.5f : season == 1 ? 0.1f : 0.25f;
-            S.weather = r < rain ? "Rain" : r < rain + sun ? "Sunny" : "Cloudy";
         }
 
         /// Joiners and leavers each day (series task Y2): word of mouth and price bring people in; a bad mood, a dear
@@ -318,7 +225,6 @@ namespace Gym.Sim
             rec.members = S.MembersTotal();
         }
 
-        public string Clock(float minute) { int h = (int)(minute / 60), m = (int)(minute % 60); return $"{h:00}:{m:00}"; }
     }
 
     static class Ext
