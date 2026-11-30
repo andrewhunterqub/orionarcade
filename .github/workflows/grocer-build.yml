@@ -31,5 +31,5 @@ jobs:
       method: ShopBuild.BuildWebGL
       title: "Let's Open A Shop!"
       description: "Early access. Run the corner shop: stock the shelves, keep the fridges full and get the queue through the till."
-      tags: "early-access,management,sim,tycoon"
+      tags: "early-access,lets-open-a,management,sim,tycoon"
       controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

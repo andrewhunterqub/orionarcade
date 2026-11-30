@@ -31,5 +31,5 @@ jobs:
       method: CafeBuild.BuildWebGL
       title: "Let's Open A Café!"
       description: "Early access. Take on a tired high-street café and turn it into the place everyone wants their morning coffee."
-      tags: "early-access,management,sim,tycoon"
+      tags: "early-access,lets-open-a,management,sim,tycoon"
       controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

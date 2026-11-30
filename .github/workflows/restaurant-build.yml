@@ -31,5 +31,5 @@ jobs:
       method: RestaurantBuild.BuildWebGL
       title: "Let's Open A Restaurant!"
       description: "Early access. Run a neighbourhood restaurant: seat the bookings, keep the kitchen moving and win over the critics."
-      tags: "early-access,management,sim,tycoon"
+      tags: "early-access,lets-open-a,management,sim,tycoon"
       controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

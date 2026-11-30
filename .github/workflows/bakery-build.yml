@@ -31,5 +31,5 @@ jobs:
       method: BakeryBuild.BuildWebGL
       title: "Let's Open A Bakery!"
       description: "Early access. Bake before dawn, sell out by lunch: plan the ovens, fill the shelves and keep the town in bread."
-      tags: "early-access,management,sim,tycoon"
+      tags: "early-access,lets-open-a,management,sim,tycoon"
       controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."
