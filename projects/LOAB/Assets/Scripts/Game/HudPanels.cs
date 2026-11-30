@@ -1038,6 +1038,7 @@ namespace Loab.Game
                     bool have = s.trophies.Contains(t.Id);
                     var chip = Lbl(have ? "★ " + t.Name : t.Name, "chip");
                     chip.style.color = have ? Col(Trophies.TierColors[t.Tier]) : new Color(1, 1, 1, 0.35f);
+                    if (have) chip.style.backgroundColor = Col(0x1E140E); // a dark chip so bronze, silver and gold read clearly
                     chip.style.marginRight = 4; chip.style.marginBottom = 4;
                     chip.tooltip = $"{Trophies.TierNames[t.Tier]}: {t.Desc}" + (have ? " (won)" : "");
                     cab.Add(chip);
