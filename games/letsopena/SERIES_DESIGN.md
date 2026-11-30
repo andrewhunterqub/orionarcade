@@ -208,7 +208,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | E13 🟡 | UI shell: the HUD tabs, title / new career / continue / sandbox / scenarios / daily screens, cards and the summary at the end of the day are driven by the pack (names, tabs, theme colours, logo, mentor) | L | E11 | LOAB's UI is pixel-identical in QA shots, on desktop and phone |
 | E14 🟡 | Saves and online features named per game: save keys `<slug>_save*` (LOAB keeps `loab_save`), leaderboards and shared items keyed by game in Firestore, and a matching `firestore.rules` update (the owner publishes) | S | E3 | Two games in the same browser never see each other's saves |
 | E15 🟡 | Build pipeline: a CI job for each game (path filters: engine changes rebuild every game, a game's own changes rebuild only that game), output to `site/games/<slug>`, and a `games.json` entry | M | E1 | LOAB deploys as today; a "hello" test game deploys to `/games/hello` and isn't listed |
-| E16 | `tools/new-game` template: makes `games/letsopena/<slug>` with an empty pack, SimRunner, CI entry and checklist | S | E13–E15 | A new game shell runs in the browser in under an hour |
+| E16 ✅ | `tools/new-game.sh <slug> "<Title>" <Prefix>`: makes `games/letsopena/<slug>` from the café's skeleton with an empty pack, SimRunner, CI entry and checklist | S | E13–E15 | A new game shell runs in the browser in under an hour |
 | E17 | Engine tests: the shared rules tested with a tiny test pack, separate from LOAB | M | E8–E10 | Engine tests run in CI alongside the game tests |
 
 ### Phase C: café (proves the engine)
