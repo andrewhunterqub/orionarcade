@@ -216,12 +216,12 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | ID | Task | Size | Depends on |
 |---|---|---|---|
 | C1 ✅ | `CafePack` set-up: title, theme colours, logo, mentor, street front, save keys, arcade entry | S | E16 |
-| C1a 🟡 | **Early access listing:** as soon as C3 gives a playable day, list it in the arcade tagged `early-access` | S | C3 |
+| C1a ✅ | **Early access listing:** as soon as C3 gives a playable day, list it in the arcade tagged `early-access` | S | C3 |
 | C2 🟡 | Products, suppliers (roasters), roles, segments, items (data) | M | C1 |
 | C3 ✅ | Café visit flow: takeaway vs sit-in; a three-part day | M | C2, E9 |
-| C4 | Signature system: how long people stay vs tables turning over, laptop policies, sockets and Wi-Fi | M | C3 |
-| C5 | Latte-art and order-calling mini-games | M | C3 |
-| C6 | Loyalty cards (regulars), home baking unlock, crises (machine breaks, milk delivery) | M | C3 |
+| C4 🟡 | Signature system: how long people stay vs tables turning over, laptop policies, sockets and Wi-Fi | M | C3 |
+| C5 🟡 | Latte-art and order-calling mini-games | M | C3 |
+| C6 🟡 | Loyalty cards (regulars), home baking unlock, crises (machine breaks, milk delivery) | M | C3 |
 | C7 | Career (3 acts and a final goal), scenarios ×3, daily challenge, trophies, award categories | M | C4–C6 |
 | C8 | Models (about 35), uniforms, ambient sound, first-person textures | L | C2 |
 | C9 | Balance bands and tuning, year-long soaks, phone layout QA, thumbnail, list in the arcade | M | C7, C8 |
@@ -305,7 +305,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 ## 6a. Progress and how the café was built (30 Nov, overnight)
 
 - **Done:** E1, E2, E3, E4, E12a, E12b. **Partly done:** E5 (`ItemFn` gains `Station` and `Display`; capability tags not needed yet), E13 (`UiKit` helpers in the engine; the bar's HUD uses them), E14 (the café saves under its own `cafe_` keys; the bar keeps `loab_`), E15 (reusable `letsopena-build.yml`; the café uses it, the bar still has its own workflow).
-- **The café went first, on the engine as it stands.** Rather than extract the bar's whole night (E6–E10, the biggest and riskiest part) before the café could exist, the café has its own compact day loop (`CafeDay`: queue, till, baristas per machine, seats, parties, reviews) on top of the shared state, catalogue, layout and pathfinding, model kit, furniture library, camera and UiKit. That got it to early access in one night. The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
+- **The café went first, on the engine as it stands.** Rather than extract the bar's whole night (E6–E10, the biggest and riskiest part) before the café could exist, the café has its own compact day loop (`CafeDay`: queue, till, baristas per machine, seats, parties, reviews) on top of the shared state, catalogue, layout and pathfinding, model kit, furniture library, camera and UiKit. That got it to early access in one night. **Listed in the arcade on 30 Nov at about 21:15** (tagged early access), with a latte-art pour when drinks back up (C5, part), stamp-card loyalty (C6, part) and the laptop policy (C4, part). The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
 
 ## 7. Risks
 
