@@ -177,6 +177,7 @@ a { color: var(--accent-2); }
 .card-body h2 { margin: 0; font-size: 1.125rem; }
 .card-body p { margin: 0; color: var(--muted); font-size: .9rem; }
 .card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.card-tags span.tag-early { background: #f2cd96; color: #2b1d14; font-weight: 600; }
 .card-tags span {
   font-size: .75rem;
   color: var(--accent-2);

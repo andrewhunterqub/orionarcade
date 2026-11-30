@@ -37,7 +37,8 @@ function thumbnail(game) {
 }
 
 function card(game) {
-  const tags = (game.tags || []).map((t) => el("span", { textContent: t }));
+  // "early-access" shows as a badge: games go up as soon as they're playable and improve in public.
+  const tags = (game.tags || []).map((t) => (t === "early-access" ? el("span", { className: "tag-early", textContent: "Early access" }) : el("span", { textContent: t })));
   return el("a", { className: "card", href: `play.html?game=${encodeURIComponent(game.slug)}` }, [
     thumbnail(game),
     el("div", { className: "card-body" }, [
