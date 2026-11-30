@@ -1,0 +1,35 @@
+name: Let's Open A Gym! WebGL build
+
+# Let's Open A Gym! (games/letsopena/gym). Rebuilds when the game or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/gym/Assets/**"
+      - "games/letsopena/gym/Packages/**"
+      - "games/letsopena/gym/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/gym-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: gym-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: gym
+      slug: gym
+      method: GymBuild.BuildWebGL
+      title: "Let's Open A Gym!"
+      description: "Early access. Run a local gym: keep the kit working, the classes full and the members coming back past February."
+      tags: "early-access,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

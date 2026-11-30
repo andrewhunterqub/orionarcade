@@ -16,7 +16,7 @@ permissions:
 jobs:
   sim-and-compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,3 +47,7 @@ jobs:
         run: dotnet run -c Release --project games/letsopena/grocer/Tools/SimRunner -- test
       - name: Shop script compile check
         run: dotnet build games/letsopena/grocer/Tools/UnityCheck -nologo
+      - name: Gym simulation tests
+        run: dotnet run -c Release --project games/letsopena/gym/Tools/SimRunner -- test
+      - name: Gym script compile check
+        run: dotnet build games/letsopena/gym/Tools/UnityCheck -nologo

@@ -269,9 +269,9 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 | ID | Task | Size | Depends on |
 |---|---|---|---|
-| Y1 | Pack set-up, membership plans, roles, segments, items (cardio, weights, studio, changing rooms) | M | G8 |
-| Y2 | Members kept and lost: monthly income, progress, crowding at peak times; the January joiners | L | Y1, E10 |
-| Y3 | Classes and timetable: instructors, studio slots; personal trainer income | M | Y1 |
+| Y1 🟡 | Pack set-up, membership plans, roles, segments, items (cardio, weights, studio, changing rooms) | M | G8 |
+| Y2 🟡 | Members kept and lost: monthly income, progress, crowding at peak times; the January joiners | L | Y1, E10 |
+| Y3 🟡 | Classes and timetable: instructors, studio slots; personal trainer income | M | Y1 |
 | Y4 | Equipment wear and injury risk (generalises wear); crises (injury, showers, heatwave, rival budget gym) | M | Y2 |
 | Y5 | Class-rhythm or spotting mini-game; smoothie bar (reuses café products) | M | Y3 |
 | Y6 | Career (up to a leisure centre with pool and courts), scenarios, daily challenge, trophies, awards | M | Y2–Y5 |
