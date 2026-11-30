@@ -129,6 +129,7 @@ namespace Loab.Game
                 g.Recompute();
             }
             if (QaHook("winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
+            if (QaHook("worn")) { foreach (var it in g.S.items) it.wear = 80; g.S.cleanliness = 30; g.Recompute(); } // first-person wear decals at their heaviest
             G = g;
             Ui.Tip("welcome");
             Load(g);
