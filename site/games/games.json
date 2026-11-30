@@ -130,7 +130,8 @@
         "framework": "Build/grocer.framework.js.unityweb",
         "data": "Build/grocer.data.unityweb",
         "code": "Build/grocer.wasm.unityweb"
-      }
+      },
+      "thumbnail": "thumbnail.jpg"
     },
     {
       "slug": "gym",
@@ -149,7 +150,8 @@
         "framework": "Build/gym.framework.js.unityweb",
         "data": "Build/gym.data.unityweb",
         "code": "Build/gym.wasm.unityweb"
-      }
+      },
+      "thumbnail": "thumbnail.jpg"
     },
     {
       "slug": "hotel",
@@ -168,7 +170,8 @@
         "framework": "Build/hotel.framework.js.unityweb",
         "data": "Build/hotel.data.unityweb",
         "code": "Build/hotel.wasm.unityweb"
-      }
+      },
+      "thumbnail": "thumbnail.jpg"
     }
   ]
 }

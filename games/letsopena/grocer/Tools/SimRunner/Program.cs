@@ -58,7 +58,7 @@ static class Program
             if (need > ShopGame.Capacity(s, f) && s.cash > 2000)
             {
                 string id = f switch { Fixture.Shelf => "shelf", Fixture.Fridge => "fridge", Fixture.Produce => "produce", _ => "breadrack" };
-                foreach (var (x, y) in new[] { (10, 4), (10, 6), (5, 9), (0, 7), (9, 9) }) if (g.Place(id, x, y, f == Fixture.Fridge ? 2 : 0) == null) break;
+                foreach (var (x, y) in new[] { (10, 4), (10, 6), (5, 9), (0, 7), (9, 9) }) if (g.Place(id, x, y, 0) == null) break;
             }
         }
     }

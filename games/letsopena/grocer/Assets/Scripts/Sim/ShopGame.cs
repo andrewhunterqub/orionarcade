@@ -77,7 +77,7 @@ namespace Shop.Sim
         {
             var s = new ShopState { seed = seed, difficulty = difficulty, cash = difficulty == 0 ? 7000 : difficulty == 2 ? 3500 : 5000, rating = 3f, reputation = 10, gridW = 12, gridH = 10, doorX = 5, floor = "lino", wall = "white" };
             for (int i = 0; i < s.awareness.Length; i++) s.awareness[i] = 0.12f;
-            foreach (var r in ShopContent.Ranges) s.stock.Add(new StockLine { id = r.Id, stock = r.UnlockDay == 0 ? 40 : 0, order = r.UnlockDay == 0 ? (r.Fixture == Fixture.Shelf ? 30 : 45) : 0, markup = r.Fixture == Fixture.Shelf ? 0.6f : 0.7f });
+            foreach (var r in ShopContent.Ranges) s.stock.Add(new StockLine { id = r.Id, stock = r.UnlockDay == 0 ? (r.Fixture == Fixture.Shelf ? 70 : 45) : 0, order = r.UnlockDay == 0 ? (r.Fixture == Fixture.Shelf ? 40 : 55) : 0, markup = r.Fixture == Fixture.Shelf ? 0.6f : 0.7f });
             // A tired corner shop: one till by the door, a few aisles, the fridges at the back.
             void Put(string id, int x, int y, int rot = 0) => s.items.Add(new PlacedItem { uid = s.nextUid++, id = id, x = x, y = y, rot = rot });
             Put("till", 8, 1, 0);
@@ -85,7 +85,7 @@ namespace Shop.Sim
             Put("breadrack", 3, 1, 0);
             Put("shelf", 2, 4, 0); Put("shelf", 2, 6, 2);
             Put("shelf", 7, 4, 0); Put("shelf", 7, 6, 2);
-            Put("fridge", 3, 9, 2); Put("fridge", 7, 9, 2);
+            Put("fridge", 3, 9, 0); Put("fridge", 7, 9, 0);
             Put("rug", 5, 1, 0);
             var g = new ShopGame(s);
             var till = g.MakeStaff(Roles.Till, 10); till.name = "Asha"; s.staff.Add(till);
