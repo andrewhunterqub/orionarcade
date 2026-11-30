@@ -655,7 +655,7 @@ namespace Loab.Game
         void UpdateGhost()
         {
             string id = PlaceId ?? (Moving && Selected != null ? Selected.id : null);
-            if (id == null && (G.Phase == Phase.Prep || G.Phase == Phase.Service)) UpdateHover();
+            if (id == null && !Walking && (G.Phase == Phase.Prep || G.Phase == Phase.Service)) UpdateHover(); // no hover hints while walking
             if (id == null || G.Phase != Phase.Prep) { World.HideGhost(); return; }
             Vector2 pos = Input.mousePosition;
             if (Ui.IsOverUI(pos) || !Rig.ScreenToGround(pos, out var world)) { World.HideGhost(); return; }
