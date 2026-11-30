@@ -94,7 +94,7 @@ namespace Loab.Game
                         case Kind.Tiles:
                         case Kind.GlazedTiles:
                         {
-                            int tile = k == Kind.Tiles ? Size : Size / 4; // floor tiles: one tile per square (the checker is per square) int lx = x % tile, ly = y % tile;
+                            int tile = k == Kind.Tiles ? Size : Size / 4; /* floor tiles: one per square, as the checker is per square */ int lx = x % tile, ly = y % tile;
                             bool grout = lx < 3 || ly < 3;
                             v = grout ? 0.62f : 0.95f + 0.05f * N(x, y, 0.03f);
                             if (!grout && k == Kind.GlazedTiles) v += 0.06f * Mathf.Sin(ly * 0.08f); // a little glaze ripple
