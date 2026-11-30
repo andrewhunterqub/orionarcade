@@ -151,7 +151,10 @@ Titles are confirmed: every game is "Let's Open A …!". The grocer is "Let's Op
 - **Career:** a faded townhouse B&B → a boutique hotel → a landmark.
 
 ### 4.7 Art and sound for every game
-- The same approach as LOAB: models built in code (`ModelFactory` style) using the shared model kit; detailed textures and wear decals in first person; sound generated in code.
+- **Central art (in the engine, shared by every game):** the shaders and materials, the model-building kit, the generated textures (floors, walls, wood, metal, brass, fabric) and wear decals, the people (bodies; each game supplies outfits), the building shell and street, and a **shared furniture library** (seating, tables, lighting, plants and decor, toilets, screens, speakers). A café, restaurant and hotel can furnish most of their rooms from the library on day one, and an improvement there (a better sofa, a new floor texture) appears in every game.
+- **Each game adds only its own pieces:** the espresso machine, ovens, shelving, gym kit, hotel beds, plus its own colour schemes and uniforms.
+- **Checking shared art:** a change to central art is checked in every game's model gallery (task E12e) before it's pushed.
+- The same approach as LOAB: models built in code; detailed textures and wear decals in first person; sound generated in code.
 - Each game also needs: a **theme colour set and logo**, a **street front** (shopfront, sign styles, A-board), **about 30–45 item models**, **staff and customer variants** (uniforms, kit), an **arcade thumbnail** (1280×720, from an in-game shot), and **ambient sound** (coffee machine hiss, oven timer, gym music, hotel lobby).
 
 ## 5. Releasing
@@ -196,11 +199,16 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | E9 | Replace "night" with `Session`: opening hours, parts of the day, more than one part per day (bake then shop), and days with no closing time (hotel) | M | E8 | LOAB unchanged; a test pack with a two-part day runs in SimRunner |
 | E10 | Add `Revenue` types: per sale (today), subscription, booking. Economy and the money screen read them | M | E9 | A test pack with subscriptions balances in SimRunner |
 | E11 | Make content come from packs for each system: crises, cards and stories, mini-games, career acts, scenarios, challenges, trophies, award categories, legacy text | M | E3 | LOAB's content lives entirely in `BarPack` |
-| E12 | View: `ModelFactory` becomes a shared **model kit** (primitives, furniture parts, people) plus models each pack registers. `WorldView` stops naming bar items | L | E5 | LOAB looks identical (side-by-side QA shots) |
+| E12a | **Shared art kit into the engine:** the shaders (Halo, Decal, TiltShift) and materials (Lit, Glow, …) move to the package's `Resources`; the material and colour cache, glow, and the building blocks (`Part`, `BevelBox`, `Rod`, `Group`, `Merge`, stools) become a public `ModelKit`; `SurfaceDetail` textures and `Decals` become engine services | M | E2 | The bar looks identical (side-by-side QA shots) |
+| E12b | **Shared furniture library:** models that suit any premises move out of the bar into the engine, made from a model id plus colours (not bar `ItemDef`s). Seating (chairs, stools, tables, booths, sofas, rugs, beanbags), lighting (Edison bulbs, candles, festoon, chandelier, neon), decor (plants, ferns, frames, bookshelves, chalkboard, curtains, fireplace, fish tank, dog bed), and basics (toilets, TV, speakers, piano). Bar-only models stay in the bar's pack (bar counter, taps, kegs, pool, darts, pinball, jukebox …) | L | E12a, E5 | The bar looks identical; a café test scene builds from the library alone |
+| E12c | **Shared people and building:** customer and staff bodies with outfits each pack supplies (uniforms, gym kit, chef whites); the building shell (walls, floors, windows, neighbours, the street, street front, lighting, weather and seasonal decorations) | L | E12a | The bar looks identical |
+| E12d | `WorldView` stops naming bar items: packs register their own models and any special visuals (the trophy shelf, the chef in the hatch) | M | E12b, E12c | The bar looks identical |
+| E12e | **Model gallery:** a QA page (`?qa=gallery`) that lays out every model in the kit, the furniture library and the current pack, by day and in first person with textures and decals, for checking shared art changes across games | S | E12b | Screenshot of the gallery for each game in its QA folder |
+| E12f | **Shared UI theme:** the base stylesheet and panel settings move into the engine; each game overrides colours, fonts and logo in a small theme file | S | E13 | The bar's UI is unchanged; a test theme recolours everything |
 | E13 | UI shell: the HUD tabs, title / new career / continue / sandbox / scenarios / daily screens, cards and the summary at the end of the day are driven by the pack (names, tabs, theme colours, logo, mentor) | L | E11 | LOAB's UI is pixel-identical in QA shots, on desktop and phone |
 | E14 | Saves and online features named per game: save keys `<slug>_save*` (LOAB keeps `loab_save`), leaderboards and shared items keyed by game in Firestore, and a matching `firestore.rules` update (the owner publishes) | S | E3 | Two games in the same browser never see each other's saves |
 | E15 | Build pipeline: a CI job for each game (path filters: engine changes rebuild every game, a game's own changes rebuild only that game), output to `site/games/<slug>`, and a `games.json` entry | M | E1 | LOAB deploys as today; a "hello" test game deploys to `/games/hello` and isn't listed |
-| E16 | `tools/new-game` template: makes `games/<slug>` with an empty pack, SimRunner, CI entry and checklist | S | E13–E15 | A new game shell runs in the browser in under an hour |
+| E16 | `tools/new-game` template: makes `games/letsopena/<slug>` with an empty pack, SimRunner, CI entry and checklist | S | E13–E15 | A new game shell runs in the browser in under an hour |
 | E17 | Engine tests: the shared rules tested with a tiny test pack, separate from LOAB | M | E8–E10 | Engine tests run in CI alongside the game tests |
 
 ### Phase C: café (proves the engine)
@@ -275,7 +283,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | ID | Task | Size | Depends on |
 |---|---|---|---|
 | H1 | Pack set-up, room types and rates, roles, segments, items | M | Y8 |
-| H2 | **Engine:** several floors (stairs and lifts, building and switching floors in the view, walking between floors in first person) | L | H1, E12 |
+| H2 | **Engine:** several floors (stairs and lifts, building and switching floors in the view, walking between floors in first person) | L | H1, E12d |
 | H3 | Guests who stay several days; the round-the-clock day (check-out, housekeeping, check-in, evening, overnight) | L | H1, E9 |
 | H4 | Bookings calendar: advance bookings, cancellations, overbooking, rate setting, occupancy and revenue per room | L | H3 |
 | H5 | Housekeeping turnover and room condition (wear and decals on rooms) | M | H3 |
@@ -302,7 +310,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | The engine is shaped around guesses | Only generalise when the café (and later games) actually need it. E8–E10 use a tiny test pack, and nothing extra gets built until a real game needs it |
 | CI time and Unity licence use grow with each game | Path-filtered builds (E15). Builds for different games don't cancel each other |
 | Games feel like reskins | Each game has a signature system (section 4) that the "done" list requires |
-| The view and UI are big files with bar names in them (`WorldView` 1,750 lines, `Hud`×3 about 3,300 lines) | E12 and E13 are the largest tasks; do them after the sim work, with pixel-comparison QA |
+| The view and UI are big files with bar names in them (`WorldView` 1,750 lines, `Hud`×3 about 3,300 lines) | E12a–f and E13 are the largest tasks; do them after the sim work, with pixel-comparison QA |
 | Firestore rules aren't published (already true for LOAB) | E14 includes the rules change; it's still the owner's action to publish them |
 
 ## 8. Keeping "It takes a Village" possible
