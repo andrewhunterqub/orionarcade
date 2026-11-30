@@ -51,7 +51,7 @@ namespace Loab.Game
             QualitySettings.shadowDistance = 100;
             QualitySettings.pixelLightCount = 8;
             QualitySettings.shadows = ShadowQuality.All;
-            ModelFactory.Init(Resources.Load<Material>("Materials/Lit"), Resources.Load<Material>("Materials/Glow"));
+            ModelKit.Init(Resources.Load<Material>("Materials/Lit"), Resources.Load<Material>("Materials/Glow"));
             Audio = gameObject.AddComponent<Sfx>();
             // Start with a fresh career in the background of the title screen so there's something to look at.
             G = Sim.Game.NewCareer((ulong)DateTime.Now.Ticks, 1);

@@ -14,14 +14,15 @@ using Orion.LetsOpenA.View;
 public static class LoabBuild
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
-    const string LitMat = "Assets/Resources/Materials/Lit.mat";
-    const string GlowMat = "Assets/Resources/Materials/Glow.mat";
+    // Shared materials and shaders live in the engine package (series task E12a).
+    const string EngineRes = "Packages/com.orion.letsopena.engine/Runtime/Resources/Materials";
+    const string LitMat = EngineRes + "/Lit.mat";
+    const string GlowMat = EngineRes + "/Glow.mat";
     const string OutDir = "../../../site/games/loab"; // games/letsopena/bar -> repo root
 
     [MenuItem("LOAB/Setup Assets")]
     public static void Setup()
     {
-        Directory.CreateDirectory("Assets/Resources/Materials");
         Directory.CreateDirectory("Assets/Scenes");
 
         if (AssetDatabase.LoadAssetAtPath<Material>(LitMat) == null)
@@ -55,10 +56,10 @@ public static class LoabBuild
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             EditorSceneManager.SaveScene(scene, ScenePath);
         }
-        const string TiltMat = "Assets/Resources/Materials/TiltShift.mat";
+        const string TiltMat = EngineRes + "/TiltShift.mat";
         if (AssetDatabase.LoadAssetAtPath<Material>(TiltMat) == null)
         {
-            AssetDatabase.ImportAsset("Assets/Shaders/TiltShift.shader");
+            AssetDatabase.ImportAsset("Packages/com.orion.letsopena.engine/Runtime/Shaders/TiltShift.shader");
             var sh = Shader.Find("Hidden/LoabTiltShift");
             if (sh != null) AssetDatabase.CreateAsset(new Material(sh), TiltMat);
             else Debug.LogError("Tilt-shift shader not found");

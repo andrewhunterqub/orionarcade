@@ -1,2 +1,4 @@
 /Tools~/*/bin/
 /Tools~/*/obj/
+# Tool projects are source (the repo ignores Unity-generated *.csproj)
+!/Tools~/*/*.csproj

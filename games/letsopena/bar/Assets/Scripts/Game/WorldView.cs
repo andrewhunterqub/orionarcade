@@ -63,7 +63,7 @@ namespace Loab.Game
         {
             _g = g;
             foreach (Transform c in _roomRoot) Destroy(c.gameObject);
-            foreach (var kv in _items) ModelFactory.DestroyModel(kv.Value);
+            foreach (var kv in _items) ModelKit.DestroyModel(kv.Value);
             _items.Clear(); _itemKey.Clear(); _floorTiles.Clear(); _walls.Clear(); _facadeSkins.Clear(); _posterSpots.Clear(); _aboardPos = new Vector3(float.NaN, 0, 0);
             _lights.Clear(); _wearBand.Clear();
             ClearAgents();
@@ -236,11 +236,11 @@ namespace Loab.Game
         void BuildGarden(Transform st, float w, float maxZ)
         {
             float z0 = maxZ, depth = 3.2f, cx = (w - 1) / 2f;
-            Part(st, PrimitiveType.Cube, new Vector3(cx, -0.38f, z0 + depth / 2f), new Vector3(w + 2.5f, 0.7f, depth), ModelFactory.Mat(PlinthWood));
-            Part(st, PrimitiveType.Cube, new Vector3(cx, -0.02f, z0 + depth / 2f), new Vector3(w + 2.48f, 0.04f, depth - 0.02f), ModelFactory.Mat(0x7fb069));
+            Part(st, PrimitiveType.Cube, new Vector3(cx, -0.38f, z0 + depth / 2f), new Vector3(w + 2.5f, 0.7f, depth), ModelKit.Mat(PlinthWood));
+            Part(st, PrimitiveType.Cube, new Vector3(cx, -0.02f, z0 + depth / 2f), new Vector3(w + 2.48f, 0.04f, depth - 0.02f), ModelKit.Mat(0x7fb069));
             // Low fence along the back
-            Part(st, PrimitiveType.Cube, new Vector3(cx, 0.35f, z0 + depth - 0.1f), new Vector3(w + 2.4f, 0.7f, 0.06f), ModelFactory.Mat(0x8a6a42));
-            var wood = ModelFactory.Mat(0xc9a26b);
+            Part(st, PrimitiveType.Cube, new Vector3(cx, 0.35f, z0 + depth - 0.1f), new Vector3(w + 2.4f, 0.7f, 0.06f), ModelKit.Mat(0x8a6a42));
+            var wood = ModelKit.Mat(0xc9a26b);
             for (int i = 0; i < 3; i++)
             {
                 float x = cx - w * 0.3f + i * w * 0.3f, z = z0 + 1.5f;
@@ -250,11 +250,11 @@ namespace Loab.Game
                 Part(st, PrimitiveType.Cube, new Vector3(x - 0.7f, 0.36f, z), new Vector3(0.08f, 0.72f, 1.3f), wood);
                 Part(st, PrimitiveType.Cube, new Vector3(x + 0.7f, 0.36f, z), new Vector3(0.08f, 0.72f, 1.3f), wood);
                 // Parasol
-                Part(st, PrimitiveType.Cylinder, new Vector3(x, 1.3f, z), new Vector3(0.05f, 0.6f, 0.05f), ModelFactory.Mat(0xeeeeee));
-                Part(st, PrimitiveType.Cylinder, new Vector3(x, 1.95f, z), new Vector3(1.6f, 0.04f, 1.6f), ModelFactory.Mat(i % 2 == 0 ? 0x2a9d8fu : 0xe76f51u));
+                Part(st, PrimitiveType.Cylinder, new Vector3(x, 1.3f, z), new Vector3(0.05f, 0.6f, 0.05f), ModelKit.Mat(0xeeeeee));
+                Part(st, PrimitiveType.Cylinder, new Vector3(x, 1.95f, z), new Vector3(1.6f, 0.04f, 1.6f), ModelKit.Mat(i % 2 == 0 ? 0x2a9d8fu : 0xe76f51u));
             }
             // Festoon lights strung across the garden
-            var glow = ModelFactory.Glow(0xFFD27A, 2f);
+            var glow = ModelKit.Glow(0xFFD27A, 2f);
             for (int i = 0; i <= 10; i++)
             {
                 float x = cx - w / 2f - 0.8f + i * (w + 1.6f) / 10f;
@@ -294,21 +294,21 @@ namespace Loab.Game
             float minX = -1.75f, maxX = w + 0.75f, minZ = -3.15f, maxZ = h + 0.75f;
             var pc = new Vector3((minX + maxX) / 2f, 0, (minZ + maxZ) / 2f);
             var pz = new Vector3(maxX - minX, 0, maxZ - minZ);
-            _plinth = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.38f, pc.z), new Vector3(pz.x, 0.7f, pz.z), ModelFactory.Mat(PlinthWood)).GetComponent<Renderer>();
+            _plinth = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.38f, pc.z), new Vector3(pz.x, 0.7f, pz.z), ModelKit.Mat(PlinthWood)).GetComponent<Renderer>();
             _rainBox = new Bounds(new Vector3(pc.x, 2.5f, pc.z), new Vector3(pz.x, 5f, pz.z));
-            Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.025f, pc.z), new Vector3(pz.x - 0.02f, 0.03f, pz.z - 0.02f), ModelFactory.Mat(Pavement));
-            Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.0f, minZ + 0.18f), new Vector3(pz.x - 0.02f, 0.05f, 0.14f), ModelFactory.Mat(Kerb));
+            Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.025f, pc.z), new Vector3(pz.x - 0.02f, 0.03f, pz.z - 0.02f), ModelKit.Mat(Pavement));
+            Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.0f, minZ + 0.18f), new Vector3(pz.x - 0.02f, 0.05f, 0.14f), ModelKit.Mat(Kerb));
             // Foam-board trim where the model's ground meets the plinth
-            Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.035f, minZ - 0.005f), new Vector3(pz.x + 0.02f, 0.05f, 0.03f), ModelFactory.Mat(FoamBoard));
+            Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.035f, minZ - 0.005f), new Vector3(pz.x + 0.02f, 0.05f, 0.03f), ModelKit.Mat(FoamBoard));
             // Name plaque on the front (cream card on a darker mount)
-            _plaqueMount = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.36f, minZ - 0.01f), new Vector3(3.6f, 0.46f, 0.03f), ModelFactory.Mat(0x2b1d14)).GetComponent<Renderer>();
-            _plaqueCard = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.36f, minZ - 0.025f), new Vector3(3.4f, 0.36f, 0.02f), ModelFactory.Mat(0xFFF1C9)).GetComponent<Renderer>();
+            _plaqueMount = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.36f, minZ - 0.01f), new Vector3(3.6f, 0.46f, 0.03f), ModelKit.Mat(0x2b1d14)).GetComponent<Renderer>();
+            _plaqueCard = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.36f, minZ - 0.025f), new Vector3(3.4f, 0.36f, 0.02f), ModelKit.Mat(0xFFF1C9)).GetComponent<Renderer>();
             _plinthTier = -1;
 
             // ---- Studio (brief 9.3): seamless floor that catches the plinth's soft shadow.
-            var studio = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.78f, pc.z), new Vector3(400f, 0.05f, 400f), ModelFactory.Mat(0x9FB2C0));
+            var studio = Part(st, PrimitiveType.Cube, new Vector3(pc.x, -0.78f, pc.z), new Vector3(400f, 0.05f, 400f), ModelKit.Mat(0x9FB2C0));
             _studioFloor = studio.GetComponent<Renderer>();
-            if (_studioMat == null) _studioMat = new Material(ModelFactory.Mat(0x9FB2C0));
+            if (_studioMat == null) _studioMat = new Material(ModelKit.Mat(0x9FB2C0));
             _studioFloor.sharedMaterial = _studioMat;
 
             // ---- Neighbouring buildings as white-card massing models (brief 9.2)
@@ -327,20 +327,20 @@ namespace Loab.Game
             BuildLateFunctionRooms(st, s);
 
             // ---- Pavement furniture
-            Part(st, PrimitiveType.Cube, new Vector3(dx, 0.005f, -0.25f), new Vector3(0.9f, 0.02f, 0.5f), ModelFactory.Mat(0xA8573A));
-            Part(st, PrimitiveType.Cylinder, new Vector3(dx - 3f, 1.4f, -2.6f), new Vector3(0.12f, 1.4f, 0.12f), ModelFactory.Mat(0x2b2b2b));
-            Part(st, PrimitiveType.Sphere, new Vector3(dx - 3f, 2.9f, -2.6f), new Vector3(0.4f, 0.4f, 0.4f), ModelFactory.Glow(0xFFD27A, 2f));
+            Part(st, PrimitiveType.Cube, new Vector3(dx, 0.005f, -0.25f), new Vector3(0.9f, 0.02f, 0.5f), ModelKit.Mat(0xA8573A));
+            Part(st, PrimitiveType.Cylinder, new Vector3(dx - 3f, 1.4f, -2.6f), new Vector3(0.12f, 1.4f, 0.12f), ModelKit.Mat(0x2b2b2b));
+            Part(st, PrimitiveType.Sphere, new Vector3(dx - 3f, 2.9f, -2.6f), new Vector3(0.4f, 0.4f, 0.4f), ModelKit.Glow(0xFFD27A, 2f));
             Halo(st, new Vector3(dx - 3f, 2.9f, -2.6f), 1.8f, 0xFFD27A);
             // The pub sign on its post (brief 7.1), in the chosen style (street front): a hanging board, a
             // gilt-edged board on a scrolled bracket, or a neon sign in a dark box.
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 1.4f, 1.5f, -0.75f), new Vector3(0.1f, 3f, 0.1f), ModelFactory.Mat(0x2b1b10));
-            Part(st, PrimitiveType.Cube, new Vector3(dx + 1.0f, 2.95f, -0.75f), new Vector3(0.9f, 0.08f, 0.08f), ModelFactory.Mat(0x2b1b10));
+            Part(st, PrimitiveType.Cube, new Vector3(dx + 1.4f, 1.5f, -0.75f), new Vector3(0.1f, 3f, 0.1f), ModelKit.Mat(0x2b1b10));
+            Part(st, PrimitiveType.Cube, new Vector3(dx + 1.0f, 2.95f, -0.75f), new Vector3(0.9f, 0.08f, 0.08f), ModelKit.Mat(0x2b1b10));
             uint board = s.signColor != 0 ? s.signColor : 0x3D8A7Au; // frontage (owner request)
             if (s.signStyle == 2)
             {
                 uint neon = s.neonColor != 0 ? s.neonColor : Sim.Frontage.Neons[0];
-                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(1.6f, 0.9f, 0.12f), ModelFactory.Mat(0x141414));
-                var g = ModelFactory.Glow(neon, 2.6f);
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(1.6f, 0.9f, 0.12f), ModelKit.Mat(0x141414));
+                var g = ModelKit.Glow(neon, 2.6f);
                 Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.75f, -0.82f), new Vector3(1.45f, 0.04f, 0.03f), g);
                 Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 1.95f, -0.82f), new Vector3(1.45f, 0.04f, 0.03f), g);
                 Part(st, PrimitiveType.Cube, new Vector3(dx + 0.15f, 2.35f, -0.82f), new Vector3(0.04f, 0.82f, 0.03f), g);
@@ -352,15 +352,15 @@ namespace Loab.Game
                 bool gilt = s.signStyle == 1;
                 uint trim = gilt ? 0xD4AF37u : 0xFFF1C9u;
                 float bw = gilt ? 1.7f : 1.5f, bh = gilt ? 0.95f : 0.85f;
-                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(bw, bh, 0.06f), ModelFactory.Mat(board));
-                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.79f), new Vector3(bw - 0.12f, bh - 0.12f, 0.02f), ModelFactory.Mat(trim));
-                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.8f), new Vector3(bw - 0.18f, bh - 0.18f, 0.02f), ModelFactory.Mat(board));
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.75f), new Vector3(bw, bh, 0.06f), ModelKit.Mat(board));
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.79f), new Vector3(bw - 0.12f, bh - 0.12f, 0.02f), ModelKit.Mat(trim));
+                Part(st, PrimitiveType.Cube, new Vector3(dx + 0.85f, 2.35f, -0.8f), new Vector3(bw - 0.18f, bh - 0.18f, 0.02f), ModelKit.Mat(board));
                 if (gilt)
                 {
                     // A scrolled iron bracket and a lamp lighting the board.
-                    Part(st, PrimitiveType.Cylinder, new Vector3(dx + 1.0f, 3.05f, -0.75f), new Vector3(0.22f, 0.02f, 0.22f), ModelFactory.Mat(0x2b2b2b)).transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    Part(st, PrimitiveType.Cylinder, new Vector3(dx + 1.0f, 3.05f, -0.75f), new Vector3(0.22f, 0.02f, 0.22f), ModelKit.Mat(0x2b2b2b)).transform.localRotation = Quaternion.Euler(90, 0, 0);
                     var lp = new Vector3(dx + 0.85f, 3.0f, -1.05f);
-                    Part(st, PrimitiveType.Cube, lp, new Vector3(0.18f, 0.06f, 0.12f), ModelFactory.Glow(0xFFD27A, 2f));
+                    Part(st, PrimitiveType.Cube, lp, new Vector3(0.18f, 0.06f, 0.12f), ModelKit.Glow(0xFFD27A, 2f));
                     Halo(st, lp + Vector3.down * 0.3f, 1.1f, 0xFFD27A, 0.5f);
                 }
             }
@@ -374,12 +374,12 @@ namespace Loab.Game
                 aw.localPosition = new Vector3(Mathf.Max(0.8f, dx - 2.1f), 2.45f, -1.05f);
                 aw.localRotation = Quaternion.Euler(-22f, 0, 0);
                 for (int k = 0; k < 6; k++)
-                    Part(aw, PrimitiveType.Cube, new Vector3(-1.05f + k * 0.42f, 0, 0), new Vector3(0.42f, 0.04f, 0.7f), ModelFactory.Mat(k % 2 == 0 ? s.awningColor : 0xF5F1E8u));
-                Part(aw, PrimitiveType.Cube, new Vector3(0, -0.08f, -0.34f), new Vector3(2.52f, 0.16f, 0.03f), ModelFactory.Mat(s.awningColor)); // valance
+                    Part(aw, PrimitiveType.Cube, new Vector3(-1.05f + k * 0.42f, 0, 0), new Vector3(0.42f, 0.04f, 0.7f), ModelKit.Mat(k % 2 == 0 ? s.awningColor : 0xF5F1E8u));
+                Part(aw, PrimitiveType.Cube, new Vector3(0, -0.08f, -0.34f), new Vector3(2.52f, 0.16f, 0.03f), ModelKit.Mat(s.awningColor)); // valance
                 // Two poles down to the pavement, so it reads as a canopy even when the front wall is cut away.
                 float ax = Mathf.Max(0.8f, dx - 2.1f);
                 foreach (float px in new[] { ax - 1.2f, ax + 1.2f })
-                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 1.15f, -1.36f), new Vector3(0.05f, 1.15f, 0.05f), ModelFactory.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 1.15f, -1.36f), new Vector3(0.05f, 1.15f, 0.05f), ModelKit.Mat(0x2b2b2b));
             }
             // Planters either side of the door, in the chosen style (street front).
             foreach (var px in new[] { dx - 1.4f, dx + 2.6f })
@@ -388,26 +388,26 @@ namespace Loab.Game
                 if (s.planterStyle == 3)
                 {
                     // An olive tree in a round terracotta pot.
-                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 0.22f, -1.15f), new Vector3(0.5f, 0.22f, 0.5f), ModelFactory.Mat(0xB5532E));
-                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 0.75f, -1.15f), new Vector3(0.06f, 0.35f, 0.06f), ModelFactory.Mat(0x6b5a45));
-                    Part(st, PrimitiveType.Sphere, new Vector3(px, 1.2f, -1.15f), new Vector3(0.62f, 0.5f, 0.62f), ModelFactory.Mat(0x8A9A6B));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 0.22f, -1.15f), new Vector3(0.5f, 0.22f, 0.5f), ModelKit.Mat(0xB5532E));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(px, 0.75f, -1.15f), new Vector3(0.06f, 0.35f, 0.06f), ModelKit.Mat(0x6b5a45));
+                    Part(st, PrimitiveType.Sphere, new Vector3(px, 1.2f, -1.15f), new Vector3(0.62f, 0.5f, 0.62f), ModelKit.Mat(0x8A9A6B));
                     continue;
                 }
-                Part(st, PrimitiveType.Cube, new Vector3(px, 0.2f, -1.15f), new Vector3(0.7f, 0.4f, 0.45f), ModelFactory.Mat(0x8a5a3a));
+                Part(st, PrimitiveType.Cube, new Vector3(px, 0.2f, -1.15f), new Vector3(0.7f, 0.4f, 0.45f), ModelKit.Mat(0x8a5a3a));
                 if (s.planterStyle == 2)
                 {
                     // Flowers: a mound of green dotted with colour (seasonal: no blooms in winter).
-                    Part(st, PrimitiveType.Sphere, new Vector3(px, 0.47f, -1.15f), new Vector3(0.62f, 0.22f, 0.38f), ModelFactory.Mat(0x4f8f4f));
+                    Part(st, PrimitiveType.Sphere, new Vector3(px, 0.47f, -1.15f), new Vector3(0.62f, 0.22f, 0.38f), ModelKit.Mat(0x4f8f4f));
                     if (s.Season != 1)
                     {
                         uint[] bl = { 0xE63946, 0xFFD166, 0xF4A261, 0xC77DFF, 0xFFFFFF };
                         for (int k = 0; k < 7; k++)
-                            Part(st, PrimitiveType.Sphere, new Vector3(px - 0.27f + k * 0.09f, 0.56f + (k % 2) * 0.04f, -1.15f + ((k * 37) % 5 - 2) * 0.05f), Vector3.one * 0.09f, ModelFactory.Mat(bl[k % bl.Length]));
+                            Part(st, PrimitiveType.Sphere, new Vector3(px - 0.27f + k * 0.09f, 0.56f + (k % 2) * 0.04f, -1.15f + ((k * 37) % 5 - 2) * 0.05f), Vector3.one * 0.09f, ModelKit.Mat(bl[k % bl.Length]));
                     }
                     continue;
                 }
-                Part(st, PrimitiveType.Sphere, new Vector3(px - 0.15f, 0.5f, -1.15f), new Vector3(0.38f, 0.32f, 0.38f), ModelFactory.Mat(0x6CC070));
-                Part(st, PrimitiveType.Sphere, new Vector3(px + 0.17f, 0.52f, -1.12f), new Vector3(0.34f, 0.36f, 0.34f), ModelFactory.Mat(0x5aab5e));
+                Part(st, PrimitiveType.Sphere, new Vector3(px - 0.15f, 0.5f, -1.15f), new Vector3(0.38f, 0.32f, 0.38f), ModelKit.Mat(0x6CC070));
+                Part(st, PrimitiveType.Sphere, new Vector3(px + 0.17f, 0.52f, -1.12f), new Vector3(0.34f, 0.36f, 0.34f), ModelKit.Mat(0x5aab5e));
             }
             // Winter decorations (task Z8): a tree on the pavement and coloured bulbs strung from the lamp to the
             // sign. Not batched, so LateUpdate can show them only in winter.
@@ -415,20 +415,20 @@ namespace Loab.Game
             _festive.SetParent(_roomRoot, false);
             {
                 float tx = Mathf.Min(dx + 4.3f, maxX - 0.6f);
-                Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.15f, -2.3f), new Vector3(0.18f, 0.15f, 0.18f), ModelFactory.Mat(0x6b4226));
+                Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.15f, -2.3f), new Vector3(0.18f, 0.15f, 0.18f), ModelKit.Mat(0x6b4226));
                 // Six narrowing tiers read as a cone (there's no cone primitive).
                 float[] tiers = { 1.0f, 0.84f, 0.68f, 0.52f, 0.36f, 0.2f };
                 for (int i = 0; i < tiers.Length; i++)
-                    Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.42f + i * 0.24f, -2.3f), new Vector3(tiers[i], 0.11f, tiers[i]), ModelFactory.Mat(i % 2 == 0 ? 0x1f6b3a : 0x23784a));
+                    Part(_festive, PrimitiveType.Cylinder, new Vector3(tx, 0.42f + i * 0.24f, -2.3f), new Vector3(tiers[i], 0.11f, tiers[i]), ModelKit.Mat(i % 2 == 0 ? 0x1f6b3a : 0x23784a));
                 float topY = 0.42f + tiers.Length * 0.24f;
-                Part(_festive, PrimitiveType.Sphere, new Vector3(tx, topY, -2.3f), new Vector3(0.16f, 0.16f, 0.16f), ModelFactory.Glow(0xFFD166, 2f));
+                Part(_festive, PrimitiveType.Sphere, new Vector3(tx, topY, -2.3f), new Vector3(0.16f, 0.16f, 0.16f), ModelKit.Glow(0xFFD166, 2f));
                 Halo(_festive, new Vector3(tx, topY, -2.3f), 0.8f, 0xFFD166, 0.8f);
                 uint[] bauble = { 0xE63946, 0xFFD166, 0x4CC9F0, 0xF4A261 };
                 for (int i = 0; i < 10; i++)
                 {
                     int tier = i % 5;
                     float ang = i * 2.4f, r = tiers[tier] * 0.5f; // on the rim of the tier
-                    Part(_festive, PrimitiveType.Sphere, new Vector3(tx + Mathf.Cos(ang) * r, 0.42f + tier * 0.24f - 0.04f, -2.3f + Mathf.Sin(ang) * r), Vector3.one * 0.09f, ModelFactory.Glow(bauble[i % 4], 1.2f));
+                    Part(_festive, PrimitiveType.Sphere, new Vector3(tx + Mathf.Cos(ang) * r, 0.42f + tier * 0.24f - 0.04f, -2.3f + Mathf.Sin(ang) * r), Vector3.one * 0.09f, ModelKit.Glow(bauble[i % 4], 1.2f));
                 }
                 // Bulbs from the lamp to the sign post.
                 Vector3 a0 = new Vector3(dx - 3f, 2.6f, -2.6f), a1 = new Vector3(dx + 1.4f, 2.7f, -0.75f);
@@ -436,7 +436,7 @@ namespace Loab.Game
                 {
                     float k = i / 12f;
                     var p = Vector3.Lerp(a0, a1, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.35f;
-                    Part(_festive, PrimitiveType.Sphere, p, Vector3.one * 0.09f, ModelFactory.Glow(bauble[i % 4], 1.8f));
+                    Part(_festive, PrimitiveType.Sphere, p, Vector3.one * 0.09f, ModelKit.Glow(bauble[i % 4], 1.8f));
                 }
             }
 
@@ -453,13 +453,13 @@ namespace Loab.Game
                     foreach (var (sx, col) in new[] { (dx - 5.2f, 0xC0392Bu), (dx + 6.3f, 0x1E8449u) }) // clear of the winter tree at dx + 4.3
                     {
                         if (sx < minX + 0.6f || sx > maxX - 0.6f) continue;
-                        Part(root, PrimitiveType.Cube, new Vector3(sx, 0.45f, -2.3f), new Vector3(1.4f, 0.9f, 0.7f), ModelFactory.Mat(0x8a5a3a));       // counter
-                        Part(root, PrimitiveType.Cube, new Vector3(sx - 0.65f, 1.1f, -2.3f), new Vector3(0.06f, 1.3f, 0.06f), ModelFactory.Mat(0x5a3a22));
-                        Part(root, PrimitiveType.Cube, new Vector3(sx + 0.65f, 1.1f, -2.3f), new Vector3(0.06f, 1.3f, 0.06f), ModelFactory.Mat(0x5a3a22));
+                        Part(root, PrimitiveType.Cube, new Vector3(sx, 0.45f, -2.3f), new Vector3(1.4f, 0.9f, 0.7f), ModelKit.Mat(0x8a5a3a));       // counter
+                        Part(root, PrimitiveType.Cube, new Vector3(sx - 0.65f, 1.1f, -2.3f), new Vector3(0.06f, 1.3f, 0.06f), ModelKit.Mat(0x5a3a22));
+                        Part(root, PrimitiveType.Cube, new Vector3(sx + 0.65f, 1.1f, -2.3f), new Vector3(0.06f, 1.3f, 0.06f), ModelKit.Mat(0x5a3a22));
                         for (int k = 0; k < 4; k++) // striped awning
-                            Part(root, PrimitiveType.Cube, new Vector3(sx - 0.56f + k * 0.375f, 1.78f, -2.3f), new Vector3(0.375f, 0.06f, 0.9f), ModelFactory.Mat(k % 2 == 0 ? col : 0xF5F1E8u));
+                            Part(root, PrimitiveType.Cube, new Vector3(sx - 0.56f + k * 0.375f, 1.78f, -2.3f), new Vector3(0.375f, 0.06f, 0.9f), ModelKit.Mat(k % 2 == 0 ? col : 0xF5F1E8u));
                         for (int k = 0; k < 5; k++)
-                            Part(root, PrimitiveType.Sphere, new Vector3(sx - 0.6f + k * 0.3f, 1.72f, -2.75f), Vector3.one * 0.07f, ModelFactory.Glow(0xFFD27A, 1.8f));
+                            Part(root, PrimitiveType.Sphere, new Vector3(sx - 0.6f + k * 0.3f, 1.72f, -2.75f), Vector3.one * 0.07f, ModelKit.Glow(0xFFD27A, 1.8f));
                     }
                     continue;
                 }
@@ -475,7 +475,7 @@ namespace Loab.Game
                     {
                         float k = i / (float)count;
                         var p = Vector3.Lerp(a, b, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.3f;
-                        var flag = Part(root, PrimitiveType.Cube, p + Vector3.down * 0.1f, new Vector3(0.16f, 0.2f, 0.01f), ModelFactory.Mat(cols[n++ % cols.Length]));
+                        var flag = Part(root, PrimitiveType.Cube, p + Vector3.down * 0.1f, new Vector3(0.16f, 0.2f, 0.01f), ModelKit.Mat(cols[n++ % cols.Length]));
                         flag.transform.rotation = Quaternion.LookRotation(b - a) * Quaternion.Euler(0, 90, 45);
                     }
                 }
@@ -522,9 +522,9 @@ namespace Loab.Game
             int tier = Sim.Game.PlinthTier(_g.S.reputation);
             if (tier == _plinthTier || _plinth == null) return;
             _plinthTier = tier;
-            _plinth.sharedMaterial = ModelFactory.Mat(PlinthColours[tier]);
-            _plaqueMount.sharedMaterial = ModelFactory.Mat(PlaqueMounts[tier]);
-            _plaqueCard.sharedMaterial = tier >= 3 ? ModelFactory.Glow(PlaqueCards[tier], 0.25f) : ModelFactory.Mat(PlaqueCards[tier]);
+            _plinth.sharedMaterial = ModelKit.Mat(PlinthColours[tier]);
+            _plaqueMount.sharedMaterial = ModelKit.Mat(PlaqueMounts[tier]);
+            _plaqueCard.sharedMaterial = tier >= 3 ? ModelKit.Glow(PlaqueCards[tier], 0.25f) : ModelKit.Mat(PlaqueCards[tier]);
         }
 
         // Rain as fine clear threads falling onto the model (brief 13).
@@ -537,15 +537,15 @@ namespace Loab.Game
             if (snow != _snowing)
             {
                 _snowing = snow;
-                var mat = snow ? ModelFactory.Mat(0xF4F7FB) : ModelFactory.Mat(0xBFD4E6);
+                var mat = snow ? ModelKit.Mat(0xF4F7FB) : ModelKit.Mat(0xBFD4E6);
                 foreach (var t in _rain) { t.localScale = snow ? Vector3.one * 0.05f : new Vector3(0.012f, 0.32f, 0.012f); t.GetComponent<Renderer>().sharedMaterial = mat; }
             }
             if (_rain.Count < want)
             {
-                var m = ModelFactory.Mat(0xBFD4E6);
+                var m = ModelKit.Mat(0xBFD4E6);
                 while (_rain.Count < want)
                 {
-                    var d = Part(_fxRoot, PrimitiveType.Cube, RandomRainPos(true), _snowing ? Vector3.one * 0.05f : new Vector3(0.012f, 0.32f, 0.012f), _snowing ? ModelFactory.Mat(0xF4F7FB) : m);
+                    var d = Part(_fxRoot, PrimitiveType.Cube, RandomRainPos(true), _snowing ? Vector3.one * 0.05f : new Vector3(0.012f, 0.32f, 0.012f), _snowing ? ModelKit.Mat(0xF4F7FB) : m);
                     d.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     _rain.Add(d.transform);
                 }
@@ -588,9 +588,9 @@ namespace Loab.Game
             if (s.doorColor != 0)
             {
                 // The door, swung open against the façade to the left of the doorway.
-                var door = Part(st, PrimitiveType.Cube, new Vector3(dx - 0.5f - 0.45f, 1.0f, face - 0.03f), new Vector3(0.9f, 2.0f, 0.06f), ModelFactory.Mat(s.doorColor));
-                Part(st, PrimitiveType.Cube, new Vector3(dx - 0.5f - 0.45f, 1.45f, face - 0.065f), new Vector3(0.6f, 0.7f, 0.01f), ModelFactory.Mat(0x9fc5d6)); // glass
-                Part(st, PrimitiveType.Sphere, new Vector3(dx - 0.5f - 0.15f, 1.0f, face - 0.08f), Vector3.one * 0.07f, ModelFactory.Mat(0xD4AF37));        // handle
+                var door = Part(st, PrimitiveType.Cube, new Vector3(dx - 0.5f - 0.45f, 1.0f, face - 0.03f), new Vector3(0.9f, 2.0f, 0.06f), ModelKit.Mat(s.doorColor));
+                Part(st, PrimitiveType.Cube, new Vector3(dx - 0.5f - 0.45f, 1.45f, face - 0.065f), new Vector3(0.6f, 0.7f, 0.01f), ModelKit.Mat(0x9fc5d6)); // glass
+                Part(st, PrimitiveType.Sphere, new Vector3(dx - 0.5f - 0.15f, 1.0f, face - 0.08f), Vector3.one * 0.07f, ModelKit.Mat(0xD4AF37));        // handle
             }
             // Window posters at knee height on the outside of the front wall, so they show even when it's cut away.
             float[] slots = { dx - 2.4f, dx + 1.75f, dx - 3.15f, dx + 3.5f, dx - 3.9f, dx + 4.25f };
@@ -607,10 +607,10 @@ namespace Loab.Game
                     if (onWall) { x = c; placed = k + 1; break; }
                 }
                 if (float.IsNaN(x)) break;
-                Part(st, PrimitiveType.Cube, new Vector3(x, 0.4f, face), new Vector3(0.44f, 0.56f, 0.015f), ModelFactory.Mat(p.Color));
-                Part(st, PrimitiveType.Cube, new Vector3(x, 0.55f, face - 0.01f), new Vector3(0.34f, 0.08f, 0.01f), ModelFactory.Mat(p.Ink)); // headline
-                Part(st, PrimitiveType.Cube, new Vector3(x, 0.38f, face - 0.01f), new Vector3(0.26f, 0.04f, 0.01f), ModelFactory.Mat(p.Ink));
-                Part(st, PrimitiveType.Cube, new Vector3(x, 0.28f, face - 0.01f), new Vector3(0.3f, 0.04f, 0.01f), ModelFactory.Mat(p.Ink));
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.4f, face), new Vector3(0.44f, 0.56f, 0.015f), ModelKit.Mat(p.Color));
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.55f, face - 0.01f), new Vector3(0.34f, 0.08f, 0.01f), ModelKit.Mat(p.Ink)); // headline
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.38f, face - 0.01f), new Vector3(0.26f, 0.04f, 0.01f), ModelKit.Mat(p.Ink));
+                Part(st, PrimitiveType.Cube, new Vector3(x, 0.28f, face - 0.01f), new Vector3(0.3f, 0.04f, 0.01f), ModelKit.Mat(p.Ink));
                 _posterSpots.Add((new Vector3(x, 0.4f, face - 0.02f), p.Label, p.Ink));
             }
             if (s.aboard)
@@ -621,13 +621,13 @@ namespace Loab.Game
                 ab.localRotation = Quaternion.Euler(0, 20, 0);
                 foreach (float sgn in new[] { -1f, 1f })
                 {
-                    var b = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.45f, sgn * 0.14f), new Vector3(0.55f, 0.9f, 0.03f), ModelFactory.Mat(0x6b4226));
+                    var b = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.45f, sgn * 0.14f), new Vector3(0.55f, 0.9f, 0.03f), ModelKit.Mat(0x6b4226));
                     b.transform.localRotation = Quaternion.Euler(sgn * 14f, 0, 0);
-                    var chalk = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.47f, sgn * 0.16f), new Vector3(0.45f, 0.72f, 0.01f), ModelFactory.Mat(0x2b2f2b));
+                    var chalk = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.47f, sgn * 0.16f), new Vector3(0.45f, 0.72f, 0.01f), ModelKit.Mat(0x2b2f2b));
                     chalk.transform.localRotation = Quaternion.Euler(sgn * 14f, 0, 0);
                     for (int k = 0; k < 3; k++)
                     {
-                        var l = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.66f - k * 0.17f, sgn * 0.175f + sgn * k * 0.04f * Mathf.Sin(14f * Mathf.Deg2Rad)), new Vector3(0.34f - k * 0.06f, 0.035f, 0.005f), ModelFactory.Mat(k == 0 ? 0xFFD166u : 0xF5F1E8u));
+                        var l = Part(ab, PrimitiveType.Cube, new Vector3(0, 0.66f - k * 0.17f, sgn * 0.175f + sgn * k * 0.04f * Mathf.Sin(14f * Mathf.Deg2Rad)), new Vector3(0.34f - k * 0.06f, 0.035f, 0.005f), ModelKit.Mat(k == 0 ? 0xFFD166u : 0xF5F1E8u));
                         l.transform.localRotation = Quaternion.Euler(sgn * 14f, 0, 0);
                     }
                 }
@@ -640,9 +640,9 @@ namespace Loab.Game
                 uint[] bl = s.Season == 1 ? new uint[] { 0x2f6b3a, 0xE63946 } : new uint[] { 0xE63946, 0xFFD166, 0xC77DFF, 0xF4A261, 0xFFFFFF };
                 foreach (var b in spots)
                 {
-                    Part(st, PrimitiveType.Cylinder, b + Vector3.up * 0.25f, new Vector3(0.01f, 0.25f, 0.01f), ModelFactory.Mat(0x2b2b2b));
-                    Part(st, PrimitiveType.Sphere, b, new Vector3(0.42f, 0.3f, 0.42f), ModelFactory.Mat(0x4f8f4f));
-                    for (int k = 0; k < 6; k++) { float a = k * 1.05f; Part(st, PrimitiveType.Sphere, b + new Vector3(Mathf.Cos(a) * 0.17f, -0.05f + (k % 2) * 0.08f, Mathf.Sin(a) * 0.17f), Vector3.one * 0.1f, ModelFactory.Mat(bl[k % bl.Length])); }
+                    Part(st, PrimitiveType.Cylinder, b + Vector3.up * 0.25f, new Vector3(0.01f, 0.25f, 0.01f), ModelKit.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Sphere, b, new Vector3(0.42f, 0.3f, 0.42f), ModelKit.Mat(0x4f8f4f));
+                    for (int k = 0; k < 6; k++) { float a = k * 1.05f; Part(st, PrimitiveType.Sphere, b + new Vector3(Mathf.Cos(a) * 0.17f, -0.05f + (k % 2) * 0.08f, Mathf.Sin(a) * 0.17f), Vector3.one * 0.1f, ModelKit.Mat(bl[k % bl.Length])); }
                 }
             }
             if (s.lanterns)
@@ -650,9 +650,9 @@ namespace Loab.Game
                 // Two lanterns on short posts either side of the door.
                 foreach (float lx in new[] { dx - 0.75f, dx + 0.75f })
                 {
-                    Part(st, PrimitiveType.Cylinder, new Vector3(lx, 0.75f, -1.0f), new Vector3(0.05f, 0.75f, 0.05f), ModelFactory.Mat(0x2b2b2b));
-                    Part(st, PrimitiveType.Cube, new Vector3(lx, 1.62f, -1.0f), new Vector3(0.2f, 0.26f, 0.2f), ModelFactory.Mat(0x2b2b2b));
-                    Part(st, PrimitiveType.Cube, new Vector3(lx, 1.62f, -1.0f), new Vector3(0.15f, 0.2f, 0.22f), ModelFactory.Glow(0xFFC46B, 2.2f));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(lx, 0.75f, -1.0f), new Vector3(0.05f, 0.75f, 0.05f), ModelKit.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Cube, new Vector3(lx, 1.62f, -1.0f), new Vector3(0.2f, 0.26f, 0.2f), ModelKit.Mat(0x2b2b2b));
+                    Part(st, PrimitiveType.Cube, new Vector3(lx, 1.62f, -1.0f), new Vector3(0.15f, 0.2f, 0.22f), ModelKit.Glow(0xFFC46B, 2.2f));
                     Halo(st, new Vector3(lx, 1.62f, -1.0f), 0.9f, 0xFFC46B, 0.6f);
                 }
             }
@@ -660,7 +660,7 @@ namespace Loab.Game
             {
                 // Festoon lights: warm bulbs from the lamp post to the sign post, and on across the front to a pole.
                 float far = Mathf.Min(maxX - 0.4f, dx + 5.2f);
-                Part(st, PrimitiveType.Cylinder, new Vector3(far, 1.4f, -2.2f), new Vector3(0.06f, 1.4f, 0.06f), ModelFactory.Mat(0x2b2b2b));
+                Part(st, PrimitiveType.Cylinder, new Vector3(far, 1.4f, -2.2f), new Vector3(0.06f, 1.4f, 0.06f), ModelKit.Mat(0x2b2b2b));
                 var runs = new[] { (new Vector3(dx - 3f, 2.75f, -2.6f), new Vector3(dx + 1.4f, 2.85f, -0.75f)), (new Vector3(dx + 1.4f, 2.85f, -0.75f), new Vector3(far, 2.75f, -2.2f)) };
                 foreach (var (a0, a1) in runs)
                 {
@@ -669,7 +669,7 @@ namespace Loab.Game
                     {
                         float k = i / (float)n;
                         var p = Vector3.Lerp(a0, a1, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.3f;
-                        Part(st, PrimitiveType.Sphere, p, Vector3.one * 0.08f, ModelFactory.Glow(0xFFD9A0, 2.2f));
+                        Part(st, PrimitiveType.Sphere, p, Vector3.one * 0.08f, ModelKit.Glow(0xFFD9A0, 2.2f));
                         if (i % 3 == 0) Halo(st, p, 0.45f, 0xFFD9A0, 0.35f);
                     }
                 }
@@ -686,9 +686,9 @@ namespace Loab.Game
             _chefFig = new GameObject("Chef");
             _chefFig.transform.SetParent(st, false);
             var t = _chefFig.transform;
-            Part(t, PrimitiveType.Cylinder, new Vector3(kx - 0.15f, 1.55f, kz - 0.02f), new Vector3(0.34f, 0.22f, 0.12f), ModelFactory.Mat(0xF2F2F2));  // whites
-            Part(t, PrimitiveType.Sphere, new Vector3(kx - 0.15f, 1.86f, kz - 0.04f), new Vector3(0.24f, 0.24f, 0.16f), ModelFactory.Mat(0xE0AC69)); // head
-            Part(t, PrimitiveType.Cylinder, new Vector3(kx - 0.15f, 2.02f, kz - 0.04f), new Vector3(0.2f, 0.1f, 0.14f), ModelFactory.Mat(0xFFFFFF));  // toque
+            Part(t, PrimitiveType.Cylinder, new Vector3(kx - 0.15f, 1.55f, kz - 0.02f), new Vector3(0.34f, 0.22f, 0.12f), ModelKit.Mat(0xF2F2F2));  // whites
+            Part(t, PrimitiveType.Sphere, new Vector3(kx - 0.15f, 1.86f, kz - 0.04f), new Vector3(0.24f, 0.24f, 0.16f), ModelKit.Mat(0xE0AC69)); // head
+            Part(t, PrimitiveType.Cylinder, new Vector3(kx - 0.15f, 2.02f, kz - 0.04f), new Vector3(0.2f, 0.1f, 0.14f), ModelKit.Mat(0xFFFFFF));  // toque
             _chefFig.SetActive(false);
         }
 
@@ -699,12 +699,12 @@ namespace Loab.Game
             {
                 // The galley kitchen (Phase 8): a small hatch in the back wall with one heat lamp.
                 float kx = w / 2f + 1.5f, kz = h - 0.53f;
-                var steel = ModelFactory.Mat(0xB8BEC4);
-                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.7f, kz), new Vector3(0.9f, 0.7f, 0.06f), ModelFactory.Mat(0x2a2a2a));
+                var steel = ModelKit.Mat(0xB8BEC4);
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.7f, kz), new Vector3(0.9f, 0.7f, 0.06f), ModelKit.Mat(0x2a2a2a));
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 1.33f, kz - 0.1f), new Vector3(1.0f, 0.05f, 0.24f), steel);
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 2.08f, kz - 0.04f), new Vector3(1.0f, 0.07f, 0.12f), steel);
                 var lamp = new Vector3(kx, 1.98f, kz - 0.1f);
-                Part(st, PrimitiveType.Cube, lamp, new Vector3(0.24f, 0.05f, 0.1f), ModelFactory.Glow(0xFF9A3C, 1.6f));
+                Part(st, PrimitiveType.Cube, lamp, new Vector3(0.24f, 0.05f, 0.1f), ModelKit.Glow(0xFF9A3C, 1.6f));
                 Halo(st, lamp + Vector3.down * 0.1f, 0.5f, 0xFF9A3C, 0.5f);
                 BuildChef(st, kx, kz);
             }
@@ -712,16 +712,16 @@ namespace Loab.Game
             {
                 float kx = w / 2f + 1.5f, kz = h - 0.53f; // just in front of the back wall's inner face (h - 0.5)
                 BuildChef(st, kx, kz);
-                var steel = ModelFactory.Mat(0xB8BEC4);
-                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.75f, kz), new Vector3(1.6f, 0.9f, 0.06f), ModelFactory.Mat(0x2a2a2a));        // the hatch
+                var steel = ModelKit.Mat(0xB8BEC4);
+                Part(st, PrimitiveType.Cube, new Vector3(kx, 1.75f, kz), new Vector3(1.6f, 0.9f, 0.06f), ModelKit.Mat(0x2a2a2a));        // the hatch
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 1.27f, kz - 0.12f), new Vector3(1.75f, 0.06f, 0.3f), steel);                    // the pass shelf
                 Part(st, PrimitiveType.Cube, new Vector3(kx, 2.24f, kz - 0.05f), new Vector3(1.75f, 0.08f, 0.16f), steel);                   // lintel
                 for (int i = -1; i <= 1; i++)
                 {
                     var lamp = new Vector3(kx + i * 0.5f, 2.1f, kz - 0.12f);
-                    Part(st, PrimitiveType.Cube, lamp, new Vector3(0.22f, 0.05f, 0.12f), ModelFactory.Glow(0xFF9A3C, 1.8f));                // heat lamps
+                    Part(st, PrimitiveType.Cube, lamp, new Vector3(0.22f, 0.05f, 0.12f), ModelKit.Glow(0xFF9A3C, 1.8f));                // heat lamps
                     Halo(st, lamp + Vector3.down * 0.1f, 0.6f, 0xFF9A3C, 0.6f);
-                    Part(st, PrimitiveType.Cylinder, new Vector3(kx + i * 0.5f, 1.33f, kz - 0.14f), new Vector3(0.28f, 0.02f, 0.28f), ModelFactory.Mat(0xF5F1E8)); // plates
+                    Part(st, PrimitiveType.Cylinder, new Vector3(kx + i * 0.5f, 1.33f, kz - 0.14f), new Vector3(0.28f, 0.02f, 0.28f), ModelKit.Mat(0xF5F1E8)); // plates
                 }
             }
             if (s.rooftop)
@@ -729,36 +729,36 @@ namespace Loab.Game
                 // The building behind: centre and size as in BuildRoom's massing call.
                 var c = new Vector3((w - 1) / 2f - 2f, 0, maxZ + 4.2f + (s.garden ? 3.4f : 0f));
                 float top = -0.755f + 2.4f;
-                Part(st, PrimitiveType.Cube, new Vector3(c.x, top + 0.03f, c.z), new Vector3(8.4f, 0.06f, 3.9f), ModelFactory.Mat(0x9C6B44)); // decking
-                var rail = ModelFactory.Mat(0x2b2b2b);
+                Part(st, PrimitiveType.Cube, new Vector3(c.x, top + 0.03f, c.z), new Vector3(8.4f, 0.06f, 3.9f), ModelKit.Mat(0x9C6B44)); // decking
+                var rail = ModelKit.Mat(0x2b2b2b);
                 Part(st, PrimitiveType.Cube, new Vector3(c.x, top + 0.5f, c.z - 1.95f), new Vector3(8.4f, 0.05f, 0.05f), rail);
                 Part(st, PrimitiveType.Cube, new Vector3(c.x - 4.2f, top + 0.5f, c.z), new Vector3(0.05f, 0.05f, 3.9f), rail);
                 Part(st, PrimitiveType.Cube, new Vector3(c.x + 4.2f, top + 0.5f, c.z), new Vector3(0.05f, 0.05f, 3.9f), rail);
                 for (int i = 0; i < 3; i++)
                 {
                     float x = c.x - 2.8f + i * 2.8f;
-                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 0.38f, c.z), new Vector3(0.7f, 0.04f, 0.7f), ModelFactory.Mat(0x6b4a2e));
-                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 0.9f, c.z), new Vector3(0.04f, 0.55f, 0.04f), ModelFactory.Mat(0xeeeeee));
-                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 1.45f, c.z), new Vector3(1.3f, 0.03f, 1.3f), ModelFactory.Mat(i == 1 ? 0xF4A261u : 0x264653u));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 0.38f, c.z), new Vector3(0.7f, 0.04f, 0.7f), ModelKit.Mat(0x6b4a2e));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 0.9f, c.z), new Vector3(0.04f, 0.55f, 0.04f), ModelKit.Mat(0xeeeeee));
+                    Part(st, PrimitiveType.Cylinder, new Vector3(x, top + 1.45f, c.z), new Vector3(1.3f, 0.03f, 1.3f), ModelKit.Mat(i == 1 ? 0xF4A261u : 0x264653u));
                 }
                 for (int i = 0; i <= 8; i++)
                 {
                     var p = new Vector3(c.x - 4f + i, top + 1.7f - Mathf.Sin(i / 8f * Mathf.PI) * 0.25f, c.z - 1.8f);
-                    Part(st, PrimitiveType.Sphere, p, Vector3.one * 0.1f, ModelFactory.Glow(0xFFD27A, 2f));
+                    Part(st, PrimitiveType.Sphere, p, Vector3.one * 0.1f, ModelKit.Glow(0xFFD27A, 2f));
                 }
             }
             if (s.brewery)
             {
-                var copper = ModelFactory.Mat(0xB87333);
+                var copper = ModelKit.Mat(0xB87333);
                 for (int i = 0; i < 3; i++)
                 {
                     // On the plinth strip between the left wall (outer face x = -0.75) and the edge (x = -1.75).
                     var p = new Vector3(-1.25f, 0, 2.5f + i * 1.4f);
                     Part(st, PrimitiveType.Cylinder, p + Vector3.up * 1.0f, new Vector3(0.8f, 0.85f, 0.8f), copper);
                     Part(st, PrimitiveType.Sphere, p + Vector3.up * 1.85f, new Vector3(0.8f, 0.4f, 0.8f), copper);
-                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 0.08f, new Vector3(0.7f, 0.08f, 0.7f), ModelFactory.Mat(0x3a3a3a));
+                    Part(st, PrimitiveType.Cylinder, p + Vector3.up * 0.08f, new Vector3(0.7f, 0.08f, 0.7f), ModelKit.Mat(0x3a3a3a));
                 }
-                Part(st, PrimitiveType.Cube, new Vector3(-1.25f, 2.2f, 3.9f), new Vector3(0.07f, 0.07f, 2.9f), ModelFactory.Mat(0x8a5a2b)); // pipework
+                Part(st, PrimitiveType.Cube, new Vector3(-1.25f, 2.2f, 3.9f), new Vector3(0.07f, 0.07f, 2.9f), ModelKit.Mat(0x8a5a2b)); // pipework
             }
         }
 
@@ -780,16 +780,16 @@ namespace Loab.Game
             _trophyRoot.SetParent(_roomRoot, false);
             if (n == 0) return;
             float h = _g.S.gridH, z = h - 0.62f, x0 = 0.6f;
-            Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x0 + 1.4f, 2.25f, z), new Vector3(3.0f, 0.06f, 0.24f), ModelFactory.Mat(0x5a3a22));  // the shelf
-            Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x0 + 1.4f, 2.62f, z + 0.1f), new Vector3(3.0f, 0.7f, 0.02f), ModelFactory.Mat(0x2b1d14)); // a dark backing
+            Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x0 + 1.4f, 2.25f, z), new Vector3(3.0f, 0.06f, 0.24f), ModelKit.Mat(0x5a3a22));  // the shelf
+            Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x0 + 1.4f, 2.62f, z + 0.1f), new Vector3(3.0f, 0.7f, 0.02f), ModelKit.Mat(0x2b1d14)); // a dark backing
             int shown = Mathf.Min(15, n);
             for (int i = 0; i < shown; i++)
             {
                 var t = Sim.Trophies.Get(_g.S.trophies[i]);
                 uint col = t != null ? Sim.Trophies.TierColors[t.Tier] : 0xFFD166u;
                 float x = x0 + 0.1f + i * 0.19f;
-                var mat = ModelFactory.Mat(col);
-                Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x, 2.31f, z), new Vector3(0.1f, 0.06f, 0.1f), ModelFactory.Mat(0x2b2b2b));   // base
+                var mat = ModelKit.Mat(col);
+                Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x, 2.31f, z), new Vector3(0.1f, 0.06f, 0.1f), ModelKit.Mat(0x2b2b2b));   // base
                 Part(_trophyRoot, PrimitiveType.Cylinder, new Vector3(x, 2.38f, z), new Vector3(0.03f, 0.05f, 0.03f), mat);                    // stem
                 Part(_trophyRoot, PrimitiveType.Sphere, new Vector3(x, 2.48f, z), new Vector3(0.12f, 0.1f, 0.12f), mat);                       // cup
             }
@@ -818,19 +818,19 @@ namespace Loab.Game
                 if (k.Id == "boarded")
                 {
                     // Boarded up: plywood over the window and a faded fascia.
-                    Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.01f), new Vector3(w * 0.55f, 0.75f, 0.02f), ModelFactory.Mat(0xA0805A));
-                    var x1 = Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.025f), new Vector3(0.05f, 0.85f, 0.01f), ModelFactory.Mat(0x7a5a3a)); x1.transform.localRotation = Quaternion.Euler(0, 0, 35);
-                    var x2 = Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.025f), new Vector3(0.05f, 0.85f, 0.01f), ModelFactory.Mat(0x7a5a3a)); x2.transform.localRotation = Quaternion.Euler(0, 0, -35);
-                    Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, c.y, z), new Vector3(w, 0.24f, 0.04f), ModelFactory.Mat(0x9a9a9a));
+                    Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.01f), new Vector3(w * 0.55f, 0.75f, 0.02f), ModelKit.Mat(0xA0805A));
+                    var x1 = Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.025f), new Vector3(0.05f, 0.85f, 0.01f), ModelKit.Mat(0x7a5a3a)); x1.transform.localRotation = Quaternion.Euler(0, 0, 35);
+                    var x2 = Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.025f), new Vector3(0.05f, 0.85f, 0.01f), ModelKit.Mat(0x7a5a3a)); x2.transform.localRotation = Quaternion.Euler(0, 0, -35);
+                    Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, c.y, z), new Vector3(w, 0.24f, 0.04f), ModelKit.Mat(0x9a9a9a));
                     continue;
                 }
                 // A shopfront: fascia in the shop's colour, a lit window and a short striped awning.
-                Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, c.y, z), new Vector3(w, 0.26f, 0.04f), ModelFactory.Mat(k.Color));
-                Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.005f), new Vector3(w * 0.55f, 0.66f, 0.015f), ModelFactory.Glow(0xFFE6B0, 0.6f));
+                Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, c.y, z), new Vector3(w, 0.26f, 0.04f), ModelKit.Mat(k.Color));
+                Part(_shopRoot, PrimitiveType.Cube, new Vector3(c.x, 0.45f, z - 0.005f), new Vector3(w * 0.55f, 0.66f, 0.015f), ModelKit.Glow(0xFFE6B0, 0.6f));
                 var aw = new GameObject("ShopAwning").transform; aw.SetParent(_shopRoot, false);
                 aw.localPosition = new Vector3(c.x, 0.76f, z - 0.2f); aw.localRotation = Quaternion.Euler(-25f, 0, 0);
                 int n = 5;
-                for (int j = 0; j < n; j++) Part(aw, PrimitiveType.Cube, new Vector3(-w * 0.3f + j * w * 0.6f / (n - 1), 0, 0), new Vector3(w * 0.6f / n, 0.03f, 0.36f), ModelFactory.Mat(j % 2 == 0 ? k.Color : 0xF5F1E8u));
+                for (int j = 0; j < n; j++) Part(aw, PrimitiveType.Cube, new Vector3(-w * 0.3f + j * w * 0.6f / (n - 1), 0, 0), new Vector3(w * 0.6f / n, 0.03f, 0.36f), ModelKit.Mat(j % 2 == 0 ? k.Color : 0xF5F1E8u));
             }
         }
         // Hung from the street lamp on a short arm (the front wall is cut away when it faces the camera).
@@ -843,15 +843,15 @@ namespace Loab.Game
             if (s.lateLicence)
             {
                 var p = LateSignPos(s);
-                Part(st, PrimitiveType.Cube, new Vector3(s.doorX - 2.65f, 2.3f, -2.6f), new Vector3(0.9f, 0.05f, 0.05f), ModelFactory.Mat(0x2b2b2b)); // arm off the lamp post
-                Part(st, PrimitiveType.Cube, p + new Vector3(0, 0, 0.03f), new Vector3(1.3f, 0.42f, 0.04f), ModelFactory.Mat(0x15151c));
-                var neon = ModelFactory.Glow(0xFF4FA3, 2.2f);
+                Part(st, PrimitiveType.Cube, new Vector3(s.doorX - 2.65f, 2.3f, -2.6f), new Vector3(0.9f, 0.05f, 0.05f), ModelKit.Mat(0x2b2b2b)); // arm off the lamp post
+                Part(st, PrimitiveType.Cube, p + new Vector3(0, 0, 0.03f), new Vector3(1.3f, 0.42f, 0.04f), ModelKit.Mat(0x15151c));
+                var neon = ModelKit.Glow(0xFF4FA3, 2.2f);
                 Part(st, PrimitiveType.Cube, p + new Vector3(0, 0.2f, 0), new Vector3(1.3f, 0.03f, 0.03f), neon);
                 Part(st, PrimitiveType.Cube, p + new Vector3(0, -0.2f, 0), new Vector3(1.3f, 0.03f, 0.03f), neon);
                 Halo(st, p, 1.6f, 0xFF4FA3, 0.5f);
             }
             float baseY = -0.755f, zf = RightMassCentre.z - RightMassSize.z / 2f - 0.025f;
-            var warm = ModelFactory.Glow(0xFFC870, 1.1f);
+            var warm = ModelKit.Glow(0xFFC870, 1.1f);
             for (int i = 0; i < 2; i++)
             {
                 float x = RightMassCentre.x - RightMassSize.x / 4f + i * RightMassSize.x / 2f;
@@ -874,14 +874,14 @@ namespace Loab.Game
             var root = new GameObject("WhiteCardBuilding").transform;
             root.SetParent(_staticRoot);
             root.localPosition = centre;
-            Part(root, PrimitiveType.Cube, new Vector3(0, baseY + size.y / 2f, 0), size, ModelFactory.Mat(WhiteCard));
+            Part(root, PrimitiveType.Cube, new Vector3(0, baseY + size.y / 2f, 0), size, ModelKit.Mat(WhiteCard));
             // Window cut-outs on the street face and the side facing the bar
             for (int i = 0; i < 2; i++)
                 for (int j = 0; j < 2; j++)
                     Part(root, PrimitiveType.Cube, new Vector3(-size.x / 4f + i * size.x / 2f, baseY + 1.2f + j * 1.3f, -size.z / 2f - 0.01f),
-                        new Vector3(size.x / 4f, 0.7f, 0.02f), ModelFactory.Mat(CardShade));
-            Part(root, PrimitiveType.Cube, new Vector3(0, baseY + 0.55f, -size.z / 2f - 0.01f), new Vector3(0.8f, 1.1f, 0.02f), ModelFactory.Mat(CardShade));
-            Part(root, PrimitiveType.Cube, new Vector3(0, baseY + 0.02f, -size.z / 2f - 0.6f), new Vector3(size.x + 0.4f, 0.04f, 1.2f), ModelFactory.Mat(WhiteCard));
+                        new Vector3(size.x / 4f, 0.7f, 0.02f), ModelKit.Mat(CardShade));
+            Part(root, PrimitiveType.Cube, new Vector3(0, baseY + 0.55f, -size.z / 2f - 0.01f), new Vector3(0.8f, 1.1f, 0.02f), ModelKit.Mat(CardShade));
+            Part(root, PrimitiveType.Cube, new Vector3(0, baseY + 0.02f, -size.z / 2f - 0.6f), new Vector3(size.x + 0.4f, 0.04f, 1.2f), ModelKit.Mat(WhiteCard));
         }
 
         void AddWall(Vector3 pos, Vector3 scale, int side)
@@ -895,7 +895,7 @@ namespace Loab.Game
             var cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(cap.GetComponent<Collider>());
             cap.transform.SetParent(_roomRoot);
-            cap.GetComponent<Renderer>().sharedMaterial = ModelFactory.Mat(FoamBoard);
+            cap.GetComponent<Renderer>().sharedMaterial = ModelKit.Mat(FoamBoard);
             _walls.Add((wall.transform, side, cap.transform));
             if (side == 0)
             {
@@ -1026,7 +1026,7 @@ namespace Loab.Game
                     {
                         var use = nearBar != null && nearBar.Contains(x * 1000 + y) ? bf : f;
                         uint col = ((x + y) & 1) == 0 ? use.Color : use.Color2;
-                        _floorTiles[i++].sharedMaterial = detail ? SurfaceDetail.For(SurfaceDetail.FloorKind(use.Id), col, Vector2.one) : ModelFactory.Mat(col);
+                        _floorTiles[i++].sharedMaterial = detail ? SurfaceDetail.For(SurfaceDetail.FloorKind(use.Id), col, Vector2.one) : ModelKit.Mat(col);
                     }
             }
             string wk = s.wall + "|" + s.featureWall + "|" + s.facadeColor + "|" + detail;
@@ -1039,9 +1039,9 @@ namespace Loab.Game
                 {
                     var use = side == 2 && fw != null ? fw : wl;
                     var sc = t.localScale; float len = Mathf.Max(sc.x, sc.z);
-                    t.GetComponent<Renderer>().sharedMaterial = detail ? SurfaceDetail.For(SurfaceDetail.WallKind(use.Id), use.Color, new Vector2(Mathf.Round(len), 3f)) : ModelFactory.Mat(use.Color);
+                    t.GetComponent<Renderer>().sharedMaterial = detail ? SurfaceDetail.For(SurfaceDetail.WallKind(use.Id), use.Color, new Vector2(Mathf.Round(len), 3f)) : ModelKit.Mat(use.Color);
                 }
-                foreach (var sk in _facadeSkins) { if (sk == null) continue; sk.gameObject.SetActive(s.facadeColor != 0); if (s.facadeColor != 0) sk.sharedMaterial = ModelFactory.Mat(s.facadeColor); }
+                foreach (var sk in _facadeSkins) { if (sk == null) continue; sk.gameObject.SetActive(s.facadeColor != 0); if (s.facadeColor != 0) sk.sharedMaterial = ModelKit.Mat(s.facadeColor); }
             }
             // Cut away the walls facing the camera, down to about knee height (brief 4.2), with foam caps.
             Rig.FrontWalls(out bool south, out bool west, out bool north, out bool east);
@@ -1165,7 +1165,7 @@ namespace Loab.Game
                 if (_items.TryGetValue(it.uid, out var painted) && (!_itemTint.TryGetValue(it.uid, out uint tt) || tt != it.tint))
                 {
                     foreach (var l in painted.GetComponentsInChildren<Light>()) _lights.Remove(l);
-                    ModelFactory.DestroyModel(painted);
+                    ModelKit.DestroyModel(painted);
                     _items.Remove(it.uid); _itemKey.Remove(it.uid); _wearBand.Remove(it.uid);
                 }
                 if (_items.TryGetValue(it.uid, out var go))
@@ -1209,7 +1209,7 @@ namespace Loab.Game
             foreach (var uid in remove)
             {
                 foreach (var l in _items[uid].GetComponentsInChildren<Light>()) _lights.Remove(l);
-                ModelFactory.DestroyModel(_items[uid]);
+                ModelKit.DestroyModel(_items[uid]);
                 _items.Remove(uid); _itemKey.Remove(uid);
                 _practicalDirty = true;
             }
@@ -1235,11 +1235,11 @@ namespace Loab.Game
         {
             if (_ghost == null || _ghostId != itemId || _ghostOk != ok)
             {
-                if (_ghost != null) ModelFactory.DestroyModel(_ghost);
+                if (_ghost != null) ModelKit.DestroyModel(_ghost);
                 var d = Content.Item(itemId);
                 _ghost = ModelFactory.Build(d);
                 foreach (var c in _ghost.GetComponentsInChildren<Collider>()) Destroy(c);
-                var m = ModelFactory.Glow(ok ? 0x3ddc84 : 0xff4d4d, 0.5f);
+                var m = ModelKit.Glow(ok ? 0x3ddc84 : 0xff4d4d, 0.5f);
                 foreach (var r in _ghost.GetComponentsInChildren<Renderer>())
                 {
                     var arr = new Material[r.sharedMaterials.Length];
@@ -1261,7 +1261,7 @@ namespace Loab.Game
             if (_selectFrame == null)
             {
                 _selectFrame = new GameObject("Selection");
-                var m = ModelFactory.Glow(0xffd166, 1.4f);
+                var m = ModelKit.Glow(0xffd166, 1.4f);
                 for (int i = 0; i < 4; i++)
                 {
                     var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1494,7 +1494,7 @@ namespace Loab.Game
         static Material _spill;
         static Material SpillMat()
         {
-            if (_spill == null) { _spill = new Material(ModelFactory.Mat(0xB0701E)); _spill.SetFloat("_Glossiness", 0.9f); }
+            if (_spill == null) { _spill = new Material(ModelKit.Mat(0xB0701E)); _spill.SetFloat("_Glossiness", 0.9f); }
             return _spill;
         }
 
@@ -1521,7 +1521,7 @@ namespace Loab.Game
                     if (it != null) { pos = ItemCentre(it); hgt = it.id == "high_table" ? 1.05f : 0.78f; if (it.id is "sofa" or "chesterfield" or "armchair" or "beanbags" or "bar_stool") hgt = 0.02f; }
                     else pos = new Vector3(inc.cell.x, 0, inc.cell.y);
                     root.transform.position = pos + Vector3.up * hgt;
-                    var m = ModelFactory.Mat(0xcfe8ef);
+                    var m = ModelKit.Mat(0xcfe8ef);
                     for (int i = 0; i < 6; i++)
                     {
                         float a = i * 2.1f;
@@ -1534,9 +1534,9 @@ namespace Loab.Game
                 {
                     var dish = inc.customer?.dish;
                     uint food = dish == null ? 0xC8893Au : dish.Course == Course.Dessert ? 0x7B3F2Au : dish.Veg ? 0x8FB339u : dish.Course == Course.Small ? 0xE0B040u : 0xB5651Du;
-                    Part(root.transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.34f, 0.015f, 0.34f), ModelFactory.Mat(0xF5F1E8));          // the plate
-                    Part(root.transform, PrimitiveType.Sphere, new Vector3(0, 0.05f, 0), new Vector3(0.2f, 0.08f, 0.18f), ModelFactory.Mat(food));     // the food
-                    Part(root.transform, PrimitiveType.Sphere, new Vector3(0, 0.3f, 0), new Vector3(0.08f, 0.12f, 0.08f), ModelFactory.Mat(0xFFFFFF)); // steam
+                    Part(root.transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.34f, 0.015f, 0.34f), ModelKit.Mat(0xF5F1E8));          // the plate
+                    Part(root.transform, PrimitiveType.Sphere, new Vector3(0, 0.05f, 0), new Vector3(0.2f, 0.08f, 0.18f), ModelKit.Mat(food));     // the food
+                    Part(root.transform, PrimitiveType.Sphere, new Vector3(0, 0.3f, 0), new Vector3(0.08f, 0.12f, 0.08f), ModelKit.Mat(0xFFFFFF)); // steam
                     var col = root.AddComponent<BoxCollider>(); col.size = new Vector3(0.6f, 0.6f, 0.6f); col.center = new Vector3(0, 0.2f, 0);
                     break;
                 }
@@ -1644,39 +1644,39 @@ namespace Loab.Game
                 v.Tag = v.Root.AddComponent<AgentTag>();
                 var col = v.Root.AddComponent<CapsuleCollider>();
                 col.center = new Vector3(0, 0.8f, 0); col.height = 1.7f; col.radius = 0.3f;
-                v._body = Part(v.Root.transform, PrimitiveType.Capsule, new Vector3(0, 0.55f, 0), new Vector3(0.42f, 0.5f, 0.32f), ModelFactory.Mat(0x888888)).transform;
+                v._body = Part(v.Root.transform, PrimitiveType.Capsule, new Vector3(0, 0.55f, 0), new Vector3(0.42f, 0.5f, 0.32f), ModelKit.Mat(0x888888)).transform;
                 v._shirtR = v._body.GetComponent<Renderer>();
-                v._head = Part(v.Root.transform, PrimitiveType.Sphere, new Vector3(0, 1.22f, 0), new Vector3(0.34f, 0.36f, 0.34f), ModelFactory.Mat(0xf1c27d)).transform;
+                v._head = Part(v.Root.transform, PrimitiveType.Sphere, new Vector3(0, 1.22f, 0), new Vector3(0.34f, 0.36f, 0.34f), ModelKit.Mat(0xf1c27d)).transform;
                 v._headR = v._head.GetComponent<Renderer>();
-                v._hair = Part(v.Root.transform, PrimitiveType.Sphere, new Vector3(0, 1.32f, 0.03f), new Vector3(0.36f, 0.24f, 0.36f), ModelFactory.Mat(0x2b1b10)).transform;
+                v._hair = Part(v.Root.transform, PrimitiveType.Sphere, new Vector3(0, 1.32f, 0.03f), new Vector3(0.36f, 0.24f, 0.36f), ModelKit.Mat(0x2b1b10)).transform;
                 v._hairR = v._hair.GetComponent<Renderer>();
                 // Eyes, so you can tell which way people face
-                Part(v._head, PrimitiveType.Sphere, new Vector3(-0.18f, 0.05f, -0.42f), new Vector3(0.12f, 0.14f, 0.1f), ModelFactory.Mat(0x111111));
-                Part(v._head, PrimitiveType.Sphere, new Vector3(0.18f, 0.05f, -0.42f), new Vector3(0.12f, 0.14f, 0.1f), ModelFactory.Mat(0x111111));
-                v._apron = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.5f, -0.15f), new Vector3(0.36f, 0.5f, 0.05f), ModelFactory.Mat(0x1a1a1a)).transform;
-                v._drink = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0.24f, 0.78f, -0.12f), new Vector3(0.1f, 0.1f, 0.1f), ModelFactory.Mat(0xE39B2E)).transform;
+                Part(v._head, PrimitiveType.Sphere, new Vector3(-0.18f, 0.05f, -0.42f), new Vector3(0.12f, 0.14f, 0.1f), ModelKit.Mat(0x111111));
+                Part(v._head, PrimitiveType.Sphere, new Vector3(0.18f, 0.05f, -0.42f), new Vector3(0.12f, 0.14f, 0.1f), ModelKit.Mat(0x111111));
+                v._apron = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.5f, -0.15f), new Vector3(0.36f, 0.5f, 0.05f), ModelKit.Mat(0x1a1a1a)).transform;
+                v._drink = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0.24f, 0.78f, -0.12f), new Vector3(0.1f, 0.1f, 0.1f), ModelKit.Mat(0xE39B2E)).transform;
                 // Beer reads by its cream foam cap from above (brief 8)
-                Part(v._drink, PrimitiveType.Cylinder, new Vector3(0, 1.05f, 0), new Vector3(1.08f, 0.22f, 1.08f), ModelFactory.Mat(0xFFF1C9));
+                Part(v._drink, PrimitiveType.Cylinder, new Vector3(0, 1.05f, 0), new Vector3(1.08f, 0.22f, 1.08f), ModelKit.Mat(0xFFF1C9));
                 // A plate of food in front of them while they eat (Phase 8, F8).
-                v._plate = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.74f, -0.46f), new Vector3(0.36f, 0.015f, 0.36f), ModelFactory.Mat(0xF5F1E8)).transform;
-                v._plateFood = Part(v._plate, PrimitiveType.Sphere, new Vector3(0f, 2.5f, 0f), new Vector3(0.55f, 4.5f, 0.5f), ModelFactory.Mat(0xB5651D)).transform;
+                v._plate = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.74f, -0.46f), new Vector3(0.36f, 0.015f, 0.36f), ModelKit.Mat(0xF5F1E8)).transform;
+                v._plateFood = Part(v._plate, PrimitiveType.Sphere, new Vector3(0f, 2.5f, 0f), new Vector3(0.55f, 4.5f, 0.5f), ModelKit.Mat(0xB5651D)).transform;
                 v._plateFoodR = v._plateFood.GetComponent<Renderer>();
                 v._plate.gameObject.SetActive(false);
                 // Segment silhouettes (brief 11.2): backpack, tie, flat cap, scarf, beanie
-                v._backpack = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.7f, 0.2f), new Vector3(0.32f, 0.36f, 0.16f), ModelFactory.Mat(0x34345a)).transform;
-                v._tie = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.82f, -0.165f), new Vector3(0.07f, 0.28f, 0.02f), ModelFactory.Mat(0x1a1a1a)).transform;
-                v._cap = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0, 1.39f, -0.02f), new Vector3(0.38f, 0.04f, 0.4f), ModelFactory.Mat(0x6b5a45)).transform;
-                Part(v._cap, PrimitiveType.Cube, new Vector3(0, 0, -0.55f), new Vector3(0.7f, 1f, 0.35f), ModelFactory.Mat(0x6b5a45));
-                v._scarf = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0, 1.0f, 0), new Vector3(0.36f, 0.05f, 0.3f), ModelFactory.Mat(0xf2f2f2)).transform;
-                v._beanie = Part(v.Root.transform, PrimitiveType.Sphere, new Vector3(0, 1.36f, 0.01f), new Vector3(0.37f, 0.27f, 0.37f), ModelFactory.Mat(0xE9C46A)).transform;
-                v._marker = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 1.75f, 0), new Vector3(0.14f, 0.14f, 0.14f), ModelFactory.Glow(0x3ddc84, 1.2f)).transform;
+                v._backpack = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.7f, 0.2f), new Vector3(0.32f, 0.36f, 0.16f), ModelKit.Mat(0x34345a)).transform;
+                v._tie = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 0.82f, -0.165f), new Vector3(0.07f, 0.28f, 0.02f), ModelKit.Mat(0x1a1a1a)).transform;
+                v._cap = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0, 1.39f, -0.02f), new Vector3(0.38f, 0.04f, 0.4f), ModelKit.Mat(0x6b5a45)).transform;
+                Part(v._cap, PrimitiveType.Cube, new Vector3(0, 0, -0.55f), new Vector3(0.7f, 1f, 0.35f), ModelKit.Mat(0x6b5a45));
+                v._scarf = Part(v.Root.transform, PrimitiveType.Cylinder, new Vector3(0, 1.0f, 0), new Vector3(0.36f, 0.05f, 0.3f), ModelKit.Mat(0xf2f2f2)).transform;
+                v._beanie = Part(v.Root.transform, PrimitiveType.Sphere, new Vector3(0, 1.36f, 0.01f), new Vector3(0.37f, 0.27f, 0.37f), ModelKit.Mat(0xE9C46A)).transform;
+                v._marker = Part(v.Root.transform, PrimitiveType.Cube, new Vector3(0, 1.75f, 0), new Vector3(0.14f, 0.14f, 0.14f), ModelKit.Glow(0x3ddc84, 1.2f)).transform;
                 v._marker.localRotation = Quaternion.Euler(45, 0, 45);
                 v._markerR = v._marker.GetComponent<Renderer>();
                 v._alert = new GameObject("Alert").transform;
                 v._alert.SetParent(v.Root.transform, false);
                 v._alert.localPosition = new Vector3(0, 2.0f, 0);
-                Part(v._alert, PrimitiveType.Cube, new Vector3(0, 0.12f, 0), new Vector3(0.14f, 0.38f, 0.14f), ModelFactory.Glow(0xff3b3b, 2f));
-                Part(v._alert, PrimitiveType.Cube, new Vector3(0, -0.2f, 0), new Vector3(0.14f, 0.12f, 0.14f), ModelFactory.Glow(0xff3b3b, 2f));
+                Part(v._alert, PrimitiveType.Cube, new Vector3(0, 0.12f, 0), new Vector3(0.14f, 0.38f, 0.14f), ModelKit.Glow(0xff3b3b, 2f));
+                Part(v._alert, PrimitiveType.Cube, new Vector3(0, -0.2f, 0), new Vector3(0.14f, 0.12f, 0.14f), ModelKit.Glow(0xff3b3b, 2f));
                 return v;
             }
 
@@ -1689,9 +1689,9 @@ namespace Loab.Game
                 _scarf.gameObject.SetActive(seg == (int)Seg.SportsFans || seg == (int)Seg.Couples);
                 _beanie.gameObject.SetActive(seg == (int)Seg.Creatives);
                 _hair.gameObject.SetActive(seg != (int)Seg.Locals && seg != (int)Seg.Creatives && seg != (int)Seg.Tourists);
-                _shirtR.sharedMaterial = ModelFactory.Mat(shirt);
-                _headR.sharedMaterial = ModelFactory.Mat(skin);
-                _hairR.sharedMaterial = ModelFactory.Mat(hair);
+                _shirtR.sharedMaterial = ModelKit.Mat(shirt);
+                _headR.sharedMaterial = ModelKit.Mat(skin);
+                _hairR.sharedMaterial = ModelKit.Mat(hair);
                 Root.transform.localScale = Vector3.one * (tall ? 1.0f : 0.92f);
                 _apron.gameObject.SetActive(apron);
                 _drink.gameObject.SetActive(false);
@@ -1705,7 +1705,7 @@ namespace Loab.Game
                 if (_plate.gameObject.activeSelf != on) _plate.gameObject.SetActive(on);
                 if (!on) return;
                 uint col = dish.Course == Course.Dessert ? 0x7B3F2Au : dish.Veg ? 0x8FB339u : dish.Course == Course.Small ? 0xE0B040u : 0xB5651Du;
-                if (col != _plateCol) { _plateCol = col; _plateFoodR.sharedMaterial = ModelFactory.Mat(col); }
+                if (col != _plateCol) { _plateCol = col; _plateFoodR.sharedMaterial = ModelKit.Mat(col); }
             }
 
             public void SetMood(float mood, bool rowdy, bool busy)
@@ -1713,7 +1713,7 @@ namespace Loab.Game
                 _alert.gameObject.SetActive(false);
                 bool showMarker = false;
                 _marker.gameObject.SetActive(showMarker);
-                if (showMarker) _markerR.sharedMaterial = ModelFactory.Glow(mood < 25 ? 0xff4d4d : mood < 40 ? 0xffb347 : 0x3ddc84, 1.3f);
+                if (showMarker) _markerR.sharedMaterial = ModelKit.Glow(mood < 25 ? 0xff4d4d : mood < 40 ? 0xffb347 : 0x3ddc84, 1.3f);
                 if (rowdy) _alert.localRotation = Quaternion.Euler(0, Time.time * 180f, 0);
             }
 
