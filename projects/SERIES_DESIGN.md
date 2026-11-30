@@ -1,0 +1,306 @@
+# The "Let's Open A…" series: design document
+
+**Status:** draft for owner review, 30 Nov 2026
+**Scope:** six standalone management games built on one engine taken out of *Let's Open A Bar!* (LOAB): **café, restaurant, bakery, hotel, gym, grocer**. Each game is its own listing on arcade.oriondesign.xyz with its own title screen, saves and leaderboards.
+**Not in scope yet:** "It takes a Village" (the shared multiplayer town). This plan is shaped so that it stays possible later; see section 8.
+
+---
+
+## 1. Goals
+
+1. **One engine, many games.** Everything that isn't about bars (building, staff, visitors, the daily loop, money, reputation, calendar, crises, progression, the 3D view, the UI shell, saves, leaderboards) lives in one shared package. A bug fixed there is fixed in every game.
+2. **Each game feels like its own game.** It's not a reskin. Each business has its own rhythm of day, its own signature mechanic and mini-game, its own crises and its own career story.
+3. **LOAB never gets worse.** LOAB is the first game moved onto the engine. Every extraction step must keep its tests, balance bands, soaks and visuals exactly as they are now.
+4. **Adding a game gets cheaper each time.** By the third game, starting a new one should mean writing a content pack and its rules, not touching the engine.
+
+## 2. What LOAB gives us today
+
+LOAB is about 16,900 lines of C#, in two layers:
+
+| Layer | Files | Notes |
+|---|---|---|
+| **Sim** (no Unity; runs headless in `Tools/SimRunner` for tests, balance and soaks) | `Game`, `GameState`, `Service` (1,900 lines: the night), `Agents`, `Layout`, `Economy`, `Director`, `Content`, `Vibe`, `Calendar`, `Events`, `Crises`, `MiniGames`, `Food`, `Dining`, `Frontage`, `Neighbourhood`, `Rival`, `Scenarios`, `Stories`, `Challenges`, `Trophies`, `Awards`, `Legacy`, `SharedBars`, `SaveMigration`, `Rng` | Mostly generic in *shape*, but bar ideas are written into the core as fixed lists (below) |
+| **Game** (Unity view and UI) | `WorldView`, `ModelFactory` (1,440 lines of models built in code), `CameraRig`, `SurfaceDetail`, `Decals`, `Sfx`, `Hud`, `HudPanels`, `HudScreens`, `GameRunner`, `LoabBoard`, `TiltShift` | Art is built in code (models, textures, sound), so a new game needs no outside asset pipeline |
+
+**The bar-specific parts written into the core.** These are what extraction mostly has to unpick:
+- `ItemFn { Decor, BarCounter, Seat, Toilet, Games, Stage, Screen, Jukebox, Speaker }`
+- `Roles { Bartender, Floor, Door, Cleaner, Chef }`, written as fixed numbers
+- `DrinkCat` and `DrinkDef` (kegs, beer lines, responsible service)
+- `Seg { Students, YoungPros, Locals, SportsFans, Creatives, AfterWork, Tourists, Couples }`
+- `CState`: the bar visit (`ToBar → Queue → Ordering → ToSeat …`)
+- "Nights" as the unit of play: opening hours, late licence, takings per night
+- Save keys, the leaderboard name and title text that say `loab`
+
+## 3. Architecture
+
+### 3.1 Shape
+
+```
+engine/Orion.Premises/           Unity package, shared by every game (local "file:" reference)
+  Runtime/Sim/                   No Unity: the rules engine (also compiled by each game's SimRunner)
+  Runtime/View/                  Unity: world view, model kit, camera, detail, decals, sound
+  Runtime/UI/                    Unity: HUD shell, title, career, sandbox, scenarios, daily, cards, tabs
+  Tests/                         Engine tests that don't depend on any one game
+games/<slug>/                    One small Unity project per game (LOAB stays at projects/LOAB)
+  Assets/Pack/Sim/               The game's rules: visit flow, signature systems, content, career, cards
+  Assets/Pack/View/              The game's models and street front
+  Tools/SimRunner                Tests, balance and soaks for this game (engine + pack)
+site/games/<slug>/               Each WebGL build, plus its entry in site/games/games.json
+```
+
+**Why separate small projects instead of one big project with a switch:** each build ships only its own content, each game can be released on its own, and a broken café can't block a LOAB release. The cost is a Unity build per game in CI, which is handled by only rebuilding what changed (task E15).
+
+### 3.2 The engine's main ideas
+
+| Engine idea | What it generalises | Example from LOAB → café / gym / hotel |
+|---|---|---|
+| `GamePack` | Everything a game provides: content, rules, career, branding | `BarPack`, `CafePack`, … |
+| `ItemDef` plus capability tags | Replaces `ItemFn`. An item can serve, seat, store, display, cook, sleep, entertain, train … | bar counter = `Serve`; espresso machine = `Serve+Prep(coffee)`; treadmill = `Equipment(cardio)`; bed = `Stay` |
+| `RoleDef` | Replaces the fixed `Roles` numbers. Each role has a name, wage, the tasks it does, and when it works | bartender → barista; door → till/front desk; cleaner → housekeeping |
+| `ProductDef` | Brings drinks and dishes together. Category, unit cost, price, the station that makes it, preparation time, shelf life | pint, latte, croissant, room night, monthly membership |
+| `SegmentDef` | Replaces `Seg`. Who comes, when, what they want, how they hear about you | commuters, remote workers, gym beginners, business travellers |
+| `VisitFlow` | Replaces `CState` with a state machine each pack defines from shared steps | bar: enter→queue→order→drink→leave; grocer: enter→browse→pick→till→leave; hotel: arrive→check in→stay (several days)→check out |
+| `Session` | Replaces "night". When you open, the parts of the day, and how a day ends | bar 17:00–02:00; bakery 03:00 bake + 07:00–15:00 shop; hotel runs round the clock as one day |
+| `Revenue` | How money comes in: per sale, subscription, booking | bar = per sale; gym = memberships plus extras; hotel = room nights plus food and drink |
+| Shared systems | Economy, reputation, reviews, calendar and weather, crises, cards and stories, mini-games, career acts, challenges, trophies, awards, legacy and Hall of Fame, neighbourhood and rivals, street front | Each pack supplies its own *content* for each system |
+
+### 3.3 Things that are shared and things each game owns
+
+- **Shared everywhere:** building and editing, wear and repair, staff hiring and morale, the money screen, reviews, weather and seasons, the street-front decorator, first-person walkabout (with textures and decals), the title / new career / continue / sandbox / scenarios / daily challenge screens, saves and their migration, sign-in, leaderboards, the Hall of Fame, settings, accessibility, phone layout.
+- **Each game owns:** its visit flow, products, items and models, roles, segments, its signature system (section 5), mini-games, crises, cards and stories, career acts and mentor character, trophies, award categories, balance targets, title and theme colours, sound palette.
+
+## 4. The games
+
+Working titles keep the series name. The owner should confirm them (section 9).
+
+| Order | Slug | Working title | Why this position |
+|---|---|---|---|
+| 1 | `cafe` | **Let's Open A Café!** | Closest to LOAB. Proves the extraction with the least new engine work |
+| 2 | `restaurant` | **Let's Open A Restaurant!** | Reuses the dining system heavily; adds bookings and table service |
+| 3 | `bakery` | **Let's Open A Bakery!** | First production chain and stock that goes off: the engine's first big stretch |
+| 4 | `grocer` | **Let's Open A Shop!** | Self-service browsing and stock control; builds on the bakery's stock systems |
+| 5 | `gym` | **Let's Open A Gym!** | First subscription income; memberships kept or lost over months |
+| 6 | `hotel` | **Let's Open A Hotel!** | Stays of several days, rooms on several floors; also reuses the bar, café and restaurant |
+
+### 4.1 Café: *Let's Open A Café!*
+- **Day:** 07:00–17:00 in three parts: the commuter rush (mostly takeaway, speed is everything), lunch (sandwiches, soup, tables turning over) and the afternoon lull (laptop workers, parents, cake).
+- **Signature system: how long people stay vs tables turning over.** Remote workers buy one flat white and sit for three hours. Plug sockets, Wi-Fi and comfy sofas bring them in, but they block seats at lunch. The player sets policy (laptop-free lunch hours, a minimum spend, fewer sockets) and lays out the room around it.
+- **Mini-game:** latte art (timing the pour, scored by shape), replacing the pint pull. Rush-hour order calling, replacing the ID check.
+- **Content:** espresso drinks, tea, hot chocolate, cakes and pastries (bought in at first, home-baked later), sandwiches, soup; coffee roaster suppliers (quality vs cost); a loyalty card (stamps make regulars).
+- **Roles:** barista, counter, kitchen hand, cleaner.
+- **Segments:** commuters, remote workers, parents with buggies, students, shoppers, retirees, tourists, dog walkers.
+- **Items (about 35 new models):** espresso machine, grinder, pastry cabinet, takeaway counter, condiment station, sofas, window bar, high chairs, bookcase, plants, chalk menu, plug-socket strips, dog bowl, outdoor tables.
+- **Crises:** the espresso machine breaks down, the milk delivery doesn't arrive, a coach party, a burst pipe.
+- **Career:** a tired café on a high street → a local favourite → roasting your own beans → a second café. The mentor is a retired café owner (new character).
+
+### 4.2 Restaurant: *Let's Open A Restaurant!*
+- **Day:** lunch and dinner services, with the day's prep before each.
+- **Signature system: bookings and covers.** A booking diary (walk-ins vs bookings, no-shows, deposits), how many times tables turn, timing courses between kitchen and floor, and menu engineering (which dishes make money vs which are popular).
+- **Mini-game:** running the pass (send dishes from the tickets in the right order and at the right moment).
+- **Content:** starters, mains, desserts, wine pairings, tasting menus, allergens; reuses `Food`/`Dining` (cooking capacity, plate runners, chef morale).
+- **Roles:** head chef, line cook, kitchen porter, host, waiter, sommelier.
+- **Segments:** couples, families, business lunches, food lovers, celebrations, tourists.
+- **Crises:** a food critic visits (scored like the inspector), an allergy scare, a no-show on a full Saturday, an extractor fan failure.
+- **Career:** a neighbourhood bistro → a fictional city food guide listing → stars. These are invented guides, not real ones.
+
+### 4.3 Bakery: *Let's Open A Bakery!*
+- **Day:** two parts: **the bake** (03:00–07:00, production planning) and **the shop** (07:00–15:00).
+- **Signature system: a production chain and waste.** Dough → proving → oven → shelf, with limited oven space and proving time. You decide what to bake and how much before you know the day's trade (weather, day of week and events give hints). Unsold stock is marked down, given away or wasted.
+- **Business orders (the first seed for the Village):** standing wholesale orders to fictional cafés and restaurants nearby, plus celebration cakes with deadlines.
+- **Mini-game:** scoring and shaping loaves, or decorating cakes to a brief.
+- **Content:** breads, viennoiserie, cakes, savouries, seasonal specials (hot cross buns, Christmas stollen).
+- **Roles:** baker, pastry chef, counter staff, delivery driver.
+- **Crises:** an oven fails mid-bake, the flour order is short, a power cut, a rush on a famous product.
+- **Career:** a struggling corner bakery → artisan favourite → wholesale supplier to the town.
+
+### 4.4 Grocer: *Let's Open A Shop!*
+- **Day:** 08:00–20:00. Customers come in with a shopping list and browse the aisles themselves.
+- **Signature system: stock and shelves.** Shelf and fridge space is limited; wholesale orders take time to arrive; fresh goods go off; prices and offers matter. If someone can't find an item, you lose the sale. Shop layout (where things go, how wide aisles are, what sits by the tills) really matters.
+- **Mini-game:** scanning at the till, or tidying shelves.
+- **Content:** fresh produce, chilled, bakery, store-cupboard, household, local and premium lines, newspapers and the lottery-style counter (kept fictional and non-gambling), seasonal ranges.
+- **Roles:** till staff, shelf stacker, deli counter, security.
+- **Segments:** top-up shoppers, families doing the weekly shop, older locals, students, food lovers, commuters.
+- **Crises:** a fridge breaks down, shoplifting, a supplier recall, panic buying before snow.
+- **Career:** a tired corner shop → a well-loved local → a deli and farm shop.
+
+### 4.5 Gym: *Let's Open A Gym!*
+- **Day:** 06:00–22:00 with morning and evening peaks.
+- **Signature system: memberships kept and lost.** Monthly income from members who come back if they're making progress and the gym isn't rammed. Overcrowding at peak times and broken kit drive them away. **January is the big calendar beat:** a flood of New Year joiners, most of whom drift off by February unless the gym keeps them coming.
+- **Classes and timetables:** instructors, studio slots, class popularity; personal trainers as staff who earn extra income.
+- **Mini-game:** leading a class in rhythm, or spotting technique.
+- **Content:** cardio, weights, studio and class types, changing rooms and showers, smoothie bar (reuses café products), membership plans.
+- **Roles:** front desk, instructor, personal trainer, cleaner, maintenance.
+- **Segments:** beginners, serious lifters, runners, class-goers, older members, students, January joiners.
+- **Crises:** a member hurt on broken kit, showers out of order, a heatwave and the air conditioning fails, a rival budget gym opens nearby.
+- **Career:** a dingy old gym → a community gym → a leisure centre (pool and courts).
+
+### 4.6 Hotel: *Let's Open A Hotel!*
+- **Day:** one round-the-clock day: check-outs in the morning, housekeeping, check-ins in the afternoon, the bar and restaurant in the evening, quiet overnight. The game still advances day by day.
+- **Signature system: rooms and bookings.** Room types and rates; a bookings calendar weeks ahead with cancellations and overbooking risk; occupancy and revenue per available room; housekeeping turning rooms round between guests; reviews based on the whole stay.
+- **Engine stretch:** **several floors** (stairs and lifts, a view that switches floor), and visitors who stay several days. That's why the hotel is last.
+- **Reuse:** breakfast (café), the hotel bar (LOAB), the restaurant (restaurant pack), the function room and weddings (from LOAB).
+- **Mini-game:** juggling the front desk (keys, queries, upgrades).
+- **Roles:** reception, housekeeping, porter, maintenance, chef, bar staff.
+- **Segments:** business travellers, couples on a city break, families, tourists, wedding parties, event crowds.
+- **Crises:** overbooked, the lift breaks down, a burst pipe, a noise complaint at 02:00, a famous guest.
+- **Career:** a faded townhouse B&B → a boutique hotel → a landmark.
+
+### 4.7 Art and sound for every game
+- The same approach as LOAB: models built in code (`ModelFactory` style) using the shared model kit; detailed textures and wear decals in first person; sound generated in code.
+- Each game also needs: a **theme colour set and logo**, a **street front** (shopfront, sign styles, A-board), **about 30–45 item models**, **staff and customer variants** (uniforms, kit), an **arcade thumbnail** (1280×720, from an in-game shot), and **ambient sound** (coffee machine hiss, oven timer, gym music, hotel lobby).
+
+## 5. What "done" means for each game
+
+A game can be listed in the arcade when:
+- A full year of the career can be played from start to finish, with at least 3 acts and a final goal.
+- Sandbox, at least 3 scenarios and the daily challenge all work.
+- Its SimRunner has its own tests, and `balance` passes at least 16 of its own bands; year-long soaks pass on all three difficulties.
+- The phone layout, first-person walkabout and accessibility settings all work.
+- It has its own save keys and leaderboards (it can't read or overwrite another game's saves).
+- Its arcade entry, thumbnail and controls text are in `games.json`.
+- Every LOAB check still passes.
+
+## 6. Tasks
+
+**Sizes:** **S** is about one working session, **M** two or three, **L** a week or more of sessions.
+**Gate after every engine task (E):** LOAB tests 69/69, balance at least 17/18, year-long soaks on Relaxed/Standard/Hardcore, the UnityCheck compile clean, and a visual QA pass that matches the current live build.
+
+### Phase E: take the engine out of LOAB (LOAB keeps working throughout)
+
+| ID | Task | Size | Depends on | Done when |
+|---|---|---|---|---|
+| E1 | Create `engine/Orion.Premises` as a local Unity package (`Runtime/Sim`, `Runtime/View`, `Runtime/UI`, assembly definitions). LOAB references it by a `file:` path. SimRunner and UnityCheck compile engine and game sources together | S | none | LOAB builds in CI from the package with nothing moved yet |
+| E2 | Move the clearly generic files unchanged: `Rng`, `Calendar`, `Layout`, `SaveMigration` framework, `Frontage`, `CameraRig`, `SurfaceDetail`, `Decals`, `TiltShift`, `Sfx` engine | S | E1 | The gate passes; no behaviour changes |
+| E3 | Add the `GamePack` interface and `BarPack`. Everything that reads `Content.*` goes through the pack | M | E2 | LOAB runs entirely through `BarPack` |
+| E4 | Replace `Roles` with `RoleDef` (name, wage band, tasks, when they work, uniform). Old saves map role numbers to ids | M | E3 | Old LOAB saves load; staff behave the same |
+| E5 | Replace `ItemFn` with capability tags (`Serve`, `Seat`, `Toilet`, `Entertain`, `Store`, `Display`, `Prep`, `Equipment`, `Stay` …) | M | E3 | The scoring in `Layout`, `Vibe` and `Service` reads tags; LOAB numbers unchanged |
+| E6 | Bring `DrinkDef` and the dish definition together as `ProductDef` (category, station, prep time, shelf life, revenue type). LOAB's drinks and food become two product lists | M | E3 | Menus, pricing, stock and kegs unchanged |
+| E7 | Replace `Seg` with `SegmentDef` (preferences, arrival curve across the session, how they hear about you, review style) | M | E3 | Same arrivals and satisfaction in a balance run |
+| E8 | Replace `CState` with `VisitFlow`: a state machine each pack builds from shared steps (enter, queue, order, consume, browse, pick, checkout, use-equipment, stay, leave). Split `Service.cs` (1,900 lines) into the engine loop and LOAB's bar visit | L | E5–E7 | The bar flow reproduces today's numbers within balance tolerance |
+| E9 | Replace "night" with `Session`: opening hours, parts of the day, more than one part per day (bake then shop), and days with no closing time (hotel) | M | E8 | LOAB unchanged; a test pack with a two-part day runs in SimRunner |
+| E10 | Add `Revenue` types: per sale (today), subscription, booking. Economy and the money screen read them | M | E9 | A test pack with subscriptions balances in SimRunner |
+| E11 | Make content come from packs for each system: crises, cards and stories, mini-games, career acts, scenarios, challenges, trophies, award categories, legacy text | M | E3 | LOAB's content lives entirely in `BarPack` |
+| E12 | View: `ModelFactory` becomes a shared **model kit** (primitives, furniture parts, people) plus models each pack registers. `WorldView` stops naming bar items | L | E5 | LOAB looks identical (side-by-side QA shots) |
+| E13 | UI shell: the HUD tabs, title / new career / continue / sandbox / scenarios / daily screens, cards and the summary at the end of the day are driven by the pack (names, tabs, theme colours, logo, mentor) | L | E11 | LOAB's UI is pixel-identical in QA shots, on desktop and phone |
+| E14 | Saves and online features named per game: save keys `<slug>_save*` (LOAB keeps `loab_save`), leaderboards and shared items keyed by game in Firestore, and a matching `firestore.rules` update (the owner publishes) | S | E3 | Two games in the same browser never see each other's saves |
+| E15 | Build pipeline: a CI job for each game (path filters: engine changes rebuild every game, a game's own changes rebuild only that game), output to `site/games/<slug>`, and a `games.json` entry | M | E1 | LOAB deploys as today; a "hello" test game deploys to `/games/hello` and isn't listed |
+| E16 | `tools/new-game` template: makes `games/<slug>` with an empty pack, SimRunner, CI entry and checklist | S | E13–E15 | A new game shell runs in the browser in under an hour |
+| E17 | Engine tests: the shared rules tested with a tiny test pack, separate from LOAB | M | E8–E10 | Engine tests run in CI alongside the game tests |
+
+### Phase C: café (proves the engine)
+
+| ID | Task | Size | Depends on |
+|---|---|---|---|
+| C1 | `CafePack` set-up: title, theme colours, logo, mentor, street front, save keys, arcade entry (not listed yet) | S | E16 |
+| C2 | Products, suppliers (roasters), roles, segments, items (data) | M | C1 |
+| C3 | Café visit flow: takeaway vs sit-in; a three-part day | M | C2, E9 |
+| C4 | Signature system: how long people stay vs tables turning over, laptop policies, sockets and Wi-Fi | M | C3 |
+| C5 | Latte-art and order-calling mini-games | M | C3 |
+| C6 | Loyalty cards (regulars), home baking unlock, crises (machine breaks, milk delivery) | M | C3 |
+| C7 | Career (3 acts and a final goal), scenarios ×3, daily challenge, trophies, award categories | M | C4–C6 |
+| C8 | Models (about 35), uniforms, ambient sound, first-person textures | L | C2 |
+| C9 | Balance bands and tuning, year-long soaks, phone layout QA, thumbnail, list in the arcade | M | C7, C8 |
+
+### Phase R: restaurant
+
+| ID | Task | Size | Depends on |
+|---|---|---|---|
+| R1 | Pack set-up, products (courses, wine, tasting menus, allergens), roles, segments, items | M | C9 |
+| R2 | Bookings diary: walk-ins and bookings, no-shows, deposits, table turns | L | R1 |
+| R3 | Table service: hosts, waiters, course timing between kitchen and floor; generalise LOAB's `Dining` into the engine | L | R1 |
+| R4 | Menu engineering on the money screen (which dishes make money vs which are popular) | S | R3 |
+| R5 | Running-the-pass mini-game; crises (critic, allergy, no-shows, extractor fan) | M | R3 |
+| R6 | Career with a fictional food guide and stars, scenarios, daily challenge, trophies, awards | M | R2–R5 |
+| R7 | Models (about 40), table settings, kitchen line, sound | L | R1 |
+| R8 | Balance, soaks, QA, thumbnail, list in the arcade | M | R6, R7 |
+
+### Phase B: bakery
+
+| ID | Task | Size | Depends on |
+|---|---|---|---|
+| B1 | Pack set-up, products (breads, viennoiserie, cakes, seasonal), roles, items | M | R8 |
+| B2 | **Engine:** a production chain (ingredients → process with stages and capacity → stock that goes off) as a shared system | L | B1 |
+| B3 | The two-part day: production planning (03:00) then the shop (07:00); markdowns and waste | M | B2, E9 |
+| B4 | Business orders: wholesale to fictional cafés and restaurants nearby, celebration cakes with deadlines | M | B3 |
+| B5 | Loaf-shaping or cake-decorating mini-game; crises (oven fails, short flour order, power cut) | M | B3 |
+| B6 | Career, scenarios, daily challenge, trophies, awards | M | B3–B5 |
+| B7 | Models (about 30: ovens, proving cabinets, racks, display), flour-dust decals, sound | L | B1 |
+| B8 | Balance, soaks, QA, thumbnail, list in the arcade | M | B6, B7 |
+
+### Phase G: grocer
+
+| ID | Task | Size | Depends on |
+|---|---|---|---|
+| G1 | Pack set-up, product ranges, roles, segments, items (shelving, fridges, tills, self-checkout) | M | B8 |
+| G2 | **Engine:** stock control (orders, delivery times, shelf space, fresh goods going off), reusing B2's perishable stock | M | G1 |
+| G3 | Self-service visit flow: shopping lists, browsing paths, items not found and the lost sale, till queues | L | G1, E8 |
+| G4 | Pricing and offers, local lines, seasonal ranges | M | G2 |
+| G5 | Till-scanning mini-game; shoplifting (generalises the door check); crises (fridge breaks, recall, panic buying) | M | G3 |
+| G6 | Career, scenarios, daily challenge, trophies, awards | M | G2–G5 |
+| G7 | Models (about 35), product packaging generated in code, sound | L | G1 |
+| G8 | Balance, soaks, QA, thumbnail, list in the arcade | M | G6, G7 |
+
+### Phase Y: gym
+
+| ID | Task | Size | Depends on |
+|---|---|---|---|
+| Y1 | Pack set-up, membership plans, roles, segments, items (cardio, weights, studio, changing rooms) | M | G8 |
+| Y2 | Members kept and lost: monthly income, progress, crowding at peak times; the January joiners | L | Y1, E10 |
+| Y3 | Classes and timetable: instructors, studio slots; personal trainer income | M | Y1 |
+| Y4 | Equipment wear and injury risk (generalises wear); crises (injury, showers, heatwave, rival budget gym) | M | Y2 |
+| Y5 | Class-rhythm or spotting mini-game; smoothie bar (reuses café products) | M | Y3 |
+| Y6 | Career (up to a leisure centre with pool and courts), scenarios, daily challenge, trophies, awards | M | Y2–Y5 |
+| Y7 | Models (about 40), animations of people using the equipment, gym sound | L | Y1 |
+| Y8 | Balance (over years, not nights: memberships are slow), soaks, QA, thumbnail, list in the arcade | M | Y6, Y7 |
+
+### Phase H: hotel
+
+| ID | Task | Size | Depends on |
+|---|---|---|---|
+| H1 | Pack set-up, room types and rates, roles, segments, items | M | Y8 |
+| H2 | **Engine:** several floors (stairs and lifts, building and switching floors in the view, walking between floors in first person) | L | H1, E12 |
+| H3 | Guests who stay several days; the round-the-clock day (check-out, housekeeping, check-in, evening, overnight) | L | H1, E9 |
+| H4 | Bookings calendar: advance bookings, cancellations, overbooking, rate setting, occupancy and revenue per room | L | H3 |
+| H5 | Housekeeping turnover and room condition (wear and decals on rooms) | M | H3 |
+| H6 | Reuse: café breakfast, bar, restaurant and function room / weddings, as optional extensions | M | H3, C9, R8 |
+| H7 | Front-desk mini-game; crises (overbooking, lift, burst pipe, noise, famous guest) | M | H3 |
+| H8 | Career (B&B → boutique → landmark), scenarios, daily challenge, trophies, awards | M | H4–H7 |
+| H9 | Models (about 45: rooms, lobby, lift), sound | L | H1 |
+| H10 | Balance, soaks, QA, thumbnail, list in the arcade | M | H8, H9 |
+
+### Running alongside
+
+| ID | Task | Size |
+|---|---|---|
+| X1 | A **series hub** in the arcade: a "Let's Open A…" collection card linking the games, without merging them | S |
+| X2 | Shared sign-in already works; optionally a **series profile** (trophy count across games, shared Hall of Fame tab). Decide after the café | M |
+| X3 | Cross-promotion inside games (for example, the café's mentor mentions the bar down the road), with no gameplay dependency | S |
+| X4 | Keep `DEVELOPMENT_PLAN.md`-style plans and progress logs, one per game | ongoing |
+
+## 7. Risks
+
+| Risk | What we do about it |
+|---|---|
+| Extraction quietly changes LOAB's balance | The gate after every E task; extract in small steps; balance numbers recorded before and after each step in the progress log |
+| The engine is shaped around guesses | Only generalise when the café (and later games) actually need it. E8–E10 use a tiny test pack, and nothing extra gets built until a real game needs it |
+| CI time and Unity licence use grow with each game | Path-filtered builds (E15). Builds for different games don't cancel each other |
+| Games feel like reskins | Each game has a signature system (section 4) that the "done" list requires |
+| The view and UI are big files with bar names in them (`WorldView` 1,750 lines, `Hud`×3 about 3,300 lines) | E12 and E13 are the largest tasks; do them after the sim work, with pixel-comparison QA |
+| Firestore rules aren't published (already true for LOAB) | E14 includes the rules change; it's still the owner's action to publish them |
+
+## 8. Keeping "It takes a Village" possible
+
+Nothing here builds the Village, but these choices keep it within reach:
+- **The sim stays plain, repeatable C#** with no Unity, so a server can run it later as the single source of truth.
+- **Business orders (B4) and stock control (G2)** are the first trade between premises; the bakery's wholesale orders stand in for player-run cafés.
+- **Funded services (library, school)** need a non-cash measure of success; `Revenue` (E10) should keep room for one.
+- **Each pack's `SegmentDef`** should describe people in terms that could later become shared townspeople moving between premises.
+
+## 9. Decisions for the owner
+
+1. **Titles and slugs.** Keep "Let's Open A …!" for all six? ("A Shop" for the grocer, or "A Grocer"?)
+2. **Repo layout.** `games/<slug>/` for new games, with LOAB staying at `projects/LOAB`? Or move everything under one folder?
+3. **Mentors.** A new mentor for each game, or Maggie's network (her friends and family run the other businesses) to tie the series together?
+4. **Series profile (X2).** Cross-game trophies and a shared Hall of Fame, or keep games fully separate?
+5. **Release order.** As in section 4 (café → restaurant → bakery → grocer → gym → hotel), or something else, for example the gym earlier for the January hook?
+6. **When the café is released.** List it in the arcade as an early version after C9, or wait for the restaurant so two launch together?
