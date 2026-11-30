@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Loab.Game
+namespace Orion.LetsOpenA.View
 {
     /// <summary>Tiny synthesiser: every sound is generated at startup, so the build ships no audio files.</summary>
     public sealed class Sfx : MonoBehaviour

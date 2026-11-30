@@ -1,6 +1,8 @@
 using System;
 using Loab.Sim;
 using UnityEngine;
+using Orion.LetsOpenA;
+using Orion.LetsOpenA.View;
 
 namespace Loab.Game
 {
@@ -112,12 +114,12 @@ namespace Loab.Game
             }
             if (QaHook("pride")) { g.S.day = 3 * 28 + 11; g.S.weather = "Sunny"; g.Recompute(); } // a city week: rainbow bunting
             if (QaHook("snow")) { g.S.day = 28 + 5; g.S.weather = "Rain"; g.Recompute(); }          // winter rain falls as snow; the markets are up
-            if (QaHook("street")) { g.S.day = 7 * 10; g.S.reputation = 55; Sim.Neighbourhood.Init(g.S, new Sim.Rng(5)); g.S.gentrify = 0.55f; g.Recompute(); } // E4: the street card
+            if (QaHook("street")) { g.S.day = 7 * 10; g.S.reputation = 55; Sim.Neighbourhood.Init(g.S, new Rng(5)); g.S.gentrify = 0.55f; g.Recompute(); } // E4: the street card
             if (QaHook("food")) // Phase 8: a galley kitchen, a chef, a floor runner and six dishes on
             {
                 g.S.galley = true; g.S.reputation = 30; g.S.cash = 20000;
-                var ch = Sim.Economy.MakeApplicant(g.S, new Sim.Rng(9), Sim.Roles.Chef, 13); ch.wage = 110; g.S.staff.Add(ch);
-                var fl = Sim.Economy.MakeApplicant(g.S, new Sim.Rng(10), Sim.Roles.Floor, 11); fl.wage = 70; g.S.staff.Add(fl);
+                var ch = Sim.Economy.MakeApplicant(g.S, new Rng(9), Sim.Roles.Chef, 13); ch.wage = 110; g.S.staff.Add(ch);
+                var fl = Sim.Economy.MakeApplicant(g.S, new Rng(10), Sim.Roles.Floor, 11); fl.wage = 70; g.S.staff.Add(fl);
                 foreach (var id in new[] { "burger", "fish_chips", "pie", "loaded_fries", "wings", "curry" }) g.ToggleDish(id);
                 g.Recompute();
             }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Loab.Sim;
+using Orion.LetsOpenA;
 
 // Headless regression tests for the simulation. Run: dotnet run -c Release -- test
 // Exits non-zero if any test fails. See DEVELOPMENT_PLAN.md task E2.

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Loab.Game
+namespace Orion.LetsOpenA.View
 {
     /// First-person surface detail (owner request, Monday): at eye height the flat-coloured floors and walls read
     /// as cardboard, so while walking they get textures generated in code (no image files to ship): wood boards

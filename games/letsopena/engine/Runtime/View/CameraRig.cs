@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Loab.Game
+namespace Orion.LetsOpenA.View
 {
     /// <summary>
     /// Diorama camera (visual brief 4.1): narrow-FOV perspective from a distance, so the bar reads like a macro

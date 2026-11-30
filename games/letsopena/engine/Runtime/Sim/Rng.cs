@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Loab.Sim
+namespace Orion.LetsOpenA
 {
     /// <summary>Small deterministic RNG (xorshift) so nights are reproducible from a seed.</summary>
     public sealed class Rng

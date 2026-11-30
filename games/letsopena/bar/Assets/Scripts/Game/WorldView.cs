@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Loab.Sim;
 using UnityEngine;
+using Orion.LetsOpenA.View;
 
 namespace Loab.Game
 {

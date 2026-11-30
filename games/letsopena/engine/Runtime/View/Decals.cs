@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Loab.Game
+namespace Orion.LetsOpenA.View
 {
     /// Wear decals for first-person mode (owner idea, Monday): lightweight multiply quads that darken what's under
     /// them. Sticky stains on the floor, grime along the skirting, cracks and scuffs on the walls, glass rings and

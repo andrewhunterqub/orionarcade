@@ -189,7 +189,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | ID | Task | Size | Depends on | Done when |
 |---|---|---|---|---|
 | E1 ✅ | Move LOAB to `games/letsopena/bar`; create `games/letsopena/engine` as a local Unity package (`Runtime/Sim`, `Runtime/View`, `Runtime/UI`, one assembly definition). The bar references it by a `file:` path. SimRunner and UnityCheck compile engine and game sources together; CI paths updated | S | none | LOAB builds in CI from the package with nothing moved yet |
-| E2 | Move the clearly generic files unchanged: `Rng`, `Calendar`, `Layout`, `SaveMigration` framework, `Frontage`, `CameraRig`, `SurfaceDetail`, `Decals`, `TiltShift`, `Sfx` engine | S | E1 | The gate passes; no behaviour changes |
+| E2 ✅ | Move the clearly generic files: `Rng` (namespace `Orion.LetsOpenA`), `CameraRig`, `TiltShift`, `Sfx`, `SurfaceDetail`, `Decals` (namespace `Orion.LetsOpenA.View`). Add `engine/Tools~/EngineCheck`, which compiles the engine on its own as Unity does, to CI. `Calendar`, `Layout`, `SaveMigration` and `Frontage` read the bar's game state, so they move with E3 | S | E1 | The gate passes; no behaviour changes |
 | E3 | Add the `GamePack` interface and `BarPack`. Everything that reads `Content.*` goes through the pack | M | E2 | LOAB runs entirely through `BarPack` |
 | E4 | Replace `Roles` with `RoleDef` (name, wage band, tasks, when they work, uniform). Old saves map role numbers to ids | M | E3 | Old LOAB saves load; staff behave the same |
 | E5 | Replace `ItemFn` with capability tags (`Serve`, `Seat`, `Toilet`, `Entertain`, `Store`, `Display`, `Prep`, `Equipment`, `Stay` …) | M | E3 | The scoring in `Layout`, `Vibe` and `Service` reads tags; LOAB numbers unchanged |

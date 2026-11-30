@@ -4,6 +4,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
+using Orion.LetsOpenA.View;
 
 /// <summary>
 /// Command-line build for LOAB.

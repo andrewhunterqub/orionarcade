@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Loab.Game
+namespace Orion.LetsOpenA.View
 {
     /// <summary>
     /// Miniature tilt-shift (visual brief 5). Cheap: two blur passes at quarter resolution, then a band mask.
