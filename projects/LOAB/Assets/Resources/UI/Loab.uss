@@ -236,7 +236,7 @@
 .mobile .title-logo { font-size: 44px; }
 .mobile .title-tag { margin-bottom: 10px; font-size: 14px; }
 .mobile .title-btn { height: 44px; }
-.title-btn { width: 300px; height: 52px; font-size: 18px; margin: 5px; border-radius: 12px; }
+.title-btn { width: 300px; height: 46px; font-size: 17px; margin: 4px; border-radius: 12px; }
 
 .big-num { font-size: 30px; -unity-font-style: bold; }
 .kpi { flex-grow: 1; align-items: center; padding: 8px; margin: 3px; }
