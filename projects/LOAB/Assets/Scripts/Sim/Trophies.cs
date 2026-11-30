@@ -56,6 +56,10 @@ namespace Loab.Sim
             // Growing
             T("second_bar", "Empire builder", 2, "Open a second bar.", g => g.S.venues > 1),
             T("weekly_10", "Maggie's favourite", 1, "Complete 10 weekly challenges.", g => F(g, "weekly_total") >= 10),
+            T("award_food", "Best Pub Food", 1, "Win Best Pub Food at the City Bar Awards.", g => F(g, "award_food") > 0),
+            T("award_music", "Best Music Venue", 1, "Win Best Music Venue at the City Bar Awards.", g => F(g, "award_music") > 0),
+            T("award_community", "Community Pub", 1, "Win Community Pub at the City Bar Awards.", g => F(g, "award_community") > 0),
+            T("award_sweep", "Clean sweep", 2, "Win three or more categories at one City Bar Awards.", g => F(g, "award_sweep") > 0),
         };
 
         public static TrophyDef Get(string id) => All.Find(t => t.Id == id);

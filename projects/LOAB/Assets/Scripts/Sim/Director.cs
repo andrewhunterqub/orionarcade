@@ -197,6 +197,18 @@ namespace Loab.Sim
                     Opt("Candlelit opening", "Open an hour late by candlelight. Couples love it; everyone else is confused.", g => { g.S.SetFlag("late_open", g.S.day + 1); g.S.awareness[(int)Seg.Couples] += 0.03f; }),
                 },
             });
+            // ---- The yearly City Bar Awards (long game) ----
+            Cards.Add(new CardDef
+            {
+                Id = "city_awards", Title = "The City Bar Awards", Art = "critic", Weight = 50f,
+                Format = g => $"It's awards night again. {g.S.barName} is shortlisted in five categories this year: Bar of the Year, Best Pub Food, Best Music Venue, Community Pub and Best Kept Pub.",
+                When = s => Awards.CardDue(s),
+                Options =
+                {
+                    Opt("Put on your best shirt and go", "Every category is judged on this year: prizes of £1,000 (£5,000 for Bar of the Year).", g => Awards.Attend(g)),
+                },
+            });
+
             // ---- Dining (Phase 8, F5): a restaurant critic ----
             Cards.Add(new CardDef
             {

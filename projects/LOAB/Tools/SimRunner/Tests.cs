@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("City Bar Awards: once a year after the career, five categories, prizes and the report", CityAwards);
         Test("trophy cabinet: earned during a career, once each, kept through saves and a second bar", TrophyCabinet);
         Test("weekly challenges after the career acts: a new one each Monday, progress, payout and streak", Weekly);
         Test("street front: paint, signs, extras and posters cost, draw, survive saves and sharing", StreetFront);
@@ -1319,5 +1320,26 @@ public static class Tests
         var sand = Game.NewSandbox(3); PlayDay(sand, true);
         Assert(sand.S.trophies.Count == 0, "no trophies in the sandbox");
         Check(g);
+    }
+
+    static void CityAwards()
+    {
+        var g = Game.NewCareer(111, 1);
+        for (int d = 0; d < 60; d++) PlayDay(g, true);
+        g.S.goalIndex = Goals.Career.Count;
+        Assert(!Loab.Sim.Awards.CardDue(g.S) || g.S.Season == 3, "only at the end of summer");
+        g.S.day = 112 + 3 * 28 + 22; // year 2, the last week of summer
+        Assert(Loab.Sim.Awards.CardDue(g.S), "the ceremony is due");
+        g.S.reputation = 95; g.S.rating = 4.8f; g.S.cleanliness = 95; g.S.facadeColor = Frontage.Facades[0]; g.S.baskets = g.S.festoon = g.S.aboard = true; g.S.planterStyle = 2;
+        float cash = g.S.cash;
+        Loab.Sim.Awards.Attend(g);
+        Assert(!Loab.Sim.Awards.CardDue(g.S), "once a year");
+        Assert(g.S.cash >= cash + 1000 && g.S.GetFlag("award_kept") > 0, "a well-kept, decorated pub should win Best Kept Pub");
+        var moments = new List<string>();
+        Loab.Sim.Awards.Announce(g.S, moments);
+        Assert(moments.Count == 1 && moments[0].StartsWith("The City Bar Awards"), "the report announces it");
+        g.S.day += 112;
+        Assert(Loab.Sim.Awards.CardDue(g.S), "and again next year");
+        Assert(Director.Cards.Exists(c => c.Id == "city_awards"), "there's a card for it");
     }
 }

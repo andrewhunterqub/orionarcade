@@ -1321,6 +1321,7 @@ namespace Loab.Sim
                 break; // one review a night
             }
 
+            Awards.Announce(S, rec.moments); // the yearly City Bar Awards (long game)
             // The awards ceremony was this morning's card; announce the verdict in tonight's report (task P2).
             if (S.GetFlag("awards_tried") == S.day && S.GetFlag("awards_score") > 0)
             {
