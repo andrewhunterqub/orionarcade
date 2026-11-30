@@ -603,7 +603,7 @@ namespace Loab.Game
             foreach (var e in HallOfFame())
             {
                 bool me = e.bar == s.barName && e.score == score;
-                m.Add(Row(Lbl($"{rank++}.", "card-sub"), Lbl($"{e.bar}  ({e.how}, {e.nights} nights, {e.trophies} trophies, {e.date})", me ? "card-title" : "body"), Spacer(), Lbl($"{e.score:#,0}", me ? "card-title" : "body")));
+                m.Add(HofRow(rank++, e, me));
             }
             // The shared Hall of Fame (long game, option 9): every arcade player's retired careers.
             m.Add(Lbl("ARCADE HALL OF FAME", "section"));
@@ -625,6 +625,15 @@ namespace Loab.Game
             m.Add(Btn("Back to title", () => { _run.DeleteSave(); ShowTitle(); }, "option"));
         }
 
+        /// One Hall of Fame line: rank, bar and score on top, the details underneath (so the score never gets cut off).
+        VisualElement HofRow(int rank, HofEntry e, bool me)
+        {
+            var col = El("col");
+            col.Add(Row(Lbl($"{rank}.", "card-sub"), Lbl(e.bar, me ? "card-title" : "body"), Spacer(), Lbl($"{e.score:#,0}", me ? "card-title" : "body")));
+            col.Add(Lbl($"{e.how}, {e.nights} nights, {e.trophies} trophies, {e.date}", "card-sub"));
+            return col;
+        }
+
         void ShowHallOfFame()
         {
             var m = Modal("Hall of Fame", "Retired careers and their scores. Retire from the Money tab once you've run a bar for four weeks, or sell up when a brewery makes an offer.");
@@ -632,7 +641,7 @@ namespace Loab.Game
             var mine = HallOfFame();
             if (mine.Count == 0) m.Add(Lbl("No retired careers yet.", "card-sub"));
             int rank = 1;
-            foreach (var e in mine) m.Add(Row(Lbl($"{rank++}.", "card-sub"), Lbl($"{e.bar}  ({e.how}, {e.nights} nights, {e.trophies} trophies, {e.date})", "body"), Spacer(), Lbl($"{e.score:#,0}", "body")));
+            foreach (var e in mine) m.Add(HofRow(rank++, e, false));
             m.Add(Lbl("ARCADE HALL OF FAME", "section"));
             var world = El("col"); m.Add(world);
             world.Add(Lbl("Loading...", "card-sub"));
