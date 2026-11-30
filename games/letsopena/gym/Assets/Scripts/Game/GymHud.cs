@@ -71,48 +71,9 @@ namespace Gym.Game
             }
         }
 
-        string _buildCat = "Kit";
         void BuildTab()
         {
-            Add(Lbl("Build", "side-title"));
-            if (_run.SelectedUid != 0 && G.S.Item(_run.SelectedUid) is PlacedItem sel)
-            {
-                var d = Catalog.Item(sel.id);
-                var card = El("card", "card-sel");
-                card.Add(Lbl(d.Name, "card-title"));
-                card.Add(Lbl(d.Blurb, "card-sub"));
-                card.Add(Row(Btn("Move", () => _run.StartMove(sel.uid), "btn-small"), Btn("Rotate", () => { var e = G.Move(sel.uid, sel.x, sel.y, (sel.rot + 1) % 4); if (e != null) Flash(e); MarkDirty(); }, "btn-small"),
-                    Btn($"Sell (+{Money(G.SellValue(sel))})", () => { var e = G.Sell(sel.uid); if (e != null) Flash(e); else _run.Deselect(); MarkDirty(); }, "btn-small", "btn-bad")));
-                Add(card);
-            }
-            if (G.Phase == Phase.Open) Add(Lbl("You can't build while you're open. Plan for tomorrow.", "hint"));
-            Add(Lbl("Pick something, then click the floor to place it. R or right-click rotates, Esc cancels.", "hint"));
-            var row = El("row", "wrap");
-            foreach (var c in new[] { "Kit", "Reception", "Toilets", "Decor", "Stage & Music" })
-            {
-                if (!Catalog.Items.Exists(x => x.Category == c)) continue;
-                var cc = c;
-                var b = Btn(c, () => { _buildCat = cc; MarkDirty(); }, "btn-small");
-                b.EnableInClassList("btn-on", _buildCat == c);
-                row.Add(b);
-            }
-            Add(row);
-            var grid = El("row", "wrap"); Add(grid);
-            foreach (var d in Catalog.Items)
-            {
-                if (d.Category != _buildCat) continue;
-                var dd = d;
-                bool unlocked = G.Unlocked(d);
-                var card = El("card", "item-card");
-                if (!unlocked) card.AddToClassList("card-locked");
-                if (_run.PlaceId == d.Id) card.AddToClassList("card-sel");
-                card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
-                if (d.Capacity > 0) card.Add(Lbl($"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : ""), "card-sub"));
-                card.Add(Lbl(d.Blurb, "card-sub"));
-                if (unlocked) card.RegisterCallback<ClickEvent>(_ => { _run.StartPlace(dd.Id); MarkDirty(); });
-                card.style.width = Length.Percent(48); card.style.marginRight = Length.Percent(2);
-                grid.Add(card);
-            }
+            BuildPanel(G, _run, new[] { "Kit", "Reception", "Toilets", "Decor", "Stage & Music" });
         }
 
         void MembersTab()
@@ -141,28 +102,7 @@ namespace Gym.Game
 
         void StaffTab()
         {
-            Add(Lbl("Staff", "side-title"));
-            Add(Lbl($"Wages {Money(G.WagesPerDay())} a day. The front desk checks people in, instructors teach the classes, personal trainers sell sessions (£30 each), a cleaner keeps the kit and changing rooms fit to use.", "hint"));
-            foreach (var m in G.S.staff)
-            {
-                var mm = m;
-                var card = El("card");
-                card.Add(Row(Lbl(m.name, "card-title"), Lbl("  " + Gym.Sim.Roles.Name(m.role), "card-sub"), Spacer(), Lbl(Money(m.wage) + "/day", "price")));
-                card.Add(Row(Lbl("Skill", "row-label"), Bar(m.skill / 20f)));
-                card.Add(Row(Spacer(), Btn("Let go", () => { var e = G.Fire(mm.uid); if (e != null) Flash(e); MarkDirty(); }, "btn-small", "btn-bad")));
-                Add(card);
-            }
-            Add(Lbl("LOOKING FOR WORK", "section"));
-            if (G.S.applicants.Count == 0) Add(Lbl("Nobody today. New faces tomorrow.", "hint"));
-            foreach (var a in G.S.applicants)
-            {
-                var aa = a;
-                var card = El("card");
-                card.Add(Row(Lbl(a.name, "card-title"), Lbl("  " + Gym.Sim.Roles.Name(a.role), "card-sub"), Spacer(), Lbl(Money(a.wage) + "/day", "price")));
-                card.Add(Row(Lbl("Skill", "row-label"), Bar(a.skill / 20f)));
-                card.Add(Row(Spacer(), Btn("Hire", () => { var e = G.Hire(aa.uid); if (e != null) Flash(e); else Flash($"{aa.name} starts today.", true); MarkDirty(); }, "btn-small", "btn-good")));
-                Add(card);
-            }
+            StaffPanel(G, "The front desk checks people in, instructors teach the classes, personal trainers sell sessions (£30 each), a cleaner keeps the kit and changing rooms fit to use.");
         }
 
         void GymTab()
@@ -208,29 +148,12 @@ namespace Gym.Game
 
         public void ShowTitle()
         {
-            var col = Screen0();
-            var grid = El("title-grid"); col.Add(grid);
-            grid.Add(Lbl("Let's Open A Gym!", "title-logo"));
-            grid.Add(Lbl("Keep the kit working, the classes full\nand the members coming back past February.", "title-tag"));
-            if (_run.HasSave) grid.Add(Btn("Continue", () => { if (_run.Continue()) CloseOverlay(); else Flash("Couldn't load your gym"); }, "btn-primary", "title-btn"));
-            grid.Add(Btn("New gym", () => ShowNew(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
-            grid.Add(Btn("How to play", () => ShowHelp(), "title-btn"));
-            grid.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
-            grid.Add(SeriesRow(GamePack.Current?.Slug));
+            TitleScreen("Let's Open A Gym!", "Keep the kit working, the classes full\nand the members coming back past February.", _run, _run.Continue, "New gym", ShowNew, ShowHelp);
         }
 
         void ShowNew()
         {
-            var m = Modal("A new gym", "Ironworks Gym, above a carpet shop: six cardio machines, a rack, two benches, a studio and 210 members who've seen better. Kai runs the desk and Bex teaches the classes.");
-            string[] names = { "Relaxed (more cash)", "Standard", "Hard (less cash)" };
-            for (int i = 0; i < 3; i++)
-            {
-                int ii = i;
-                var o = Btn("", () => { _run.NewCareer(ii); CloseOverlay(); ShowIntro(); }, i == 1 ? "btn-primary" : "btn", "option");
-                o.Add(Lbl(names[i], "option-label"));
-                m.Add(o);
-            }
-            m.Add(Btn("Back", () => ShowTitle(), "option"));
+            NewGameModal("A new gym", "Ironworks Gym, above a carpet shop: six cardio machines, a rack, two benches, a studio and 210 members who've seen better. Kai runs the desk and Bex teaches the classes.", d => { _run.NewCareer(d); CloseOverlay(); ShowIntro(); }, ShowTitle);
         }
 
         void ShowIntro()
@@ -254,7 +177,7 @@ namespace Gym.Game
         {
             var m = Modal($"{GymContent.DayNames[r.day % 7]}, day {r.day + 1}: lights off", null, true);
             var kpis = El("row", "wrap");
-            void K(string big, string small, string cls = null) { var k = El("kpi"); k.Add(Lbl(big, "big-num", cls)); k.Add(Lbl(small, "card-sub")); kpis.Add(k); }
+            void K(string big, string small, string cls = null) => Kpi(kpis, big, small, cls);
             K(r.members.ToString(), "members");
             K($"+{r.joined} -{r.left}", "joined, left", r.left > r.joined ? "bad-text" : "good-text");
             K(r.visits.ToString(), "visits");
@@ -267,17 +190,7 @@ namespace Gym.Game
             if (r.classes > 0) m.Add(Lbl($"{r.classes} classes, {r.classPlaces} places taken.", "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
             foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
-            if (r.reviews.Count > 0)
-            {
-                m.Add(Lbl("REVIEWS", "section"));
-                foreach (var rv in r.reviews.Take(4))
-                {
-                    var c = El("review");
-                    c.Add(Lbl($"{Stars(rv.stars)}  {rv.author} ({rv.segment})", "review-head"));
-                    c.Add(Lbl(rv.text, "review-text"));
-                    m.Add(c);
-                }
-            }
+            Reviews(m, r.reviews);
             m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }
     }

@@ -125,50 +125,9 @@ namespace Cafe.Game
         }
 
 
-        string _buildCat = "Seating";
         void BuildTab()
         {
-            Add(Lbl("Build", "side-title"));
-            if (_run.SelectedUid != 0 && G.S.Item(_run.SelectedUid) is PlacedItem sel)
-            {
-                var d = Catalog.Item(sel.id);
-                var card = El("card", "card-sel");
-                card.Add(Lbl(d.Name, "card-title"));
-                card.Add(Lbl(d.Blurb, "card-sub"));
-                card.Add(Row(Btn("Move", () => _run.StartMove(sel.uid), "btn-small"), Btn("Rotate", () => { var e = G.Move(sel.uid, sel.x, sel.y, (sel.rot + 1) % 4); if (e != null) Flash(e); MarkDirty(); }, "btn-small"),
-                    Btn($"Sell (+{Money(G.SellValue(sel))})", () => { var e = G.Sell(sel.uid); if (e != null) Flash(e); else _run.Deselect(); MarkDirty(); }, "btn-small", "btn-bad")));
-                Add(card);
-            }
-            if (G.Phase == Phase.Open) { Add(Lbl("You can't build while you're open. Plan for tomorrow.", "hint")); }
-            Add(Lbl("Pick something, then click the floor to place it. R or right-click rotates, Esc cancels.", "hint"));
-            var cats = new[] { "Seating", "Counter", "Coffee & kitchen", "Displays", "Decor", "Lighting", "Toilets", "Stage & Music" };
-            var row = El("row", "wrap");
-            foreach (var c in cats)
-            {
-                if (!Catalog.Items.Exists(x => x.Category == c)) continue;
-                var cc = c;
-                var b = Btn(c, () => { _buildCat = cc; MarkDirty(); }, "btn-small");
-                b.EnableInClassList("btn-on", _buildCat == c);
-                row.Add(b);
-            }
-            Add(row);
-            var grid = El("row", "wrap"); Add(grid);
-            foreach (var d in Catalog.Items)
-            {
-                if (d.Category != _buildCat) continue;
-                var dd = d;
-                bool unlocked = G.Unlocked(d);
-                var card = El("card", "item-card");
-                if (!unlocked) card.AddToClassList("card-locked");
-                if (_run.PlaceId == d.Id) card.AddToClassList("card-sel");
-                card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
-                string meta = d.Capacity > 0 ? $"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : "") : "";
-                if (meta != "") card.Add(Lbl(meta, "card-sub"));
-                card.Add(Lbl(d.Blurb, "card-sub"));
-                if (unlocked) card.RegisterCallback<ClickEvent>(_ => { _run.StartPlace(dd.Id); MarkDirty(); });
-                card.style.width = Length.Percent(48); card.style.marginRight = Length.Percent(2);
-                grid.Add(card);
-            }
+            BuildPanel(G, _run, new[] { "Seating", "Counter", "Coffee & kitchen", "Displays", "Decor", "Lighting", "Toilets", "Stage & Music" });
         }
 
         void MenuTab()
@@ -203,28 +162,7 @@ namespace Cafe.Game
 
         void StaffTab()
         {
-            Add(Lbl("Staff", "side-title"));
-            Add(Lbl($"Wages {Money(G.WagesPerDay())} a day. Baristas make drinks (one per espresso machine at a time), counter staff take orders, kitchen hands make food, cleaners tidy up after closing.", "hint"));
-            foreach (var m in G.S.staff)
-            {
-                var mm = m;
-                var card = El("card");
-                card.Add(Row(Lbl(m.name, "card-title"), Lbl("  " + Roles.Name(m.role), "card-sub"), Spacer(), Lbl(Money(m.wage) + "/day", "price")));
-                card.Add(Row(Lbl("Skill", "row-label"), Bar(m.skill / 20f)));
-                card.Add(Row(Spacer(), Btn("Let go", () => { var e = G.Fire(mm.uid); if (e != null) Flash(e); MarkDirty(); }, "btn-small", "btn-bad")));
-                Add(card);
-            }
-            Add(Lbl("LOOKING FOR WORK", "section"));
-            if (G.S.applicants.Count == 0) Add(Lbl("Nobody today. New faces tomorrow.", "hint"));
-            foreach (var a in G.S.applicants)
-            {
-                var aa = a;
-                var card = El("card");
-                card.Add(Row(Lbl(a.name, "card-title"), Lbl("  " + Roles.Name(a.role), "card-sub"), Spacer(), Lbl(Money(a.wage) + "/day", "price")));
-                card.Add(Row(Lbl("Skill", "row-label"), Bar(a.skill / 20f)));
-                card.Add(Row(Spacer(), Btn("Hire", () => { var e = G.Hire(aa.uid); if (e != null) Flash(e); else Flash($"{aa.name} starts tomorrow morning. Well, today.", true); MarkDirty(); }, "btn-small", "btn-good")));
-                Add(card);
-            }
+            StaffPanel(G, "Baristas make drinks (one per espresso machine at a time), counter staff take orders, kitchen hands make food, cleaners tidy up after closing.", "{0} starts tomorrow morning. Well, today.");
         }
 
         void CafeTab()
@@ -291,33 +229,13 @@ namespace Cafe.Game
 
         public void ShowTitle()
         {
-            _overlay.Clear();
-            _overlay.style.display = DisplayStyle.Flex;
-            var col = El("title-grid");
-            col.Add(Lbl("Let's Open A Café!", "title-logo"));
-            col.Add(Lbl("Take on a tired high-street café and make it the place\neveryone wants their morning coffee.", "title-tag"));
-            if (_run.HasSave) col.Add(Btn("Continue", () => { if (_run.Continue()) CloseOverlay(); else Flash("Couldn't load your café"); }, "btn-primary", "title-btn"));
-            col.Add(Btn("New café", () => ShowNewCafe(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
-            col.Add(Btn("How to play", () => ShowHelp(), "title-btn"));
-            col.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
-            col.Add(SeriesRow(GamePack.Current?.Slug));
-            _overlay.Add(col);
+            TitleScreen("Let's Open A Café!", "Take on a tired high-street café and make it the place\neveryone wants their morning coffee.", _run, _run.Continue, "New café", ShowNewCafe, ShowHelp);
         }
 
         void ShowNewCafe()
         {
-            var m = Modal("A new café", "You've taken the lease on The Corner Café: a counter, one tired espresso machine and a few tables on a busy high street. Make it somewhere people want to be.");
-            string[] names = { "Relaxed (more cash)", "Standard", "Hard (less cash)" };
-            for (int i = 0; i < 3; i++)
-            {
-                int ii = i;
-                var o = Btn("", () => { _run.NewCareer(ii); CloseOverlay(); ShowIntro(); }, i == 1 ? "btn-primary" : "btn", "option");
-                o.Add(Lbl(names[i], "option-label"));
-                Add(o, m);
-            }
-            m.Add(Btn("Back", () => ShowTitle(), "option"));
+            NewGameModal("A new café", "You've taken the lease on The Corner Café: a counter, one tired espresso machine and a few tables on a busy high street. Make it somewhere people want to be.", d => { _run.NewCareer(d); CloseOverlay(); ShowIntro(); }, ShowTitle);
         }
-        static void Add(VisualElement child, VisualElement into) => into.Add(child);
 
         void ShowIntro()
         {
@@ -341,7 +259,7 @@ namespace Cafe.Game
             var s = G.S;
             var m = Modal($"{CafeContent.DayNames[r.day % 7]}, day {r.day + 1}: closed", null, true);
             var kpis = El("row", "wrap");
-            void K(string big, string small, string cls = null) { var k = El("kpi"); k.Add(Lbl(big, "big-num", cls)); k.Add(Lbl(small, "card-sub")); kpis.Add(k); }
+            void K(string big, string small, string cls = null) => Kpi(kpis, big, small, cls);
             K(r.served.ToString(), "served");
             K(r.walkouts.ToString(), "walked out", r.walkouts > r.served / 5 ? "bad-text" : null);
             K(Money(r.takings), "takings");
@@ -355,17 +273,7 @@ namespace Cafe.Game
             if (r.pours > 0) m.Add(Lbl($"You poured {r.pours} drink{(r.pours == 1 ? "" : "s")} yourself" + (r.perfectPours > 0 ? $", {r.perfectPours} with perfect latte art." : "."), "body"));
             if (r.noSeat > 0) m.Add(Lbl($"{r.noSeat} wanted to sit in but couldn't find a seat.", "body"));
             foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
-            if (r.reviews.Count > 0)
-            {
-                m.Add(Lbl("REVIEWS", "section"));
-                foreach (var rv in r.reviews.Take(4))
-                {
-                    var c = El("review");
-                    c.Add(Lbl($"{Stars(rv.stars)}  {rv.author} ({rv.segment})", "review-head"));
-                    c.Add(Lbl(rv.text, "review-text"));
-                    m.Add(c);
-                }
-            }
+            Reviews(m, r.reviews);
             m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }
     }

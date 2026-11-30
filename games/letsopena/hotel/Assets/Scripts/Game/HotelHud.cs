@@ -71,48 +71,9 @@ namespace Hotel.Game
             }
         }
 
-        string _buildCat = "Rooms";
         void BuildTab()
         {
-            Add(Lbl("Build", "side-title"));
-            if (_run.SelectedUid != 0 && G.S.Item(_run.SelectedUid) is PlacedItem sel)
-            {
-                var d = Catalog.Item(sel.id);
-                var card = El("card", "card-sel");
-                card.Add(Lbl(d.Name, "card-title"));
-                card.Add(Lbl(d.Blurb, "card-sub"));
-                card.Add(Row(Btn("Move", () => _run.StartMove(sel.uid), "btn-small"), Btn("Rotate", () => { var e = G.Move(sel.uid, sel.x, sel.y, (sel.rot + 1) % 4); if (e != null) Flash(e); MarkDirty(); }, "btn-small"),
-                    Btn($"Sell (+{Money(G.SellValue(sel))})", () => { var e = G.Sell(sel.uid); if (e != null) Flash(e); else _run.Deselect(); MarkDirty(); }, "btn-small", "btn-bad")));
-                Add(card);
-            }
-            if (G.Phase == Phase.Open) Add(Lbl("You can't build while you're open. Plan for tomorrow.", "hint"));
-            Add(Lbl("Pick something, then click the floor to place it. R or right-click rotates, Esc cancels.", "hint"));
-            var row = El("row", "wrap");
-            foreach (var c in new[] { "Rooms", "Reception", "Seating", "Decor", "Lighting", "Stage & Music" })
-            {
-                if (!Catalog.Items.Exists(x => x.Category == c)) continue;
-                var cc = c;
-                var b = Btn(c, () => { _buildCat = cc; MarkDirty(); }, "btn-small");
-                b.EnableInClassList("btn-on", _buildCat == c);
-                row.Add(b);
-            }
-            Add(row);
-            var grid = El("row", "wrap"); Add(grid);
-            foreach (var d in Catalog.Items)
-            {
-                if (d.Category != _buildCat) continue;
-                var dd = d;
-                bool unlocked = G.Unlocked(d);
-                var card = El("card", "item-card");
-                if (!unlocked) card.AddToClassList("card-locked");
-                if (_run.PlaceId == d.Id) card.AddToClassList("card-sel");
-                card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
-                if (d.Capacity > 0) card.Add(Lbl($"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : ""), "card-sub"));
-                card.Add(Lbl(d.Blurb, "card-sub"));
-                if (unlocked) card.RegisterCallback<ClickEvent>(_ => { _run.StartPlace(dd.Id); MarkDirty(); });
-                card.style.width = Length.Percent(48); card.style.marginRight = Length.Percent(2);
-                grid.Add(card);
-            }
+            BuildPanel(G, _run, new[] { "Rooms", "Reception", "Seating", "Decor", "Lighting", "Stage & Music" });
         }
 
         void RoomsTab()
@@ -142,28 +103,7 @@ namespace Hotel.Game
 
         void StaffTab()
         {
-            Add(Lbl("Staff", "side-title"));
-            Add(Lbl($"Wages {Money(G.WagesPerDay())} a day. Receptionists check guests in and out, housekeepers turn rooms round (from 9) before the 2pm check-ins, a porter carries the bags, a cook runs breakfast from 7 till 10.", "hint"));
-            foreach (var m in G.S.staff)
-            {
-                var mm = m;
-                var card = El("card");
-                card.Add(Row(Lbl(m.name, "card-title"), Lbl("  " + Hotel.Sim.Roles.Name(m.role), "card-sub"), Spacer(), Lbl(Money(m.wage) + "/day", "price")));
-                card.Add(Row(Lbl("Skill", "row-label"), Bar(m.skill / 20f)));
-                card.Add(Row(Spacer(), Btn("Let go", () => { var e = G.Fire(mm.uid); if (e != null) Flash(e); MarkDirty(); }, "btn-small", "btn-bad")));
-                Add(card);
-            }
-            Add(Lbl("LOOKING FOR WORK", "section"));
-            if (G.S.applicants.Count == 0) Add(Lbl("Nobody today. New faces tomorrow.", "hint"));
-            foreach (var a in G.S.applicants)
-            {
-                var aa = a;
-                var card = El("card");
-                card.Add(Row(Lbl(a.name, "card-title"), Lbl("  " + Hotel.Sim.Roles.Name(a.role), "card-sub"), Spacer(), Lbl(Money(a.wage) + "/day", "price")));
-                card.Add(Row(Lbl("Skill", "row-label"), Bar(a.skill / 20f)));
-                card.Add(Row(Spacer(), Btn("Hire", () => { var e = G.Hire(aa.uid); if (e != null) Flash(e); else Flash($"{aa.name} starts today.", true); MarkDirty(); }, "btn-small", "btn-good")));
-                Add(card);
-            }
+            StaffPanel(G, "Receptionists check guests in and out, housekeepers turn rooms round (from 9) before the 2pm check-ins, a porter carries the bags, a cook runs breakfast from 7 till 10.");
         }
 
         void HotelTab()
@@ -208,29 +148,12 @@ namespace Hotel.Game
 
         public void ShowTitle()
         {
-            var col = Screen0();
-            var grid = El("title-grid"); col.Add(grid);
-            grid.Add(Lbl("Let's Open A Hotel!", "title-logo"));
-            grid.Add(Lbl("Fill the rooms, turn them round in time\nand earn the five-star reviews.", "title-tag"));
-            if (_run.HasSave) grid.Add(Btn("Continue", () => { if (_run.Continue()) CloseOverlay(); else Flash("Couldn't load your hotel"); }, "btn-primary", "title-btn"));
-            grid.Add(Btn("New hotel", () => ShowNew(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
-            grid.Add(Btn("How to play", () => ShowHelp(), "title-btn"));
-            grid.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
-            grid.Add(SeriesRow(GamePack.Current?.Slug));
+            TitleScreen("Let's Open A Hotel!", "Fill the rooms, turn them round in time\nand earn the five-star reviews.", _run, _run.Continue, "New hotel", ShowNew, ShowHelp);
         }
 
         void ShowNew()
         {
-            var m = Modal("A new hotel", "The Albany: a faded townhouse with five rooms along the back, a reception desk, a breakfast room and a lot of potential. Margot runs reception and Teo does the rooms.");
-            string[] names = { "Relaxed (more cash)", "Standard", "Hard (less cash)" };
-            for (int i = 0; i < 3; i++)
-            {
-                int ii = i;
-                var o = Btn("", () => { _run.NewCareer(ii); CloseOverlay(); ShowIntro(); }, i == 1 ? "btn-primary" : "btn", "option");
-                o.Add(Lbl(names[i], "option-label"));
-                m.Add(o);
-            }
-            m.Add(Btn("Back", () => ShowTitle(), "option"));
+            NewGameModal("A new hotel", "The Albany: a faded townhouse with five rooms along the back, a reception desk, a breakfast room and a lot of potential. Margot runs reception and Teo does the rooms.", d => { _run.NewCareer(d); CloseOverlay(); ShowIntro(); }, ShowTitle);
         }
 
         void ShowIntro()
@@ -254,7 +177,7 @@ namespace Hotel.Game
         {
             var m = Modal($"{HotelContent.DayNames[r.day % 7]}, day {r.day + 1}: goodnight", null, true);
             var kpis = El("row", "wrap");
-            void K(string big, string small, string cls = null) { var k = El("kpi"); k.Add(Lbl(big, "big-num", cls)); k.Add(Lbl(small, "card-sub")); kpis.Add(k); }
+            void K(string big, string small, string cls = null) => Kpi(kpis, big, small, cls);
             K($"{r.roomsSold}/{r.rooms}", "rooms sold");
             K($"{r.Occupancy * 100:0}%", "occupancy", r.Occupancy < 0.5f ? "bad-text" : r.Occupancy >= 0.9f ? "good-text" : null);
             K($"{r.arrivals} / {r.departures}", "in / out");
@@ -267,17 +190,7 @@ namespace Hotel.Game
             if (r.waited > 0) m.Add(Lbl($"{r.waited} arrivals had to wait for their room to be ready.", "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
             foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
-            if (r.reviews.Count > 0)
-            {
-                m.Add(Lbl("REVIEWS", "section"));
-                foreach (var rv in r.reviews.Take(4))
-                {
-                    var c = El("review");
-                    c.Add(Lbl($"{Stars(rv.stars)}  {rv.author} ({rv.segment})", "review-head"));
-                    c.Add(Lbl(rv.text, "review-text"));
-                    m.Add(c);
-                }
-            }
+            Reviews(m, r.reviews);
             m.Add(Btn("Next day", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }
     }

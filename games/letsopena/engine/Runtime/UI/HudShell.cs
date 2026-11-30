@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Orion.LetsOpenA.View;
 using static Orion.LetsOpenA.UI.UiKit;
 
 namespace Orion.LetsOpenA.UI
@@ -173,6 +174,141 @@ namespace Orion.LetsOpenA.UI
         /// Fills the side panel for tab t (with Add).
         protected abstract void FillTab(string t);
         protected void Add(VisualElement e) => _sideBody.Add(e);
+
+        // ---- Shared tabs (series task E13): Build and Staff work the same in every game ----
+
+        string _buildCat;
+
+        /// The Build tab: the selected item (move, rotate, sell), the categories, and a card for each item.
+        protected void BuildPanel(PremisesGame g, PremisesRunner run, string[] categories, string closedHint = "You can't build while you're open. Plan for tomorrow.")
+        {
+            Add(Lbl("Build", "side-title"));
+            if (run.SelectedUid != 0 && g.State.Item(run.SelectedUid) is PlacedItem sel)
+            {
+                var d = Catalog.Item(sel.id);
+                var card = El("card", "card-sel");
+                card.Add(Lbl(d.Name, "card-title"));
+                card.Add(Lbl(d.Blurb, "card-sub"));
+                card.Add(Row(Btn("Move", () => run.StartMove(sel.uid), "btn-small"), Btn("Rotate", () => { var e = g.Move(sel.uid, sel.x, sel.y, (sel.rot + 1) % 4); if (e != null) Flash(e); MarkDirty(); }, "btn-small"),
+                    Btn($"Sell (+{Money(g.SellValue(sel))})", () => { var e = g.Sell(sel.uid); if (e != null) Flash(e); else run.Deselect(); MarkDirty(); }, "btn-small", "btn-bad")));
+                Add(card);
+            }
+            if (g.IsOpen) Add(Lbl(closedHint, "hint"));
+            Add(Lbl("Pick something, then click the floor to place it. R or right-click rotates, Esc cancels.", "hint"));
+            var cats = new List<string>();
+            foreach (var c in categories) if (Catalog.Items.Exists(x => x.Category == c)) cats.Add(c);
+            if (_buildCat == null || !cats.Contains(_buildCat)) _buildCat = cats.Count > 0 ? cats[0] : null;
+            var row = El("row", "wrap");
+            foreach (var c in cats)
+            {
+                var cc = c;
+                var b = Btn(c, () => { _buildCat = cc; MarkDirty(); }, "btn-small");
+                b.EnableInClassList("btn-on", _buildCat == c);
+                row.Add(b);
+            }
+            Add(row);
+            var grid = El("row", "wrap"); Add(grid);
+            foreach (var d in Catalog.Items)
+            {
+                if (d.Category != _buildCat) continue;
+                var dd = d;
+                bool unlocked = g.Unlocked(d);
+                var card = El("card", "item-card");
+                if (!unlocked) card.AddToClassList("card-locked");
+                if (run.PlaceId == d.Id) card.AddToClassList("card-sel");
+                card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
+                if (d.Capacity > 0) card.Add(Lbl($"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : ""), "card-sub"));
+                card.Add(Lbl(d.Blurb, "card-sub"));
+                if (unlocked) card.RegisterCallback<ClickEvent>(_ => { run.StartPlace(dd.Id); MarkDirty(); });
+                card.style.width = Length.Percent(48); card.style.marginRight = Length.Percent(2);
+                grid.Add(card);
+            }
+        }
+
+        /// The Staff tab: who works here (let go), and who's looking for work (hire). `about` explains the roles.
+        protected void StaffPanel(PremisesGame g, string about, string startsLine = "{0} starts today.")
+        {
+            Add(Lbl("Staff", "side-title"));
+            Add(Lbl($"Wages {Money(g.WagesPerDay())} a day. " + about, "hint"));
+            foreach (var m in g.State.staff)
+            {
+                var mm = m;
+                var card = PersonCard(m);
+                card.Add(Row(Spacer(), Btn("Let go", () => { var e = g.Fire(mm.uid); if (e != null) Flash(e); MarkDirty(); }, "btn-small", "btn-bad")));
+                Add(card);
+            }
+            Add(Lbl("LOOKING FOR WORK", "section"));
+            if (g.State.applicants.Count == 0) Add(Lbl("Nobody today. New faces tomorrow.", "hint"));
+            foreach (var a in g.State.applicants)
+            {
+                var aa = a;
+                var card = PersonCard(a);
+                card.Add(Row(Spacer(), Btn("Hire", () => { var e = g.Hire(aa.uid); if (e != null) Flash(e); else Flash(string.Format(startsLine, aa.name), true); MarkDirty(); }, "btn-small", "btn-good")));
+                Add(card);
+            }
+        }
+
+        static VisualElement PersonCard(StaffMember m)
+        {
+            var card = El("card");
+            card.Add(Row(Lbl(m.name, "card-title"), Lbl("  " + Catalog.RoleName(m.role), "card-sub"), Spacer(), Lbl(Money(m.wage) + "/day", "price")));
+            card.Add(Row(Lbl("Skill", "row-label"), Bar(m.skill / 20f)));
+            return card;
+        }
+
+        // ---- Shared report pieces ----
+
+        /// A big number over a small label, for the end-of-day report's row of figures.
+        protected static void Kpi(VisualElement row, string big, string small, string cls = null)
+        {
+            var k = El("kpi"); k.Add(Lbl(big, "big-num", cls)); k.Add(Lbl(small, "card-sub")); row.Add(k);
+        }
+
+        /// "REVIEWS" and the first few of them (stars, who, what they said).
+        protected static void Reviews(VisualElement into, List<Review> reviews, int max = 4)
+        {
+            if (reviews.Count == 0) return;
+            into.Add(Lbl("REVIEWS", "section"));
+            for (int i = 0; i < reviews.Count && i < max; i++)
+            {
+                var rv = reviews[i];
+                var c = El("review");
+                c.Add(Lbl($"{Stars(rv.stars)}  {rv.author} ({rv.segment})", "review-head"));
+                c.Add(Lbl(rv.text, "review-text"));
+                into.Add(c);
+            }
+        }
+
+        // ---- Shared title and new-game screens ----
+
+        /// The title screen: logo, tagline, Continue (if there's a save), New, How to play, and the series links.
+        protected void TitleScreen(string title, string tagline, PremisesRunner run, Func<bool> cont, string newLabel, Action onNew, Action onHelp)
+        {
+            var col = El("title-grid");
+            col.Add(Lbl(title, "title-logo"));
+            col.Add(Lbl(tagline, "title-tag"));
+            if (run.HasSave) col.Add(Btn("Continue", () => { if (cont()) CloseOverlay(); else Flash("Couldn't load your save"); }, "btn-primary", "title-btn"));
+            col.Add(Btn(newLabel, onNew, run.HasSave ? "btn" : "btn-primary", "title-btn"));
+            col.Add(Btn("How to play", onHelp, "title-btn"));
+            col.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
+            col.Add(SeriesRow(GamePack.Current?.Slug));
+            Screen0().Add(col);
+        }
+
+        /// "A new ..." with the three difficulties; start(difficulty) begins the career.
+        protected void NewGameModal(string title, string body, Action<int> start, Action back)
+        {
+            var m = Modal(title, body);
+            string[] names = { "Relaxed (more cash)", "Standard", "Hard (less cash)" };
+            for (int i = 0; i < 3; i++)
+            {
+                int ii = i;
+                var o = Btn("", () => start(ii), i == 1 ? "btn-primary" : "btn", "option");
+                o.Add(Lbl(names[i], "option-label"));
+                m.Add(o);
+            }
+            m.Add(Btn("Back", back, "option"));
+        }
 
         // ---- Overlays ----
 
