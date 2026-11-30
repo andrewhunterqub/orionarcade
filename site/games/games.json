@@ -90,7 +90,8 @@
         "framework": "Build/restaurant.framework.js.unityweb",
         "data": "Build/restaurant.data.unityweb",
         "code": "Build/restaurant.wasm.unityweb"
-      }
+      },
+      "thumbnail": "thumbnail.jpg"
     }
   ]
 }
