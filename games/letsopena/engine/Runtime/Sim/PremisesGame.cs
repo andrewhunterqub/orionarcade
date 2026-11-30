@@ -19,6 +19,19 @@ namespace Orion.LetsOpenA
             L = new Layout(s);
         }
 
+        // ---- The day cycle every game has (prep, open, report, next morning) ----
+
+        public PremisesState State => Base;
+        public abstract bool IsOpen { get; }
+        public abstract bool InReport { get; }
+        /// Opens for the day: null, or why not ("You need a counter").
+        public abstract string Open();
+        /// Advances an open day by game minutes; true once the day has ended (the report is ready).
+        public abstract bool Tick(float minutes);
+        public abstract void NextDay();
+        /// Why building isn't allowed right now (e.g. while open), or null.
+        public string BuildBlockedReason => BuildBlocked;
+
         // ---- What each game says about itself ----
 
         /// Null if building is allowed right now, else why not ("Wait until you've closed").

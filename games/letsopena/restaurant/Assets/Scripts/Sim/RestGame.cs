@@ -51,6 +51,8 @@ namespace Rest.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override bool IsOpen => Phase == Phase.Open;
+        public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Chef, Roles.Waiter, Roles.Waiter, Roles.Chef, Roles.Porter };
         protected override string[] FirstNames => RestContent.FirstNames;
@@ -107,7 +109,7 @@ namespace Rest.Sim
         //  The day
         // =====================================================================================
 
-        public string Open()
+        public override string Open()
         {
             if (Phase != Phase.Prep) return "Already open";
             var day = new RestDay(this, new Rng(S.seed ^ (ulong)(S.day + 1) * 104729UL));
@@ -127,7 +129,7 @@ namespace Rest.Sim
         }
 
         /// Advances the day by game minutes. Returns true when the café has closed and everyone's gone.
-        public bool Tick(float minutes)
+        public override bool Tick(float minutes)
         {
             if (Phase != Phase.Open || Day == null) return false;
             Day.Tick(minutes);
@@ -177,7 +179,7 @@ namespace Rest.Sim
             Phase = Phase.Report;
         }
 
-        public void NextDay()
+        public override void NextDay()
         {
             if (Phase != Phase.Report) return;
             S.day++;

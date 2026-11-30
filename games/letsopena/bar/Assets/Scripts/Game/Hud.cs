@@ -68,7 +68,8 @@ namespace Loab.Game
             ps.match = 0.6f; // replaced by ApplyAspect() once the panel exists
             _doc.panelSettings = ps;
             _root = _doc.rootVisualElement;
-            _root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Loab"));
+            _root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Series")); // the shared layout (engine)
+            _root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Loab"));   // the bar's palette
             _root.AddToClassList("root");
             _root.EnableInClassList("mobile", Application.isMobilePlatform); // compact layout for the bigger phone UI (task X3)
             _largeText = PlayerPrefs.GetInt("loab_large_text", 0) == 1;

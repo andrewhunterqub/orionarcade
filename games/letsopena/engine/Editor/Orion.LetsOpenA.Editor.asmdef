@@ -1,0 +1,14 @@
+{
+    "name": "Orion.LetsOpenA.Editor",
+    "rootNamespace": "Orion.LetsOpenA.EditorTools",
+    "references": [],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

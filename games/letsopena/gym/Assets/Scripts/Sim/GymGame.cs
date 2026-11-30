@@ -53,6 +53,8 @@ namespace Gym.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override bool IsOpen => Phase == Phase.Open;
+        public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Desk, Roles.Instructor, Roles.Trainer, Roles.Trainer, Roles.Cleaner };
         protected override string[] FirstNames => GymContent.FirstNames;
@@ -109,7 +111,7 @@ namespace Gym.Sim
         //  The day
         // =====================================================================================
 
-        public string Open()
+        public override string Open()
         {
             if (Phase != Phase.Prep) return "Already open";
             var day = new GymDay(this, new Rng(S.seed ^ (ulong)(S.day + 1) * 104729UL));
@@ -128,7 +130,7 @@ namespace Gym.Sim
         }
 
         /// Advances the day by game minutes. Returns true when the café has closed and everyone's gone.
-        public bool Tick(float minutes)
+        public override bool Tick(float minutes)
         {
             if (Phase != Phase.Open || Day == null) return false;
             Day.Tick(minutes);
@@ -176,7 +178,7 @@ namespace Gym.Sim
             Phase = Phase.Report;
         }
 
-        public void NextDay()
+        public override void NextDay()
         {
             if (Phase != Phase.Report) return;
             S.day++;

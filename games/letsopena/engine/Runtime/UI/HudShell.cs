@@ -36,7 +36,8 @@ namespace Orion.LetsOpenA.UI
             ps.scale = UiScale(false, false);
             _doc.panelSettings = ps;
             _root = _doc.rootVisualElement;
-            _root.styleSheets.Add(Resources.Load<StyleSheet>(styleSheet));
+            _root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Series"));   // the shared layout (engine)
+            _root.styleSheets.Add(Resources.Load<StyleSheet>(styleSheet));    // this game's palette
             _root.AddToClassList("root");
             _root.EnableInClassList("mobile", Application.isMobilePlatform);
             _root.pickingMode = PickingMode.Ignore;
