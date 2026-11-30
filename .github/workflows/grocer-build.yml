@@ -1,0 +1,35 @@
+name: Let's Open A Shop! WebGL build
+
+# Let's Open A Shop! (games/letsopena/grocer). Rebuilds when the game or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/grocer/Assets/**"
+      - "games/letsopena/grocer/Packages/**"
+      - "games/letsopena/grocer/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/grocer-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: grocer-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: grocer
+      slug: grocer
+      method: ShopBuild.BuildWebGL
+      title: "Let's Open A Shop!"
+      description: "Early access. Run the corner shop: stock the shelves, keep the fridges full and get the queue through the till."
+      tags: "early-access,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

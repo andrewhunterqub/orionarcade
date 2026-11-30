@@ -256,9 +256,9 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 | ID | Task | Size | Depends on |
 |---|---|---|---|
-| G1 | Pack set-up, product ranges, roles, segments, items (shelving, fridges, tills, self-checkout) | M | B8 |
-| G2 | **Engine:** stock control (orders, delivery times, shelf space, fresh goods going off), reusing B2's perishable stock | M | G1 |
-| G3 | Self-service visit flow: shopping lists, browsing paths, items not found and the lost sale, till queues | L | G1, E8 |
+| G1 🟡 | Pack set-up, product ranges, roles, segments, items (shelving, fridges, tills, self-checkout) | M | B8 |
+| G2 🟡 | **Engine:** stock control (orders, delivery times, shelf space, fresh goods going off), reusing B2's perishable stock | M | G1 |
+| G3 🟡 | Self-service visit flow: shopping lists, browsing paths, items not found and the lost sale, till queues | L | G1, E8 |
 | G4 | Pricing and offers, local lines, seasonal ranges | M | G2 |
 | G5 | Till-scanning mini-game; shoplifting (generalises the door check); crises (fridge breaks, recall, panic buying) | M | G3 |
 | G6 | Career, scenarios, daily challenge, trophies, awards | M | G2–G5 |
