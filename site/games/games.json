@@ -150,6 +150,25 @@
         "data": "Build/gym.data.unityweb",
         "code": "Build/gym.wasm.unityweb"
       }
+    },
+    {
+      "slug": "hotel",
+      "title": "Let's Open A Hotel!",
+      "description": "Early access. Take on a faded townhouse hotel: fill the rooms, turn them round in time and earn the five-star reviews.",
+      "tags": [
+        "early-access",
+        "management",
+        "sim",
+        "tycoon"
+      ],
+      "added": "2026-11-30",
+      "controls": "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate.",
+      "build": {
+        "loader": "Build/hotel.loader.js",
+        "framework": "Build/hotel.framework.js.unityweb",
+        "data": "Build/hotel.data.unityweb",
+        "code": "Build/hotel.wasm.unityweb"
+      }
     }
   ]
 }
