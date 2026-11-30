@@ -92,6 +92,25 @@
         "code": "Build/restaurant.wasm.unityweb"
       },
       "thumbnail": "thumbnail.jpg"
+    },
+    {
+      "slug": "bakery",
+      "title": "Let's Open A Bakery!",
+      "description": "Early access. Bake before dawn, sell out by lunch: plan the ovens, fill the shelves and keep the town in bread.",
+      "tags": [
+        "early-access",
+        "management",
+        "sim",
+        "tycoon"
+      ],
+      "added": "2026-11-30",
+      "controls": "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate.",
+      "build": {
+        "loader": "Build/bakery.loader.js",
+        "framework": "Build/bakery.framework.js.unityweb",
+        "data": "Build/bakery.data.unityweb",
+        "code": "Build/bakery.wasm.unityweb"
+      }
     }
   ]
 }
