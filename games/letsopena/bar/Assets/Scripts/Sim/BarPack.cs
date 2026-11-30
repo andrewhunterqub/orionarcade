@@ -12,6 +12,7 @@ namespace Loab.Sim
         protected override void Load()
         {
             Catalog.CounterCategory = "Bar";
+            Roles.Register();
             _ = Content.Items.Count; // runs Content's static constructor, which fills the Catalog
         }
 

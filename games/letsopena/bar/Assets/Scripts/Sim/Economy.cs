@@ -416,7 +416,7 @@ namespace Loab.Sim
                 int role = i < 2 ? Roles.Bartender : i == 2 ? (r.Chance(0.5) ? Roles.Bartender : Roles.Floor) : (r.Chance(0.5) ? Roles.Floor : (s.reputation >= 15 ? (s.Week % 2 == 0 ? Roles.Door : Roles.Cleaner) : Roles.Floor));
                 if (i == 3 && Food.Tier(s) > 0 && (r.Chance(0.5) || !s.staff.Exists(m => m.role == Roles.Chef))) role = Roles.Chef; // a cook, once there's a kitchen (F2)
                 var ap = MakeApplicant(s, r, role, baseQ + r.Range(-2, 4));
-                if (role == Roles.Chef) ap.wage = (int)Math.Round(ap.wage * 1.3f);                                              // chefs cost more
+                { float wm = Catalog.Role(role).WageMult; if (wm != 1f) ap.wage = (int)Math.Round(ap.wage * wm); }                                              // chefs cost more
                 s.applicants.Add(ap);
             }
         }

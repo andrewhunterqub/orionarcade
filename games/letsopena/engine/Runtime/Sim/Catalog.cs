@@ -73,6 +73,15 @@ namespace Orion.LetsOpenA
         public string Floor = "boards", Wall = "cream"; // how the bare unit is fitted out when you move in
     }
 
+    /// A staff role (series task E4). StaffMember.role is an index into Catalog.Roles, so a game must never
+    /// reorder its roles once players have saves.
+    public sealed class RoleDef
+    {
+        public string Id, Name;
+        public bool WorksService = true;   // on the floor while open (cleaners work after closing)
+        public float WageMult = 1f;        // relative to a fair wage for their skills (chefs cost more)
+    }
+
     /// The content every game shares the shape of (series task E3): items, floor and wall finishes, suppliers,
     /// staff traits, themes. A game's pack fills it when it's installed; the engine reads it from here.
     public static class Catalog
@@ -83,6 +92,7 @@ namespace Orion.LetsOpenA
         public static readonly List<SupplierDef> Suppliers = new List<SupplierDef>();
         public static readonly List<TraitDef> Traits = new List<TraitDef>();
         public static readonly List<ThemeDef> Themes = new List<ThemeDef>();
+        public static readonly List<RoleDef> Roles = new List<RoleDef>();
         static readonly Dictionary<string, ItemDef> _items = new Dictionary<string, ItemDef>();
 
         /// What the build menu calls the serving counter: "Bar", "Counter", "Reception" ...
@@ -95,6 +105,8 @@ namespace Orion.LetsOpenA
         public static SupplierDef Supplier(string id) => Suppliers.Find(s => s.Id == id);
         public static TraitDef Trait(string id) => Traits.Find(t => t.Id == id);
         public static ThemeDef Theme(string id) => Themes.Find(t => t.Id == id);
+        public static RoleDef Role(int i) => Roles.Count == 0 ? null : Roles[Math.Max(0, Math.Min(Roles.Count - 1, i))];
+        public static string RoleName(int i) => Role(i)?.Name ?? "Staff";
     }
 
     /// A game in the series (series task E3): what it's called, where it saves, and how its content gets into

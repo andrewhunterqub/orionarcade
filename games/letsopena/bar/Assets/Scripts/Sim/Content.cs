@@ -12,9 +12,18 @@ namespace Loab.Sim
     public static class Roles
     {
         public const int Bartender = 0, Floor = 1, Door = 2, Cleaner = 3, Chef = 4, Count = 5;
-        public static readonly string[] Names = { "Bartender", "Floor staff", "Door security", "Cleaner", "Chef" };
-        /// Cleaners work after closing (task S2), so they don't appear during service.
-        public static bool WorksService(int role) => role != Cleaner;
+        /// The bar's roles in the engine's Catalog (series task E4), in this order: the numbers above index it.
+        public static void Register()
+        {
+            if (Catalog.Roles.Count > 0) return;
+            Catalog.Roles.Add(new RoleDef { Id = "bartender", Name = "Bartender" });
+            Catalog.Roles.Add(new RoleDef { Id = "floor", Name = "Floor staff" });
+            Catalog.Roles.Add(new RoleDef { Id = "door", Name = "Door security" });
+            Catalog.Roles.Add(new RoleDef { Id = "cleaner", Name = "Cleaner", WorksService = false }); // cleaners work after closing (task S2)
+            Catalog.Roles.Add(new RoleDef { Id = "chef", Name = "Chef", WageMult = 1.3f });
+        }
+        public static string Name(int role) => Catalog.RoleName(role);
+        public static bool WorksService(int role) => Catalog.Role(role).WorksService;
         public static int Next(int role) => (role + 1) % Count;
     }
 
