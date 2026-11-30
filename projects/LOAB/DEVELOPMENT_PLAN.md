@@ -379,7 +379,14 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 
 ---
 
-## 9. Handover (draft kept current from Saturday evening; finalised Monday morning)
+## 9. Handover (finalised Monday 30 Nov 2026, 08:00)
+
+**Start here.** The weekend's work is all on `main` and live at the play URL below. Three things need you:
+1. **Publish `firestore.rules`** (Firebase console > Firestore > Rules > Publish). Until then the daily leaderboard, the arcade Hall of Fame and shared bars say "isn't switched on yet".
+2. **Review the decisions made on Sunday** (the "Made on Sunday for you to review" list below): dining defaults, the Act 1 finale, the week-12 cash band and the top-complaint near-miss.
+3. **Before a wider launch**, set `GameRunner.QaHooksEnabled = false` to switch off the `qa=` test links.
+
+Not built, if you want more: a pub group (several bars and managers), leagues and fixtures, staff careers and a cellar bar (Phase 9 options 4, 5, 6 and 10). Playtime is estimated at 10–12 hours for an average player's first year (see Known limits).
 
 **Where to play:** https://arcade.oriondesign.xyz/play.html?game=loab. Every push to `main` that touches `projects/LOAB/Assets`, `Packages` or `ProjectSettings` is built for WebGL in CI (`.github/workflows/loab-build.yml`, about 8 minutes), committed to `site/games/loab` and deployed.
 
@@ -576,3 +583,4 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 | Mon 30 Nov 03:55 | Retirement live check | **Checked live** (`?qa=veteran`): Money tab Retire, the confirm screen (score now), the "Time to hang up the bar towel" screen (summary, CAREER SCORE 20,700, the local Hall of Fame, the arcade board's sign-in), and the title's Hall of Fame screen; won trophies on dark chips read clearly; the title fits with nine buttons' room. Fixed: Hall of Fame rows cut off the score, so details now sit on a second line. | Live Playwright | Yes (CI) |
 | Mon 30 Nov 05:02 | Pre-handover verification | **69/69** tests; `balance` (84 nights, 10 seeds) **17/18** (top complaint 63%, the known near-miss); year-long soaks on Relaxed, Standard and Hardcore all OK; UnityCheck 0 errors. Handover text refreshed (Phase 9 with late-game cards and the shared Hall of Fame, `?qa=veteran`). | Full suite | No |
 | Mon 30 Nov 05:51 | Live check | Hall of Fame rows now show the full score with details underneath ("The Crooked Anchor 20,700 / retired, 200 nights, 12 trophies, 30 Nov 2026"). No further changes before the handover. | Live Playwright | No |
+| Mon 30 Nov 08:00 | **Handover** | Section 9 finalised with a "Start here" list: publish `firestore.rules`; review Sunday's decisions; set `QaHooksEnabled = false` before a wider launch; what's not built. Autonomous sessions end here; both scheduled tasks deleted. Final state: 69 tests, balance 17/18 (top complaint 63%, a known near-miss), soaks OK on all three difficulties, UnityCheck 0 errors. | Full suite (05:00) | No |
