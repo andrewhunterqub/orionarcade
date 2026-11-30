@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Loab.Sim;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Orion.LetsOpenA.UI;
+using static Orion.LetsOpenA.UI.UiKit;
 
 namespace Loab.Game
 {
@@ -106,22 +108,7 @@ namespace Loab.Game
         VisualElement _grain;
         void BuildGrain()
         {
-            const int W = 1024, H = 640;
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "loab-grain" };
-            var px = new Color32[W * H];
-            var rng = new System.Random(1977);
-            for (int i = 0; i < px.Length; i++)
-            {
-                double v = rng.NextDouble() - 0.5;
-                byte a = (byte)(System.Math.Abs(v) * 2 * 16); // at most about 6% opacity
-                // Mostly dark flecks: light ones read as TV static on the night scene.
-                px[i] = v > 0 ? new Color32(255, 248, 235, (byte)(a * 0.35f)) : new Color32(40, 28, 20, a);
-            }
-            tex.SetPixels32(px); tex.Apply(false, true);
-            _grain = new VisualElement { name = "grain", pickingMode = PickingMode.Ignore };
-            _grain.style.position = Position.Absolute;
-            _grain.style.left = 0; _grain.style.right = 0; _grain.style.top = 0; _grain.style.bottom = 0;
-            _grain.style.backgroundImage = new StyleBackground(tex);
+            _grain = UiKit.Grain();
             _root.Add(_grain);
         }
 
@@ -130,46 +117,6 @@ namespace Loab.Game
         // =====================================================================================
         //  Element helpers
         // =====================================================================================
-
-        static VisualElement El(params string[] cls)
-        {
-            var e = new VisualElement();
-            foreach (var c in cls) e.AddToClassList(c);
-            return e;
-        }
-
-        static Label Lbl(string text, params string[] cls)
-        {
-            var l = new Label(text);
-            foreach (var c in cls) if (!string.IsNullOrEmpty(c)) l.AddToClassList(c);
-            return l;
-        }
-
-        static Button Btn(string text, Action onClick, params string[] cls)
-        {
-            var b = new Button(onClick) { text = text };
-            b.AddToClassList("btn");
-            foreach (var c in cls) b.AddToClassList(c);
-            return b;
-        }
-
-        static VisualElement Row(params VisualElement[] kids)
-        {
-            var r = El("row");
-            foreach (var k in kids) if (k != null) r.Add(k);
-            return r;
-        }
-
-        static VisualElement Bar(float frac, Color? colour = null, float width = -1)
-        {
-            var bg = El("bar-bg");
-            if (width > 0) { bg.style.width = width; bg.style.flexGrow = 0; }
-            var fill = El("bar-fill");
-            fill.style.width = Length.Percent(Mathf.Clamp01(frac) * 100f);
-            if (colour.HasValue) fill.style.backgroundColor = colour.Value;
-            bg.Add(fill);
-            return bg;
-        }
 
         static Color Col(uint rgb) => WorldView.ToColor(rgb);
         // Good and bad bar fills follow the colour-blind setting (blue and orange instead of green and red).
@@ -182,9 +129,6 @@ namespace Loab.Game
             return new string(Star[0], full) + (full < 5 ? "<color=#5a4a3a>" + new string(Star[0], 5 - full) + "</color>" : "");
         }
 
-        static string Money(float v) => (v < 0 ? "-£" : "£") + Mathf.Abs(v).ToString("#,0");
-
-        static VisualElement Spacer() { var e = new VisualElement(); e.style.flexGrow = 1; return e; }
 
         // =====================================================================================
         //  Chrome
@@ -345,13 +289,6 @@ namespace Loab.Game
             _mentor.style.display = DisplayStyle.None;
             _root.Add(_mentor);
             SetMode();
-        }
-
-        static VisualElement Stat(Label value, Label label)
-        {
-            var s = El("stat");
-            s.Add(value); s.Add(label);
-            return s;
         }
 
         void SetMode()
@@ -680,14 +617,6 @@ namespace Loab.Game
         // Phones and tablets (task X3): the HUD is laid out for a 1366x800 screen, which leaves buttons
         // around 10 CSS pixels tall on a phone held sideways. Scale it up so they're comfortable to tap.
         bool _largeText, _tall;
-        // The phone boost is for landscape, where a 1366x800 layout shrinks a lot on a phone. A tablet held
-        // upright uses the 800-wide portrait layout, which is already big enough (task Z6).
-        static float UiScale(bool largeText, bool tall)
-        {
-            float s = Application.isMobilePlatform && !tall ? 1.6f : 1f; // phones fit to height (task Z6), so a bit more to keep the same size
-            return largeText ? s * 1.18f : s;
-        }
-
         // ---- Live crises (E7): a choice card mid-service, then a status line until it's over ----
         VisualElement _crisisPanel; Sim.Crisis _crisisShown; int _crisisState = -1;
 

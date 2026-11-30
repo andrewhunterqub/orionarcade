@@ -3,6 +3,8 @@ using System.Linq;
 using Loab.Sim;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Orion.LetsOpenA.UI;
+using static Orion.LetsOpenA.UI.UiKit;
 using Orion.LetsOpenA;
 
 namespace Loab.Game
