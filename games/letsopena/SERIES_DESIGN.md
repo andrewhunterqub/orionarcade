@@ -309,6 +309,22 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 - **The restaurant followed the same night** (about 23:00): `tools/new-game.sh` made the project, and its view, HUD and runner are thin subclasses of the engine's `PremisesView`, `HudShell` and `PremisesRunner`, which were taken out of the café first. Its day: two services, parties at tables, waiters, chefs per range, a porter, ingredient quality and the City Food Guide.
 - **Then the bakery, the shop, the gym and the hotel**, the same way, overnight into Tuesday. All six games are in the arcade in early access by Tuesday morning. Each has its own simulation (with a scripted player and tests), models, palette and title; the hotel is single-storey for now (H2, several floors, is still to do). The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
 
+## 6b. Where things stand (Tuesday 1 December, early hours)
+
+| Game | Folder / arcade slug | Status | Tests |
+|---|---|---|---|
+| Let's Open A Bar! | `bar` / `loab` | Full game; now on the shared engine for state, catalogue, layout, art kit, furniture, UI helpers | 69, balance 17/18 |
+| Let's Open A Café! | `cafe` / `cafe` | Early access, live, thumbnail | 9 |
+| Let's Open A Restaurant! | `restaurant` / `restaurant` | Early access, live, thumbnail | 7 |
+| Let's Open A Bakery! | `bakery` / `bakery` | Early access, live, thumbnail | 8 |
+| Let's Open A Shop! | `grocer` / `grocer` | Early access (first build checked overnight) | 8 |
+| Let's Open A Gym! | `gym` / `gym` | Early access (first build checked overnight) | 7 |
+| Let's Open A Hotel! | `hotel` / `hotel` | Early access, single storey (first build checked overnight) | 8 |
+
+**Shared engine (`games/letsopena/engine`)**: `PremisesState`, `Catalog`/`GamePack`, `Layout` (grid, paths, seats), `PremisesGame` (building, staff, weather, ratings), `Rng`; view: `ModelKit`, `FurnitureLibrary` (30 models), `People`, `PremisesView`, `PremisesRunner`, `CameraRig`, `SurfaceDetail`, `Decals`, `Sfx`, `TiltShift`, shared shaders and materials; UI: `UiKit`, `HudShell`. Every series game is a thin layer on these; the bar uses the lower half (it keeps its own view, HUD and runner for now).
+
+**Tooling**: `tools/new-game.sh` makes a new game; `letsopena-build.yml` builds any game (race-safe when several land at once); `loab-ci.yml` runs every game's tests and compile checks on each push.
+
 ## 7. Risks
 
 | Risk | What we do about it |
