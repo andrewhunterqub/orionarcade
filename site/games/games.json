@@ -70,7 +70,8 @@
         "framework": "Build/cafe.framework.js.unityweb",
         "data": "Build/cafe.data.unityweb",
         "code": "Build/cafe.wasm.unityweb"
-      }
+      },
+      "thumbnail": "thumbnail.jpg"
     }
   ]
 }
