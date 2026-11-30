@@ -191,12 +191,19 @@ namespace Cafe.Sim
             if (Phase != Phase.Prep) return "Already open";
             var day = new CafeDay(this, new Rng(S.seed ^ (ulong)(S.day + 1) * 104729UL));
             if (!day.CanOpen(out var why)) return why;
+            foreach (var m in S.menu) m.soldToday = 0;
             Day = day;
             Phase = Phase.Open;
             return null;
         }
 
-        public int Expected() => new CafeDay(this, new Rng(1)).ExpectedTotal();
+        int _expDay = -1, _exp;
+        /// Roughly how many customers today, for the top bar (worked out once a day: it builds a whole day).
+        public int Expected()
+        {
+            if (_expDay != S.day) { _expDay = S.day; _exp = new CafeDay(this, new Rng(1)).ExpectedTotal(); }
+            return _exp;
+        }
 
         /// Advances the day by game minutes. Returns true when the café has closed and everyone's gone.
         public bool Tick(float minutes)

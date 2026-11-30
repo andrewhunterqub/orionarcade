@@ -67,7 +67,6 @@ namespace Cafe.Sim
             Rec = new DayRecord { day = _s.day, weather = _s.weather };
             for (int i = 0; i < CafeContent.Segments.Count; i++) Rec.segCounts.Add(0);
             _spawnAcc = new float[CafeContent.Segments.Count];
-            foreach (var m in _s.menu) m.soldToday = 0;
             WeatherFoot = _s.weather == "Rain" ? 0.85f : _s.weather == "Sunny" ? 1.1f : 1f;
             WeatherSitIn = _s.weather == "Rain" ? 0.25f : _s.weather == "Sunny" ? -0.1f : 0f;
             BuildSpots();
