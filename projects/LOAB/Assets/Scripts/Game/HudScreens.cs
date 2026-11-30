@@ -93,6 +93,7 @@ namespace Loab.Game
             col.Add(Btn("Daily challenge", () => ShowDaily(), "title-btn"));
             col.Add(Btn("Scenarios", () => ShowScenarios(), "title-btn"));
             col.Add(Btn("Visit other bars", () => ShowBars(), "title-btn"));
+            col.Add(Btn("Hall of Fame", () => ShowHallOfFame(), "title-btn"));
             col.Add(Btn("Sandbox (unlimited cash)", () => _run.NewSandbox(), "title-btn"));
             col.Add(Btn("How to play", () => ShowHelp(true), "title-btn"));
             // What's new (task Z7): flagged for returning players until they've read this version's notes.
@@ -604,8 +605,39 @@ namespace Loab.Game
                 bool me = e.bar == s.barName && e.score == score;
                 m.Add(Row(Lbl($"{rank++}.", "card-sub"), Lbl($"{e.bar}  ({e.how}, {e.nights} nights, {e.trophies} trophies, {e.date})", me ? "card-title" : "body"), Spacer(), Lbl($"{e.score:#,0}", me ? "card-title" : "body")));
             }
+            // The shared Hall of Fame (long game, option 9): every arcade player's retired careers.
+            m.Add(Lbl("ARCADE HALL OF FAME", "section"));
+            var world = El("col"); m.Add(world);
+            string detail = $"{s.barName}: {st.nights} nights, {s.trophies.Count} trophies" + (s.GetFlag("buyout") > 0 ? ", sold" : ", retired");
+            void Post()
+            {
+                world.Clear(); world.Add(Lbl("Posting your score...", "card-sub"));
+                LoabBoard.Submit("halloffame", score, detail, r => { FillBoard(world, r, true); if (r.error == null) _run.Audio.Play("coin", 0.5f); });
+            }
+            if (LoabBoard.SignedIn && s.GetFlag("hof_posted") == 0) { s.SetFlag("hof_posted", 1); Post(); }
+            else if (LoabBoard.SignedIn) LoabBoard.Fetch("halloffame", r => FillBoard(world, r, true));
+            else
+            {
+                world.Add(Lbl("Sign in to the arcade to put this career on the shared Hall of Fame.", "card-sub"));
+                world.Add(Row(Btn("Sign in", () => LoabBoard.SignIn(), "btn-small"), Btn("I've signed in: post it", () => { if (LoabBoard.SignedIn) { s.SetFlag("hof_posted", 1); Post(); } else Flash("Not signed in yet"); }, "btn-small")));
+            }
             m.Add(Btn("Start a new career, with a legacy", () => { _run.DeleteSave(); ShowNewCareer(); }, "btn-primary", "option"));
             m.Add(Btn("Back to title", () => { _run.DeleteSave(); ShowTitle(); }, "option"));
+        }
+
+        void ShowHallOfFame()
+        {
+            var m = Modal("Hall of Fame", "Retired careers and their scores. Retire from the Money tab once you've run a bar for four weeks, or sell up when a brewery makes an offer.");
+            m.Add(Lbl("YOUR CAREERS", "section"));
+            var mine = HallOfFame();
+            if (mine.Count == 0) m.Add(Lbl("No retired careers yet.", "card-sub"));
+            int rank = 1;
+            foreach (var e in mine) m.Add(Row(Lbl($"{rank++}.", "card-sub"), Lbl($"{e.bar}  ({e.how}, {e.nights} nights, {e.trophies} trophies, {e.date})", "body"), Spacer(), Lbl($"{e.score:#,0}", "body")));
+            m.Add(Lbl("ARCADE HALL OF FAME", "section"));
+            var world = El("col"); m.Add(world);
+            world.Add(Lbl("Loading...", "card-sub"));
+            LoabBoard.Fetch("halloffame", r => FillBoard(world, r));
+            m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 
         void ConfirmRetire()
