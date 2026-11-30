@@ -112,6 +112,25 @@
         "code": "Build/bakery.wasm.unityweb"
       },
       "thumbnail": "thumbnail.jpg"
+    },
+    {
+      "slug": "grocer",
+      "title": "Let's Open A Shop!",
+      "description": "Early access. Run the corner shop: stock the shelves, keep the fridges full and get the queue through the till.",
+      "tags": [
+        "early-access",
+        "management",
+        "sim",
+        "tycoon"
+      ],
+      "added": "2026-11-30",
+      "controls": "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate.",
+      "build": {
+        "loader": "Build/grocer.loader.js",
+        "framework": "Build/grocer.framework.js.unityweb",
+        "data": "Build/grocer.data.unityweb",
+        "code": "Build/grocer.wasm.unityweb"
+      }
     }
   ]
 }
