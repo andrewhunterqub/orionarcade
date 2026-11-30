@@ -99,16 +99,31 @@ jobs:
           npm run -s check
 
       - name: Commit the build to main
+        env:
+          TITLE: ${{ inputs.title }}
+          DESC: ${{ inputs.description }}
+          TAGS: ${{ inputs.tags }}
+          CONTROLS: ${{ inputs.controls }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "site/games/$SLUG" site/games/games.json
-          if git diff --cached --quiet; then echo "Build unchanged; nothing to commit."; echo "CHANGED=0" >> "$GITHUB_ENV"; exit 0; fi
-          git commit -m "$SLUG: WebGL build from ${GITHUB_SHA::7}"
+          # Other games' builds push to main too, and every build edits games.json, so a rebase can conflict.
+          # Each attempt starts again from the latest main: put this build back, re-register it, commit, push.
+          stash="$RUNNER_TEMP/build-$SLUG"; rm -rf "$stash"; cp -r "site/games/$SLUG" "$stash"
+          args=(--title "$TITLE")
+          [ -n "$DESC" ] && args+=(--description "$DESC")
+          [ -n "$TAGS" ] && args+=(--tags "$TAGS")
+          [ -n "$CONTROLS" ] && args+=(--controls "$CONTROLS")
           pushed=0
-          for i in 1 2 3 4 5 6; do
-            git pull --rebase --autostash origin main && git push origin HEAD:main && { pushed=1; break; }
-            echo "Push failed, retrying ($i)"; sleep $((i * 10))
+          for i in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            rm -rf "site/games/$SLUG/Build" && mkdir -p "site/games/$SLUG" && cp -r "$stash/." "site/games/$SLUG/"
+            npm run -s add-game -- "$SLUG" "${args[@]}" >/dev/null && npm run -s check
+            git add "site/games/$SLUG" site/games/games.json
+            if git diff --cached --quiet; then echo "Build unchanged; nothing to commit."; echo "CHANGED=0" >> "$GITHUB_ENV"; exit 0; fi
+            git commit -q -m "$SLUG: WebGL build from ${GITHUB_SHA::7}"
+            git push origin HEAD:main && { pushed=1; break; }
+            echo "Push failed, retrying ($i)"; sleep $((i * 8))
           done
           [ "$pushed" = 1 ] || { echo "::error::Couldn't push the build to main"; exit 1; }
           echo "CHANGED=1" >> "$GITHUB_ENV"

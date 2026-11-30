@@ -101,14 +101,19 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/games/loab site/games/games.json
-          if git diff --cached --quiet; then echo "Build unchanged; nothing to commit."; echo "CHANGED=0" >> "$GITHUB_ENV"; exit 0; fi
-          git commit -m "LOAB: WebGL build from ${GITHUB_SHA::7}"
-          # Unity can touch tracked files during a build (e.g. packages-lock.json): autostash keeps the pull working.
+          # Other games' builds push to main too and also edit games.json: each attempt starts again from the
+          # latest main, puts this build back, re-registers it, commits and pushes.
+          stash="$RUNNER_TEMP/build-loab"; rm -rf "$stash"; cp -r site/games/loab "$stash"
           pushed=0
-          for i in 1 2 3 4; do
-            git pull --rebase --autostash origin main && git push origin HEAD:main && { pushed=1; break; }
-            echo "Push failed, retrying ($i)"; sleep $((i * 10))
+          for i in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            rm -rf site/games/loab/Build && cp -r "$stash/." site/games/loab/
+            npm run -s add-game -- loab >/dev/null && npm run -s check
+            git add site/games/loab site/games/games.json
+            if git diff --cached --quiet; then echo "Build unchanged; nothing to commit."; echo "CHANGED=0" >> "$GITHUB_ENV"; exit 0; fi
+            git commit -q -m "LOAB: WebGL build from ${GITHUB_SHA::7}"
+            git push origin HEAD:main && { pushed=1; break; }
+            echo "Push failed, retrying ($i)"; sleep $((i * 8))
           done
           [ "$pushed" = 1 ] || { echo "::error::Couldn't push the build to main"; exit 1; }
           echo "CHANGED=1" >> "$GITHUB_ENV"
