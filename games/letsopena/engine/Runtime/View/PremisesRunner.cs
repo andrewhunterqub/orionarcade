@@ -17,17 +17,87 @@ namespace Orion.LetsOpenA.View
         public bool Placing => PlaceId != null;
         Vector2 _downPos; bool _down, _dragging; float _pinch;
 
+        /// Game minutes per real second at 1x is 2; the speed buttons multiply it.
+        public float Speed = 1f;
+
         protected abstract PremisesView View { get; }
         protected abstract HudShell Hud { get; }
-        protected abstract PremisesState State { get; }
-        protected abstract Layout Grid { get; }
+        /// The game's rules (the subclass keeps its own typed reference too).
+        protected abstract PremisesGame Game { get; }
+        /// Shows the end-of-day report (the day has just ended and been saved).
+        protected abstract void ShowReport();
+        protected virtual PremisesState State => Game.State;
+        protected virtual Layout Grid => Game.L;
         /// Null if building is allowed right now, or why not ("Wait until you've closed").
-        protected abstract string CanBuild { get; }
-        protected abstract string Place(string id, int x, int y, int rot);
-        protected abstract string MoveItem(int uid, int x, int y, int rot);
-        /// Game-specific keys (open the doors, a mini-game ...), checked every frame when nothing's typing.
-        protected virtual void GameKeys() { }
-        protected virtual void OnBuilt() { }
+        protected virtual string CanBuild => Game.BuildBlockedReason;
+        protected virtual string Place(string id, int x, int y, int rot) => Game.Place(id, x, y, rot);
+        protected virtual string MoveItem(int uid, int x, int y, int rot) => Game.Move(uid, x, y, rot);
+        /// Game-specific keys (a mini-game ...), checked every frame when nothing's typing. Space opens by default.
+        protected virtual void GameKeys()
+        {
+            if (Input.GetKeyDown(KeyCode.Space) && !Game.IsOpen && !Game.InReport) OpenUp();
+        }
+        protected virtual void OnBuilt() => Save();
+
+        // ---- Starting up (series task E13): the same scene set-up for every game ----
+
+        /// Frame rate, shadows, the shared materials and the sound; call first in Awake.
+        protected void BootScene()
+        {
+            Application.targetFrameRate = 60;
+            QualitySettings.shadowDistance = 60;
+            QualitySettings.shadows = ShadowQuality.All;
+            ModelKit.Init(Resources.Load<Material>("Materials/Lit"), Resources.Load<Material>("Materials/Glow"));
+            Audio = gameObject.AddComponent<Sfx>();
+        }
+
+        /// A camera looking at the premises from the front, zoomed in by the given factor.
+        protected void MakeRig(PremisesState s, float zoom = 0.8f)
+        {
+            var centre = new Vector3((s.gridW - 1) / 2f, 0, (s.gridH - 1) / 2f - 1.2f);
+            Rig = CameraRig.Create(centre, new Vector3(-2, 0, -4), new Vector3(s.gridW + 1, 0, s.gridH + 1));
+            Rig.Zoom = Mathf.Min(CameraRig.MaxDist, Rig.Zoom * zoom);
+        }
+
+        // ---- The clock: prep, open, report, next morning ----
+
+        /// Opens the doors; flashes why not if it can't.
+        public void OpenUp()
+        {
+            var e = Game.Open();
+            if (e != null) Hud.Flash(e); else OnOpened();
+        }
+
+        public void OnOpened() { Speed = 1f; Deselect(); CancelPlace(); Audio.Play("bell", 0.5f); }
+
+        public void SkipDay()
+        {
+            int guard = 0;
+            while (Game.IsOpen && !Game.Tick(0.5f) && ++guard < 20000) { }
+            if (Game.InReport) DayOver();
+        }
+
+        protected void DayOver()
+        {
+            Save();
+            Audio.Play("till", 0.5f);
+            ShowReport();
+        }
+
+        public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); }
+
+        /// Call every frame: runs the clock while open (paused under a modal).
+        protected void TickClock()
+        {
+            if (Game.IsOpen && !Hud.OverlayOpen && Game.Tick(Time.deltaTime * 2f * Speed)) DayOver();
+        }
+
+        /// Saves between days (never mid-day).
+        public void Save()
+        {
+            if (Game.IsOpen) return;
+            SaveState(Game.State);
+        }
         protected virtual void OnItemClicked(int uid) => Hud.OpenTab("Build");
 
         // ---- Saves: one key per game, so games sharing a browser never meet (series task E14) ----
