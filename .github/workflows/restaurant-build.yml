@@ -1,0 +1,35 @@
+name: Let's Open A Restaurant! WebGL build
+
+# Let's Open A Restaurant! (games/letsopena/restaurant). Rebuilds when the game or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/restaurant/Assets/**"
+      - "games/letsopena/restaurant/Packages/**"
+      - "games/letsopena/restaurant/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/restaurant-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: restaurant-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: restaurant
+      slug: restaurant
+      method: RestaurantBuild.BuildWebGL
+      title: "Let's Open A Restaurant!"
+      description: "Early access. Run a neighbourhood restaurant: seat the bookings, keep the kitchen moving and win over the critics."
+      tags: "early-access,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

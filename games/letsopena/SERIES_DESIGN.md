@@ -230,9 +230,9 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 | ID | Task | Size | Depends on |
 |---|---|---|---|
-| R1 | Pack set-up, products (courses, wine, tasting menus, allergens), roles, segments, items | M | C9 |
+| R1 🟡 | Pack set-up, products (courses, wine, tasting menus, allergens), roles, segments, items | M | C9 |
 | R2 | Bookings diary: walk-ins and bookings, no-shows, deposits, table turns | L | R1 |
-| R3 | Table service: hosts, waiters, course timing between kitchen and floor; generalise LOAB's `Dining` into the engine | L | R1 |
+| R3 🟡 | Table service: hosts, waiters, course timing between kitchen and floor; generalise LOAB's `Dining` into the engine | L | R1 |
 | R4 | Menu engineering on the money screen (which dishes make money vs which are popular) | S | R3 |
 | R5 | Running-the-pass mini-game; crises (critic, allergy, no-shows, extractor fan) | M | R3 |
 | R6 | Career with a fictional food guide and stars, scenarios, daily challenge, trophies, awards | M | R2–R5 |
@@ -305,7 +305,8 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 ## 6a. Progress and how the café was built (30 Nov, overnight)
 
 - **Done:** E1, E2, E3, E4, E12a, E12b. **Partly done:** E5 (`ItemFn` gains `Station` and `Display`; capability tags not needed yet), E13 (`UiKit` helpers in the engine; the bar's HUD uses them), E14 (the café saves under its own `cafe_` keys; the bar keeps `loab_`), E15 (reusable `letsopena-build.yml`; the café uses it, the bar still has its own workflow).
-- **The café went first, on the engine as it stands.** Rather than extract the bar's whole night (E6–E10, the biggest and riskiest part) before the café could exist, the café has its own compact day loop (`CafeDay`: queue, till, baristas per machine, seats, parties, reviews) on top of the shared state, catalogue, layout and pathfinding, model kit, furniture library, camera and UiKit. That got it to early access in one night. **Listed in the arcade on 30 Nov at about 21:15** (tagged early access), with a latte-art pour when drinks back up (C5, part), stamp-card loyalty (C6, part) and the laptop policy (C4, part). The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
+- **The café went first, on the engine as it stands.** Rather than extract the bar's whole night (E6–E10, the biggest and riskiest part) before the café could exist, the café has its own compact day loop (`CafeDay`: queue, till, baristas per machine, seats, parties, reviews) on top of the shared state, catalogue, layout and pathfinding, model kit, furniture library, camera and UiKit. That got it to early access in one night. **Listed in the arcade on 30 Nov at about 21:15** (tagged early access), with a latte-art pour when drinks back up (C5, part), stamp-card loyalty (C6, part) and the laptop policy (C4, part).
+- **The restaurant followed the same night** (about 23:00): `tools/new-game.sh` made the project, and its view, HUD and runner are thin subclasses of the engine's `PremisesView`, `HudShell` and `PremisesRunner`, which were taken out of the café first. Its day: two services, parties at tables, waiters, chefs per range, a porter, ingredient quality and the City Food Guide. The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
 
 ## 7. Risks
 

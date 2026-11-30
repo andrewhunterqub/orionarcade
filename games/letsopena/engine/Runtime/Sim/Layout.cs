@@ -79,6 +79,29 @@ namespace Orion.LetsOpenA
             _ => new Cell(1, 0),
         };
 
+        /// Where seat `slot` of an item is, in cells, and which way the sitter faces (towards the item's centre).
+        public static void SeatPos(PlacedItem it, ItemDef d, int slot, out float x, out float y, out float fx, out float fy)
+        {
+            Size(d, it.rot, out int w, out int h);
+            float cx = it.x + (w - 1) / 2f, cy = it.y + (h - 1) / 2f;
+            int n = Math.Max(1, d.Capacity);
+            bool oneRow = d.Model == "sofa" || d.Model == "armchair" || d.Model == "hightable";
+            bool alongX = w >= h;
+            float along, across;
+            if (n == 1) { along = 0; across = 0; }
+            else if (oneRow) { along = (slot - (n - 1) / 2f) * (Math.Max(w, h) / (float)n); across = 0; }
+            else
+            {
+                int perSide = (n + 1) / 2, side = slot % 2, k = slot / 2;
+                float len = Math.Max(w, h);
+                along = perSide == 1 ? 0 : (k - (perSide - 1) / 2f) * (len / perSide);
+                across = (side == 0 ? -1 : 1) * Math.Max(0.32f, Math.Min(w, h) / 2f - 0.12f);
+            }
+            x = cx + (alongX ? along : across); y = cy + (alongX ? across : along);
+            fx = cx - x; fy = cy - y;
+            if (Math.Abs(fx) + Math.Abs(fy) < 0.01f) { var f = Facing(it.rot); fx = f.x; fy = f.y; }
+        }
+
         /// <summary>Cells where customers stand to be served at a bar counter.</summary>
         public static List<Cell> ServicePoints(PlacedItem it)
         {
