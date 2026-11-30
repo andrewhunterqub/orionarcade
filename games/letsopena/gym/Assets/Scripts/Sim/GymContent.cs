@@ -39,8 +39,8 @@ namespace Gym.Sim
     {
         public const int Open = 6 * 60, Close = 22 * 60;
         public const int MonthDays = 28;
-        public static readonly string[] DayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
-        public static readonly string[] Seasons = { "Autumn", "Winter", "Spring", "Summer" };
+        public static readonly string[] DayNames = Names.DayNames;
+        public static readonly string[] Seasons = Names.Seasons;
         /// "January" in the game's 112-day year: the last week of winter, after the New Year (Let's Open A Bar's calendar).
         public static bool January(int day) { int d = day % 112; return d >= 50 && d < 64; }
 
@@ -103,7 +103,7 @@ namespace Gym.Sim
         static void Style(List<StyleDef> list, string id, string name, int cost, uint c1, uint c2) =>
             list.Add(new StyleDef { Id = id, Name = name, Cost = cost, Color = c1, Color2 = c2, Vibe = new float[Axis.Count], Themes = new string[0] });
 
-        public static readonly string[] FirstNames = { "Ava", "Ben", "Chloe", "Dev", "Ella", "Finn", "Grace", "Hamza", "Isla", "Jack", "Kiera", "Leo", "Maya", "Niall", "Orla", "Priya", "Quinn", "Rosa", "Sam", "Tom", "Uma", "Vik", "Wren", "Zara" };
-        public static readonly string[] LastInitials = { "A", "B", "C", "D", "F", "G", "H", "K", "L", "M", "N", "O", "P", "R", "S", "T", "W" };
+        public static readonly string[] FirstNames = Names.FirstNames;
+        public static readonly string[] LastInitials = Names.LastInitials;
     }
 }

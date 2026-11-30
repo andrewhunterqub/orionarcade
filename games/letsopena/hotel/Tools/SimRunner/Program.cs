@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Hotel.Sim;
 using Orion.LetsOpenA;
+using Orion.LetsOpenA.Testing;
 
 // Headless checks for Let's Open A Hotel! (series task H10):
 //   dotnet run -c Release -- test                 quick tests (exit code 1 on failure)
@@ -48,12 +49,8 @@ static class Program
 
     static int Tests()
     {
-        int pass = 0, fail = 0;
-        void T(string name, Func<string> t)
-        {
-            try { var e = t(); if (e == null) { pass++; Console.WriteLine("PASS " + name); } else { fail++; Console.WriteLine("FAIL " + name + ": " + e); } }
-            catch (Exception ex) { fail++; Console.WriteLine("FAIL " + name + ": " + ex); }
-        }
+        void T(string name, Func<string> t) => Harness.T(name, t);
+        Harness.Common(seed => HotelGame.NewCareer(seed));
         T("new career opens", () => HotelGame.NewCareer(7).Open());
         T("starting layout is valid", () => HotelGame.NewCareer(1).L.CheckReachability());
         T("a day ends and books balance", () =>
@@ -73,7 +70,6 @@ static class Program
         T("can't sell an occupied room", () => { var g = Play(2, 5, false); var st = g.S.stays.FirstOrDefault(); return st == null || g.Sell(st.room) != null ? null : "sold a room with guests in it"; });
         T("four weeks without going bust", () => { var g = Play(28, 11, false); return g.S.cash < 0 ? $"cash £{g.S.cash:0}" : null; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 25; sd++) Play(14, sd, false); return null; });
-        Console.WriteLine($"{pass} passed, {fail} failed");
-        return fail == 0 ? 0 : 1;
+        return Harness.Summary();
     }
 }

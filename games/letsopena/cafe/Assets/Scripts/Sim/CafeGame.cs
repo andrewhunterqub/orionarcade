@@ -55,7 +55,6 @@ namespace Cafe.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Barista, Roles.Counter, Roles.Barista, Roles.Kitchen, Roles.Cleaner };
-        protected override string[] FirstNames => CafeContent.FirstNames;
         protected override uint Uniform => 0x3D8A7A;
         protected override float WageBase => 38f;
         protected override float WageStep => 2f;

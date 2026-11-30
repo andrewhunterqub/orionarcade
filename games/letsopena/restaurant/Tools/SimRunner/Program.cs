@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Orion.LetsOpenA;
+using Orion.LetsOpenA.Testing;
 using Rest.Sim;
 
 // Headless checks for Let's Open A Restaurant! (series task R8):
@@ -51,12 +52,8 @@ static class Program
 
     static int Tests()
     {
-        int pass = 0, fail = 0;
-        void T(string name, Func<string> t)
-        {
-            try { var e = t(); if (e == null) { pass++; Console.WriteLine("PASS " + name); } else { fail++; Console.WriteLine("FAIL " + name + ": " + e); } }
-            catch (Exception ex) { fail++; Console.WriteLine("FAIL " + name + ": " + ex); }
-        }
+        void T(string name, Func<string> t) => Harness.T(name, t);
+        Harness.Common(seed => RestGame.NewCareer(seed));
         T("new career opens", () => RestGame.NewCareer(7).Open());
         T("starting layout is valid", () => RestGame.NewCareer(1).L.CheckReachability());
         T("a day ends and books balance", () =>
@@ -72,7 +69,6 @@ static class Program
         T("goals progress", () => { var g = Play(21, 5, false); return g.S.goalIndex >= 2 ? null : $"goal index {g.S.goalIndex}"; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 26; sd++) Play(14, sd, false); return null; });
         T("no chef, no opening", () => { var g = RestGame.NewCareer(9); g.S.staff.RemoveAll(m => m.role == Roles.Chef); return g.Open() != null ? null : "opened without a chef"; });
-        Console.WriteLine($"{pass} passed, {fail} failed");
-        return fail == 0 ? 0 : 1;
+        return Harness.Summary();
     }
 }

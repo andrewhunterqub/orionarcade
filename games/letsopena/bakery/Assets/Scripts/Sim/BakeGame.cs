@@ -55,7 +55,6 @@ namespace Bake.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Baker, Roles.Counter, Roles.Baker, Roles.Driver };
-        protected override string[] FirstNames => BakeContent.FirstNames;
         protected override uint Uniform => 0xf2ead8;
         protected override float WageBase => 38f;
         protected override float WageStep => 2f;

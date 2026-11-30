@@ -57,7 +57,6 @@ namespace Gym.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Desk, Roles.Instructor, Roles.Trainer, Roles.Trainer, Roles.Cleaner };
-        protected override string[] FirstNames => GymContent.FirstNames;
         protected override uint Uniform => 0x2b2b2b;
         protected override float WageBase => 38f;
         protected override float WageStep => 2f;

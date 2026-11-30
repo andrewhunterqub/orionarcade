@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Cafe.Sim;
 using Orion.LetsOpenA;
+using Orion.LetsOpenA.Testing;
 
 // Headless checks for Let's Open A Café! (series task C9):
 //   dotnet run -c Release -- test        quick tests (exit code 1 on failure)
@@ -54,12 +55,8 @@ static class Program
 
     static int Tests()
     {
-        int pass = 0, fail = 0;
-        void T(string name, Func<string> t)
-        {
-            try { var e = t(); if (e == null) { pass++; Console.WriteLine("PASS " + name); } else { fail++; Console.WriteLine("FAIL " + name + ": " + e); } }
-            catch (Exception ex) { fail++; Console.WriteLine("FAIL " + name + ": " + ex); }
-        }
+        void T(string name, Func<string> t) => Harness.T(name, t);
+        Harness.Common(seed => CafeGame.NewCareer(seed));
         T("new career opens", () => { var g = CafeGame.NewCareer(7); return g.Open(); });
         T("starting layout is valid", () => g0().L.CheckReachability());
         T("a day ends and books balance", () =>
@@ -93,8 +90,7 @@ static class Program
             if (g.Day.PerfectPours != 1) return "perfect pour not counted";
             return g.Day.DrinksWaiting == before - 1 ? null : "drink still waiting";
         });
-        Console.WriteLine($"{pass} passed, {fail} failed");
-        return fail == 0 ? 0 : 1;
+        return Harness.Summary();
     }
 
     static CafeGame g0() => CafeGame.NewCareer(1);

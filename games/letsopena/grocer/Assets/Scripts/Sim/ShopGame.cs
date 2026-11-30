@@ -58,7 +58,6 @@ namespace Shop.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Till, Roles.Stacker, Roles.Till, Roles.Security };
-        protected override string[] FirstNames => ShopContent.FirstNames;
         protected override uint Uniform => 0x2e7d32;
         protected override float WageBase => 38f;
         protected override float WageStep => 2f;

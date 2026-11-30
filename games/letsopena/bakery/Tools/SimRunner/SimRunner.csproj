@@ -12,5 +12,6 @@
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Sim/*.cs" />
     <Compile Include="../../../engine/Runtime/Sim/**/*.cs" />
+    <Compile Include="../../../engine/Tools~/SimHarness/*.cs" />
   </ItemGroup>
 </Project>

@@ -45,8 +45,8 @@ namespace Shop.Sim
     public static class ShopContent
     {
         public const int Open = 8 * 60, Close = 20 * 60;
-        public static readonly string[] DayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
-        public static readonly string[] Seasons = { "Autumn", "Winter", "Spring", "Summer" };
+        public static readonly string[] DayNames = Names.DayNames;
+        public static readonly string[] Seasons = Names.Seasons;
         public static readonly string[] FixtureNames = { "Shelves", "Fridges", "Produce stand", "Bread rack" };
         /// Units one fixture holds.
         public static readonly int[] FixtureCap = { 140, 100, 90, 60 };
@@ -131,7 +131,7 @@ namespace Shop.Sim
 
         public static Fixture? FixtureOf(string itemId) => itemId switch { "shelf" => Fixture.Shelf, "fridge" => Fixture.Fridge, "produce" => Fixture.Produce, "breadrack" => Fixture.Bread, _ => (Fixture?)null };
 
-        public static readonly string[] FirstNames = { "Ava", "Ben", "Chloe", "Dev", "Ella", "Finn", "Grace", "Hamza", "Isla", "Jack", "Kiera", "Leo", "Maya", "Niall", "Orla", "Priya", "Quinn", "Rosa", "Sam", "Tom", "Uma", "Vik", "Wren", "Zara" };
-        public static readonly string[] LastInitials = { "A", "B", "C", "D", "F", "G", "H", "K", "L", "M", "N", "O", "P", "R", "S", "T", "W" };
+        public static readonly string[] FirstNames = Names.FirstNames;
+        public static readonly string[] LastInitials = Names.LastInitials;
     }
 }

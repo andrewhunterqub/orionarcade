@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Orion.LetsOpenA;
+using Orion.LetsOpenA.Testing;
 using Shop.Sim;
 
 // Headless checks for Let's Open A Shop! (series task G8):
@@ -65,12 +66,8 @@ static class Program
 
     static int Tests()
     {
-        int pass = 0, fail = 0;
-        void T(string name, Func<string> t)
-        {
-            try { var e = t(); if (e == null) { pass++; Console.WriteLine("PASS " + name); } else { fail++; Console.WriteLine("FAIL " + name + ": " + e); } }
-            catch (Exception ex) { fail++; Console.WriteLine("FAIL " + name + ": " + ex); }
-        }
+        void T(string name, Func<string> t) => Harness.T(name, t);
+        Harness.Common(seed => ShopGame.NewCareer(seed));
         T("new career opens", () => ShopGame.NewCareer(7).Open());
         T("starting layout is valid", () => ShopGame.NewCareer(1).L.CheckReachability());
         T("a day ends and books balance", () =>
@@ -86,7 +83,6 @@ static class Program
         T("four weeks without going bust", () => { var g = Play(28, 11, false); return g.S.cash < 0 ? $"cash £{g.S.cash:0}" : null; });
         T("goals progress", () => { var g = Play(21, 5, false); return g.S.goalIndex >= 2 ? null : $"goal index {g.S.goalIndex}"; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 26; sd++) Play(14, sd, false); return null; });
-        Console.WriteLine($"{pass} passed, {fail} failed");
-        return fail == 0 ? 0 : 1;
+        return Harness.Summary();
     }
 }

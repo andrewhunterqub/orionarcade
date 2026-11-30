@@ -55,7 +55,6 @@ namespace Rest.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Chef, Roles.Waiter, Roles.Waiter, Roles.Chef, Roles.Porter };
-        protected override string[] FirstNames => RestContent.FirstNames;
         protected override uint Uniform => 0x1a1a1a;
         protected override float WageBase => 62f;
         protected override float WageStep => 3f;

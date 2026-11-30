@@ -38,7 +38,7 @@ namespace Orion.LetsOpenA
         protected abstract string BuildBlocked { get; }
         /// Roles that turn up looking for work (repeats make a role more common).
         protected abstract int[] ApplicantRoles { get; }
-        protected abstract string[] FirstNames { get; }
+        protected virtual string[] FirstNames => Names.FirstNames;
         protected virtual uint Uniform => 0x3D8A7A;
         protected virtual float WageBase => 38f;
         protected virtual float WageStep => 2f;

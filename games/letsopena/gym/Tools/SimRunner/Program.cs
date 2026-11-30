@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Gym.Sim;
 using Orion.LetsOpenA;
+using Orion.LetsOpenA.Testing;
 
 // Headless checks for Let's Open A Gym! (series task Y8): memberships move slowly, so the checks run long.
 //   dotnet run -c Release -- test                 quick tests (exit code 1 on failure)
@@ -51,12 +52,8 @@ static class Program
 
     static int Tests()
     {
-        int pass = 0, fail = 0;
-        void T(string name, Func<string> t)
-        {
-            try { var e = t(); if (e == null) { pass++; Console.WriteLine("PASS " + name); } else { fail++; Console.WriteLine("FAIL " + name + ": " + e); } }
-            catch (Exception ex) { fail++; Console.WriteLine("FAIL " + name + ": " + ex); }
-        }
+        void T(string name, Func<string> t) => Harness.T(name, t);
+        Harness.Common(seed => GymGame.NewCareer(seed));
         T("new career opens", () => GymGame.NewCareer(7).Open());
         T("starting layout is valid", () => GymGame.NewCareer(1).L.CheckReachability());
         T("a day ends and books balance", () =>
@@ -76,7 +73,6 @@ static class Program
         T("January brings joiners", () => { var g = Play(60, 6, false); return g.S.GetFlag("ny_peak") > 20 ? null : $"New Year peak {g.S.GetFlag("ny_peak")}"; });
         T("a year without going bust", () => { var g = Play(112, 11, false); return g.S.cash < 0 ? $"cash £{g.S.cash:0}" : null; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 25; sd++) Play(14, sd, false); return null; });
-        Console.WriteLine($"{pass} passed, {fail} failed");
-        return fail == 0 ? 0 : 1;
+        return Harness.Summary();
     }
 }

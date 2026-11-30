@@ -56,7 +56,6 @@ namespace Hotel.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Reception, Roles.Housekeeper, Roles.Porter, Roles.Cook, Roles.Housekeeper };
-        protected override string[] FirstNames => HotelContent.FirstNames;
         protected override uint Uniform => 0x1f3b5c;
         protected override float WageBase => 50f;
         protected override float WageStep => 2.4f;
