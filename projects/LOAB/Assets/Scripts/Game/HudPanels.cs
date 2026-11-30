@@ -1022,6 +1022,23 @@ namespace Loab.Game
                 p.Add(Row(Lbl("Regulars", "row-label"), Lbl($"{s.regulars.Count} now" + (st.turnedAway > 0 ? $"  -  {st.turnedAway:#,0} turned away at the door, ever" : ""), "card-sub")));
             }
 
+            // The trophy cabinet (long game).
+            if (s.mode == 0)
+            {
+                p.Add(Lbl($"TROPHY CABINET ({s.trophies.Count}/{Trophies.All.Count})", "section"));
+                var cab = Row(); cab.AddToClassList("wrap");
+                foreach (var t in Trophies.All)
+                {
+                    bool have = s.trophies.Contains(t.Id);
+                    var chip = Lbl(have ? "★ " + t.Name : t.Name, "chip");
+                    chip.style.color = have ? Col(Trophies.TierColors[t.Tier]) : new Color(1, 1, 1, 0.35f);
+                    chip.style.marginRight = 4; chip.style.marginBottom = 4;
+                    chip.tooltip = $"{Trophies.TierNames[t.Tier]}: {t.Desc}" + (have ? " (won)" : "");
+                    cab.Add(chip);
+                }
+                p.Add(cab);
+            }
+
             // Second venue (task P5).
             if (s.venues > 1)
             {

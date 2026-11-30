@@ -624,6 +624,34 @@ namespace Loab.Game
         // The words are screen labels pinned to these points (see Hud), like the pub sign.
         public static Vector3 RightMassCentre, RightMassSize;
 
+        // ---- The trophy cabinet on the model (long game): a shelf on the back wall, one cup per trophy (up to 15) ----
+        Transform _trophyRoot; int _trophyCount = -1;
+
+        void SyncTrophies()
+        {
+            int n = _g.S.trophies?.Count ?? 0;
+            if (n == _trophyCount && _trophyRoot != null) return;
+            _trophyCount = n;
+            if (_trophyRoot != null) Destroy(_trophyRoot.gameObject);
+            _trophyRoot = new GameObject("Trophies").transform;
+            _trophyRoot.SetParent(_roomRoot, false);
+            if (n == 0) return;
+            float h = _g.S.gridH, z = h - 0.62f, x0 = 0.6f;
+            Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x0 + 1.4f, 2.25f, z), new Vector3(3.0f, 0.06f, 0.24f), ModelFactory.Mat(0x5a3a22));  // the shelf
+            Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x0 + 1.4f, 2.62f, z + 0.1f), new Vector3(3.0f, 0.7f, 0.02f), ModelFactory.Mat(0x2b1d14)); // a dark backing
+            int shown = Mathf.Min(15, n);
+            for (int i = 0; i < shown; i++)
+            {
+                var t = Sim.Trophies.Get(_g.S.trophies[i]);
+                uint col = t != null ? Sim.Trophies.TierColors[t.Tier] : 0xFFD166u;
+                float x = x0 + 0.1f + i * 0.19f;
+                var mat = ModelFactory.Mat(col);
+                Part(_trophyRoot, PrimitiveType.Cube, new Vector3(x, 2.31f, z), new Vector3(0.1f, 0.06f, 0.1f), ModelFactory.Mat(0x2b2b2b));   // base
+                Part(_trophyRoot, PrimitiveType.Cylinder, new Vector3(x, 2.38f, z), new Vector3(0.03f, 0.05f, 0.03f), mat);                    // stem
+                Part(_trophyRoot, PrimitiveType.Sphere, new Vector3(x, 2.48f, z), new Vector3(0.12f, 0.1f, 0.12f), mat);                       // cup
+            }
+        }
+
         // ---- Your street on the model (E4): the first two units are next door's ground floor ----
         Transform _shopRoot; string _shopKey;
         public const int ShopsShown = 2;
@@ -1138,6 +1166,7 @@ namespace Loab.Game
             var cityWeek = Calendar.Today(_g.S)?.City;
             foreach (var kv in _cityDress) if (kv.Value != null && kv.Value.gameObject.activeSelf != (kv.Key == cityWeek)) kv.Value.gameObject.SetActive(kv.Key == cityWeek);
             SyncShops();
+            SyncTrophies();
             SyncStyle();
             SyncItems();
             var svc = _g.Phase == Phase.Service ? _g.Svc : null;

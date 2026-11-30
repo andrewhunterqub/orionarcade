@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("trophy cabinet: earned during a career, once each, kept through saves and a second bar", TrophyCabinet);
         Test("weekly challenges after the career acts: a new one each Monday, progress, payout and streak", Weekly);
         Test("street front: paint, signs, extras and posters cost, draw, survive saves and sharing", StreetFront);
         Test("dining: specials sell, the Sunday roast draws, the supper club fills a table (F6)", FoodOccasions);
@@ -1297,6 +1298,26 @@ public static class Tests
         Assert(g.LastNight.satisfaction < 75 || (g.S.GetFlag(Challenges.Flag + "done") == 1 && g.S.weeklyStreak == streak + 1), "a met challenge pays and extends the streak");
         var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
         Assert(copy.S.weekly == g.S.weekly && copy.S.weeklyTarget == g.S.weeklyTarget, "survives save and load");
+        Check(g);
+    }
+
+    static void TrophyCabinet()
+    {
+        var g = Game.NewCareer(101, 1);
+        for (int d = 0; d < 40 && PlayDay(g, true); d++) { }
+        Assert(g.S.trophies.Contains("first_night"), "the first trophy comes on night one");
+        Assert(g.S.trophies.Count == g.S.trophies.Distinct().Count(), "each trophy once");
+        Assert(g.S.trophies.All(id => Trophies.Get(id) != null), "only real trophies");
+        Assert(Trophies.All.Select(t => t.Id).Distinct().Count() == Trophies.All.Count, "trophy ids are unique");
+        int n = g.S.trophies.Count;
+        g.S.cash = 200000; g.S.reputation = 92;
+        PlayDay(g, false); // no prep, so the scripted player doesn't spend it first
+        Assert(g.S.trophies.Contains("hundred_k") && g.S.trophies.Contains("rep_90") && g.S.trophies.Count > n, "big milestones award trophies");
+        Assert(g.LastNight.moments.Exists(m => m.StartsWith("New trophy")), "a new trophy makes the report");
+        var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
+        Assert(copy.S.trophies.Count == g.S.trophies.Count, "survives save and load");
+        var sand = Game.NewSandbox(3); PlayDay(sand, true);
+        Assert(sand.S.trophies.Count == 0, "no trophies in the sandbox");
         Check(g);
     }
 }

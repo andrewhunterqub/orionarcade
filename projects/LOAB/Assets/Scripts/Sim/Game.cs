@@ -580,6 +580,8 @@ namespace Loab.Sim
             fresh.signatures = new List<string>(S.signatures);
             fresh.drinkNames = new List<string>(S.drinkNames); // your recipes keep their names
             fresh.stats = S.stats; // a career is a career, across both bars
+            fresh.trophies = new List<string>(S.trophies);
+            foreach (var k in new[] { "tot_pints", "tot_ids", "tot_plates", "tot_supper", "tot_crises", "tot_candle", "tot_inspect_top", "weekly_total" }) fresh.SetFlag(k, S.GetFlag(k));
             foreach (var sig in fresh.signatures)
             {
                 var dd = Content.Drink(sig);
@@ -1382,6 +1384,7 @@ namespace Loab.Sim
             Recompute();
             CheckGoals();
             Challenges.AfterNight(this, svc, rec);
+            Trophies.AfterNight(this, svc, rec);
             ScenarioJustEnded = false;
             var sc = Scenario;
             if (sc != null && S.scenarioResult == 0)
