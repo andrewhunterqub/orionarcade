@@ -1,0 +1,35 @@
+name: Let's Open A Bakery! WebGL build
+
+# Let's Open A Bakery! (games/letsopena/bakery). Rebuilds when the game or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/bakery/Assets/**"
+      - "games/letsopena/bakery/Packages/**"
+      - "games/letsopena/bakery/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/bakery-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: bakery-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: bakery
+      slug: bakery
+      method: BakeryBuild.BuildWebGL
+      title: "Let's Open A Bakery!"
+      description: "Early access. Bake before dawn, sell out by lunch: plan the ovens, fill the shelves and keep the town in bread."
+      tags: "early-access,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

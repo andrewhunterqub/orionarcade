@@ -39,3 +39,7 @@ jobs:
         run: dotnet run -c Release --project games/letsopena/restaurant/Tools/SimRunner -- test
       - name: Restaurant script compile check
         run: dotnet build games/letsopena/restaurant/Tools/UnityCheck -nologo
+      - name: Bakery simulation tests
+        run: dotnet run -c Release --project games/letsopena/bakery/Tools/SimRunner -- test
+      - name: Bakery script compile check
+        run: dotnet build games/letsopena/bakery/Tools/UnityCheck -nologo

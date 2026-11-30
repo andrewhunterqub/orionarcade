@@ -243,10 +243,10 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 | ID | Task | Size | Depends on |
 |---|---|---|---|
-| B1 | Pack set-up, products (breads, viennoiserie, cakes, seasonal), roles, items | M | R8 |
+| B1 🟡 | Pack set-up, products (breads, viennoiserie, cakes, seasonal), roles, items | M | R8 |
 | B2 | **Engine:** a production chain (ingredients → process with stages and capacity → stock that goes off) as a shared system | L | B1 |
-| B3 | The two-part day: production planning (03:00) then the shop (07:00); markdowns and waste | M | B2, E9 |
-| B4 | Business orders: wholesale to fictional cafés and restaurants nearby, celebration cakes with deadlines | M | B3 |
+| B3 🟡 | The two-part day: production planning (03:00) then the shop (07:00); markdowns and waste | M | B2, E9 |
+| B4 🟡 | Business orders: wholesale to fictional cafés and restaurants nearby, celebration cakes with deadlines | M | B3 |
 | B5 | Loaf-shaping or cake-decorating mini-game; crises (oven fails, short flour order, power cut) | M | B3 |
 | B6 | Career, scenarios, daily challenge, trophies, awards | M | B3–B5 |
 | B7 | Models (about 30: ovens, proving cabinets, racks, display), flour-dust decals, sound | L | B1 |
