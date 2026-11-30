@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("late-game cards: developer, rent tribunal, listed building", LateCards);
         Test("retire and legacy: a career score, the buy-out offer, perks for the next career", RetireLegacy);
         Test("City Bar Awards: once a year after the career, five categories, prizes and the report", CityAwards);
         Test("trophy cabinet: earned during a career, once each, kept through saves and a second bar", TrophyCabinet);
@@ -1373,5 +1374,25 @@ public static class Tests
             PlayDay(n, true);
             Check(n);
         }
+    }
+
+    static void LateCards()
+    {
+        var g = Game.NewCareer(131, 1);
+        for (int d = 0; d < 14; d++) PlayDay(g, true);
+        foreach (var id in new[] { "developer", "tribunal", "listed" }) Assert(Director.Cards.Exists(c => c.Id == id), id + " card");
+        var dev = Director.Cards.Find(c => c.Id == "developer");
+        Assert(!dev.When(g.S), "no developer in the first year");
+        float rent = Economy.WeeklyRent(g.S);
+        g.S.SetFlag("rent_up", 1);
+        Assert(Economy.WeeklyRent(g.S) > rent * 1.05f, "taking the developer's money raises the rent");
+        g.S.SetFlag("rent_up", 0); g.S.SetFlag("rent_cut_until", g.S.day + 10);
+        Assert(Economy.WeeklyRent(g.S) < rent * 0.9f, "winning the tribunal cuts the rent");
+        g.S.SetFlag("rent_cut_until", 0);
+        int up = Economy.PrestigeUpkeep(g.S); g.S.SetFlag("heritage_upkeep", 1);
+        Assert(Economy.PrestigeUpkeep(g.S) == up + 30, "listed-building upkeep");
+        var listed = Director.Cards.Find(c => c.Id == "listed");
+        g.S.stats.nights = 150; g.S.reputation = 75;
+        Assert(listed.When(g.S), "a well-known old pub gets listed");
     }
 }

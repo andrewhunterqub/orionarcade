@@ -33,7 +33,8 @@ namespace Loab.Sim
         public static float WeeklyRent(GameState s)
         {
             float diff = s.difficulty == 0 ? 0.8f : s.difficulty == 2 ? 1.2f : 1f;
-            float rent = RentPerWeek * diff * (1f + s.reputation / 100f * 0.75f) * (float)Math.Pow(s.gridW / 16f, 0.7) * (Content.District(s.district)?.RentMult ?? 1f) * Neighbourhood.RentMult(s);
+            float rent = RentPerWeek * diff * (1f + s.reputation / 100f * 0.75f) * (float)Math.Pow(s.gridW / 16f, 0.7) * (Content.District(s.district)?.RentMult ?? 1f) * Neighbourhood.RentMult(s)
+                         * (s.GetFlag("rent_up") > 0 ? 1.1f : 1f) * (s.day < s.GetFlag("rent_cut_until") ? 0.85f : 1f); // late-game cards
             return (float)Math.Round(rent / 10f) * 10f;
         }
 
@@ -168,7 +169,7 @@ namespace Loab.Sim
         public const int RoomsCost = 80000, RoomsRep = 85, RoomsUpkeep = 300, RoomsIncome = 1100;
         public static float RoomsSeasonMult(GameState s) => s.Season == 3 ? 1.3f : s.Season == 1 ? 0.7f : 1f;
 
-        public static int PrestigeUpkeep(GameState s) => (s.kitchen ? KitchenUpkeep : s.galley ? Food.GalleyUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0)
+        public static int PrestigeUpkeep(GameState s) => (s.GetFlag("heritage_upkeep") > 0 ? 30 : 0) + (s.kitchen ? KitchenUpkeep : s.galley ? Food.GalleyUpkeep : 0) + (s.rooftop ? RooftopUpkeep : 0) + (s.brewery ? BreweryUpkeep : 0)
             + (s.lateLicence ? LateLicenceUpkeep : 0) + (s.functionRoom ? FunctionRoomUpkeep : 0) + (s.rooms ? RoomsUpkeep : 0);
         public static float LateLicenceFootfall(GameState s) => s.lateLicence && (s.DayOfWeek == 4 || s.DayOfWeek == 5) ? LateLicenceMult : 1f;
 

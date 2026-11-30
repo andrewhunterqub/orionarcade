@@ -210,6 +210,45 @@ namespace Loab.Sim
                 },
             });
 
+            // ---- Late-game threats and temptations (long game, option 7) ----
+            Cards.Add(new CardDef
+            {
+                Id = "developer", Title = "A developer on the street", Art = "clipboard", Weight = 1.5f, Once = true,
+                Format = g => $"A property developer wants to turn the block into flats with a 'boutique bar' on the ground floor. They're offering the landlord a fortune, and you £8,000 to stop objecting. The street's residents are organising against it.",
+                When = s => s.mode == 0 && s.stats.nights >= 112 && Neighbourhood.Active(s) && s.gentrify >= 0.6f,
+                Options =
+                {
+                    Opt("Join the residents (£500)", "Posters, a petition, a packed council meeting. The scheme dies; the street cools a little and the locals love you for it.", g => { g.Spend(500, "Residents' campaign"); g.S.gentrify = Math.Max(0, g.S.gentrify - 0.08f); g.S.awareness[(int)Seg.Locals] = Math.Min(1f, g.S.awareness[(int)Seg.Locals] + 0.08f); g.S.reputation = Math.Min(100, g.S.reputation + 2); }, Afford(500)),
+                    Opt("Take the £8,000", "The flats go up. The street gets pricier, and so does your rent (+10%, for good).", g => { g.S.cash += 8000; g.S.gentrify = Math.Min(1f, g.S.gentrify + 0.1f); g.S.SetFlag("rent_up", 1); }),
+                },
+            });
+            Cards.Add(new CardDef
+            {
+                Id = "tribunal", Title = "The rent review", Art = "clipboard", Weight = 1.2f,
+                Format = g => $"The landlord's latest rent review puts you at £{Economy.WeeklyRent(g.S):#,0} a week. Your accountant thinks a tribunal might knock it down. Might.",
+                When = s => s.mode == 0 && s.stats.nights >= 112 && Economy.WeeklyRent(s) >= 2600 && s.day >= s.GetFlag("rent_cut_until") && s.day - s.GetFlag("tribunal_last") > 112,
+                Options =
+                {
+                    Opt("Pay it", "Keep the peace with the landlord.", g => g.S.SetFlag("tribunal_last", g.S.day)),
+                    Opt("Go to the tribunal (£600)", "About a 60% chance of 15% off the rent for six months. Lose and the fees are gone.", g =>
+                    {
+                        g.Spend(600, "Rent tribunal"); g.S.SetFlag("tribunal_last", g.S.day);
+                        if (((ulong)g.S.day * 2654435761UL + g.S.seed) % 10 < 6) g.S.SetFlag("rent_cut_until", g.S.day + 168);
+                    }, Afford(600)),
+                },
+            });
+            Cards.Add(new CardDef
+            {
+                Id = "listed", Title = "A letter from the heritage people", Art = "clipboard", Weight = 1.0f, Once = true,
+                Format = g => $"{g.S.barName} has been made a listed building: 'a fine example of a Victorian public house'. Lovely. It also means duties: the old features have to be kept up.",
+                When = s => s.mode == 0 && s.stats.nights >= 140 && s.reputation >= 70 && s.venues <= 1,
+                Options =
+                {
+                    Opt("Restore it properly (£4,000)", "Tiles, glass, the old bar back. Tourists come looking for it, and the judges notice.", g => { g.Spend(4000, "Restoration"); g.S.awareness[(int)Seg.Tourists] = Math.Min(1f, g.S.awareness[(int)Seg.Tourists] + 0.1f); g.S.reputation = Math.Min(100, g.S.reputation + 3); g.AddTagPublic("Listed Building"); }, Afford(4000)),
+                    Opt("Do the minimum", "A plaque by the door, and £30 a night to keep the inspectors happy.", g => { g.S.SetFlag("heritage_upkeep", 1); g.AddTagPublic("Listed Building"); }),
+                },
+            });
+
             // ---- The yearly City Bar Awards (long game) ----
             Cards.Add(new CardDef
             {
