@@ -43,7 +43,7 @@ namespace Loab.Sim
             if (v != 1) return "This bar was shared from a newer version of the game";
             if (gridW < 10 || gridW > 32 || gridH < 8 || gridH > 24) return "The room is the wrong size";
             if (items == null || items.Count == 0 || items.Count > MaxItems) return "The bar is empty or too full";
-            if (!items.Exists(i => Content.Item(i.id)?.Fn == ItemFn.BarCounter)) return "There's no bar counter";
+            if (!items.Exists(i => Content.Item(i.id)?.Fn == ItemFn.Counter)) return "There's no bar counter";
             foreach (var i in items)
             {
                 if (i == null || Content.Item(i.id) == null) return "It uses furniture this version doesn't have";
@@ -89,7 +89,7 @@ namespace Loab.Sim
             return g;
         }
 
-        static int Rank(SharedItem i) { var d = Content.Item(i.id); return d.Fn == ItemFn.BarCounter ? 0 : d.Walkable ? 1 : 2; }
+        static int Rank(SharedItem i) { var d = Content.Item(i.id); return d.Fn == ItemFn.Counter ? 0 : d.Walkable ? 1 : 2; }
         static string Clip(string v, int n, string fallback) { v = (v ?? "").Replace("\n", " ").Trim(); return v.Length == 0 ? fallback : v.Length > n ? v.Substring(0, n) : v; }
     }
 }

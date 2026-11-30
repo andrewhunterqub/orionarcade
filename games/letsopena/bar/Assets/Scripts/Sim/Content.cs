@@ -4,17 +4,6 @@ using Orion.LetsOpenA;
 
 namespace Loab.Sim
 {
-    // Vibe axes, each 0..100. Item/setting contributions are signed offsets.
-    public static class Axis
-    {
-        public const int Energy = 0, Polish = 1, Era = 2, Intimacy = 3, Quirk = 4, Count = 5;
-        public static readonly string[] Names = { "Energy", "Polish", "Era", "Intimacy", "Quirk" };
-        public static readonly string[] Low = { "Chilled", "Rough & ready", "Classic", "Big & open", "Conventional" };
-        public static readonly string[] High = { "Lively", "Upmarket", "Modern", "Cosy", "Weird & wonderful" };
-    }
-
-    public enum ItemFn { Decor, BarCounter, Seat, Toilet, Games, Stage, Screen, Jukebox, Speaker }
-
     public enum DrinkCat { Lager, Ale, Stout, Craft, Cider, Wine, Spirit, Cocktail, AlcoholFree, Hot }
 
     public enum Seg { Students, YoungPros, Locals, SportsFans, Creatives, AfterWork, Tourists, Couples }
@@ -29,50 +18,12 @@ namespace Loab.Sim
         public static int Next(int role) => (role + 1) % Count;
     }
 
-    public sealed class ItemDef
-    {
-        /// A copy with its main colour painted (looks only; the item plays the same).
-        public ItemDef Painted(uint color) { var c = (ItemDef)MemberwiseClone(); c.Color = color; return c; }
-        public string Id, Name, Model, Blurb;
-        public ItemFn Fn;
-        public int W, H, Cost, Capacity, Comfort, Ent, UnlockRep;
-        public float[] Vibe;
-        public string[] Themes;
-        public uint Color, Color2;
-        public bool Walkable, Hidden, Glow;
-        public string Category => Fn switch
-        {
-            ItemFn.BarCounter => "Bar",
-            ItemFn.Seat => "Seating",
-            ItemFn.Toilet => "Toilets",
-            ItemFn.Games => "Games",
-            ItemFn.Stage or ItemFn.Speaker or ItemFn.Jukebox => "Stage & Music",
-            ItemFn.Screen => "Screens",
-            _ => Glow ? "Lighting" : "Decor",
-        };
-    }
-
-    public sealed class StyleDef
-    {
-        public string Id, Name;
-        public int Cost, UnlockRep;
-        public float[] Vibe;
-        public string[] Themes;
-        public uint Color, Color2;
-    }
-
     public sealed class MusicDef
     {
         public string Id, Name;
         public float[] Vibe;
         public string[] Themes;
         public float[] SegLikes; // per Seg, -1..1
-    }
-
-    public sealed class SupplierDef
-    {
-        public string Id, Name, Blurb;
-        public float Quality, Reliability;
     }
 
     public sealed class DrinkDef
@@ -122,24 +73,6 @@ namespace Loab.Sim
         public uint Color;
     }
 
-    public sealed class TraitDef
-    {
-        public string Id, Name, Blurb;
-    }
-
-    public sealed class ThemeDef
-    {
-        public string Id, Name, Blurb;
-    }
-
-    /// <summary>A district you can open a second bar in (task P5): its own crowd mix, rent and footfall.</summary>
-    public sealed class DistrictDef
-    {
-        public string Id, Name, Blurb;
-        public float[] ShareMult;   // per segment, multiplies Share (order of Content.Segments)
-        public float RentMult = 1f, FootMult = 1f;
-        public string Floor = "boards", Wall = "cream"; // how the bare unit is fitted out when you move in
-    }
 
     public static class Content
     {
@@ -166,20 +99,19 @@ namespace Loab.Sim
         };
         public static DistrictDef District(string id) => string.IsNullOrEmpty(id) ? null : Districts.Find(d => d.Id == id);
 
-        public static readonly List<ItemDef> Items = new List<ItemDef>();
-        public static readonly List<StyleDef> Floors = new List<StyleDef>();
-        public static readonly List<StyleDef> Walls = new List<StyleDef>();
+        public static readonly List<ItemDef> Items = Catalog.Items;
+        public static readonly List<StyleDef> Floors = Catalog.Floors;
+        public static readonly List<StyleDef> Walls = Catalog.Walls;
         public static readonly List<MusicDef> Music = new List<MusicDef>();
-        public static readonly List<SupplierDef> Suppliers = new List<SupplierDef>();
+        public static readonly List<SupplierDef> Suppliers = Catalog.Suppliers;
         public static readonly List<DrinkDef> Drinks = new List<DrinkDef>();
         public static readonly List<SegmentDef> Segments = new List<SegmentDef>();
-        public static readonly List<TraitDef> Traits = new List<TraitDef>();
-        public static readonly List<ThemeDef> Themes = new List<ThemeDef>();
+        public static readonly List<TraitDef> Traits = Catalog.Traits;
+        public static readonly List<ThemeDef> Themes = Catalog.Themes;
 
-        static readonly Dictionary<string, ItemDef> _items = new Dictionary<string, ItemDef>();
         static readonly Dictionary<string, DrinkDef> _drinks = new Dictionary<string, DrinkDef>();
 
-        public static ItemDef Item(string id) => _items.TryGetValue(id, out var d) ? d : null;
+        public static ItemDef Item(string id) => Catalog.Item(id);
         public static DrinkDef Drink(string id) => _drinks.TryGetValue(id, out var d) ? d : null;
 
         /// Player names for their own drinks (E3). Stored in the save as "id|name"; reset to defaults first.
@@ -189,13 +121,13 @@ namespace Loab.Sim
             if (names == null) return;
             foreach (var n in names) { int i = n.IndexOf('|'); if (i > 0 && _drinks.TryGetValue(n.Substring(0, i), out var d) && d.Custom) d.Name = n.Substring(i + 1); }
         }
-        public static StyleDef Floor(string id) => Floors.Find(f => f.Id == id) ?? Floors[0];
-        public static StyleDef Wall(string id) => Walls.Find(f => f.Id == id) ?? Walls[0];
+        public static StyleDef Floor(string id) => Catalog.Floor(id);
+        public static StyleDef Wall(string id) => Catalog.Wall(id);
         public static MusicDef Genre(string id) => Music.Find(f => f.Id == id) ?? Music[0];
-        public static SupplierDef Supplier(string id) => Suppliers.Find(s => s.Id == id);
+        public static SupplierDef Supplier(string id) => Catalog.Supplier(id);
         public static SegmentDef Segment(Seg s) => Segments[(int)s];
-        public static TraitDef Trait(string id) => Traits.Find(t => t.Id == id);
-        public static ThemeDef Theme(string id) => Themes.Find(t => t.Id == id);
+        public static TraitDef Trait(string id) => Catalog.Trait(id);
+        public static ThemeDef Theme(string id) => Catalog.Theme(id);
 
         public static readonly string[] DayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
         public static readonly string[] DayShort = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
@@ -214,8 +146,7 @@ namespace Loab.Sim
                 Vibe = vibe, Themes = themes, Model = model, Color = color, Color2 = color2 == 0 ? color : color2,
                 UnlockRep = unlock, Blurb = blurb, Walkable = walkable, Glow = glow, Hidden = hidden,
             };
-            Items.Add(d);
-            _items[id] = d;
+            Catalog.AddItem(d);
         }
 
         /// Wholesale cost multiplier on the base costs below: gives about 55-65% gross margin at normal prices,
@@ -271,11 +202,11 @@ namespace Loab.Sim
             Themes.Add(new ThemeDef { Id = "lounge", Name = "Wine & Cocktail Lounge", Blurb = "Low velvet, candlelight, a serious wine list and a bartender who shakes." });
 
             // ---- Bar counters -------------------------------------------------------------------------
-            Add("bar_counter", "Bar Counter", ItemFn.BarCounter, 3, 2, 1500, 3, 0, 0, V(0, 0, 0, 0, 0), T(), "bar", 0xA8573A, 0x5a2a1a,
+            Add("bar_counter", "Bar Counter", ItemFn.Counter, 3, 2, 1500, 3, 0, 0, V(0, 0, 0, 0, 0), T(), "bar", 0xA8573A, 0x5a2a1a,
                 blurb: "Three serving points. Your bartenders work behind it.");
-            Add("bar_neon", "Neon Dive Bar", ItemFn.BarCounter, 3, 2, 1900, 3, 0, 0, V(5, -4, 4, -2, 6), T("dive", "arcade"), "bar", 0x2a2a35, 0xff3fa4,
+            Add("bar_neon", "Neon Dive Bar", ItemFn.Counter, 3, 2, 1900, 3, 0, 0, V(5, -4, 4, -2, 6), T("dive", "arcade"), "bar", 0x2a2a35, 0xff3fa4,
                 unlock: 10, blurb: "A battered counter with a pink neon underglow.");
-            Add("bar_deco", "Art Deco Bar", ItemFn.BarCounter, 3, 2, 3400, 3, 0, 0, V(0, 9, -3, 2, 2), T("speakeasy", "lounge"), "bar", 0x2b1d14, 0xd4a64a,
+            Add("bar_deco", "Art Deco Bar", ItemFn.Counter, 3, 2, 3400, 3, 0, 0, V(0, 9, -3, 2, 2), T("speakeasy", "lounge"), "bar", 0x2b1d14, 0xd4a64a,
                 unlock: 30, blurb: "Brass rails and a mirrored back bar. Very 1920s.");
 
             // ---- Seating ------------------------------------------------------------------------------
@@ -368,7 +299,7 @@ namespace Loab.Sim
             Add("rug", "Persian Rug", ItemFn.Decor, 2, 2, 300, 0, 1, 0, V(-1, 3, -3, 3, 1), T("speakeasy"), "rug", 0x9b2226, 0xe9c46a, blurb: "Walkable. Hides a multitude of sins.", walkable: true);
 
             // ---- Craft Beer Hall (task K1) -------------------------------------------------------------
-            Add("bar_craft", "Steel & Ply Bar", ItemFn.BarCounter, 3, 2, 2600, 3, 0, 0, V(2, 2, 6, -1, 3), T("craft"), "bar", 0x6b6f73, 0xc89b5c,
+            Add("bar_craft", "Steel & Ply Bar", ItemFn.Counter, 3, 2, 2600, 3, 0, 0, V(2, 2, 6, -1, 3), T("craft"), "bar", 0x6b6f73, 0xc89b5c,
                 unlock: 15, blurb: "Brushed steel, birch ply and a row of shiny taps.");
             Add("beer_bench", "Beer Hall Bench", ItemFn.Seat, 3, 1, 420, 6, 3, 0, V(4, -1, 3, -3, 1), T("craft"), "longtable", 0xc9a26b, 0x8a6a42,
                 blurb: "Seats 6. Pale pine, made for sharing a table with strangers.");
@@ -382,7 +313,7 @@ namespace Loab.Sim
                 blurb: "Glass growlers for takeaway refills. Very on trend.");
 
             // ---- Wine & Cocktail Lounge (task K1) ------------------------------------------------------
-            Add("bar_marble", "Marble Cocktail Bar", ItemFn.BarCounter, 3, 2, 3800, 3, 0, 0, V(-1, 10, 1, 4, 2), T("lounge"), "bar", 0xe8e4dc, 0xc9a24a,
+            Add("bar_marble", "Marble Cocktail Bar", ItemFn.Counter, 3, 2, 3800, 3, 0, 0, V(-1, 10, 1, 4, 2), T("lounge"), "bar", 0xe8e4dc, 0xc9a24a,
                 unlock: 35, blurb: "White marble, brass footrail and a back bar lit like a jewellery shop.");
             Add("banquette", "Velvet Banquette", ItemFn.Seat, 3, 1, 980, 3, 9, 0, V(-3, 7, -1, 7, 1), T("lounge"), "sofa", 0x4a1f3d, 0x2b1b10,
                 unlock: 20, blurb: "Seats 3. Deep plum velvet along the wall.");

@@ -138,7 +138,7 @@ namespace Loab.Game
             {
                 var d = Content.Item(it.id);
                 if (d == null) continue;
-                if (d.Fn == ItemFn.BarCounter || d.Fn == ItemFn.Seat) spots.Add(ItemCentre(it));
+                if (d.Fn == ItemFn.Counter || d.Fn == ItemFn.Seat) spots.Add(ItemCentre(it));
             }
             int stains = Mathf.RoundToInt(2 + grime * 14);
             for (int i = 0; i < stains && spots.Count > 0; i++)
@@ -166,7 +166,7 @@ namespace Loab.Game
             {
                 if (it.wear < 35 || !_items.TryGetValue(it.uid, out var go) || go == null) continue;
                 var d = Content.Item(it.id);
-                bool top = d.Fn == ItemFn.BarCounter || it.id.Contains("table");
+                bool top = d.Fn == ItemFn.Counter || it.id.Contains("table");
                 if (!top) continue;
                 var rs = go.GetComponentsInChildren<Renderer>();
                 if (rs.Length == 0) continue;
@@ -960,7 +960,7 @@ namespace Loab.Game
             foreach (var it in _g.S.items)
             {
                 var d = Content.Item(it.id);
-                if (d.Fn == ItemFn.BarCounter) AddPractical(ItemCentre(it) + Vector3.up * 2.1f, 5.5f, 1.25f);
+                if (d.Fn == ItemFn.Counter) AddPractical(ItemCentre(it) + Vector3.up * 2.1f, 5.5f, 1.25f);
             }
             foreach (var it in _g.S.items)
             {
@@ -989,7 +989,7 @@ namespace Loab.Game
         static string BarCellsKey(GameState s)
         {
             var sb = new System.Text.StringBuilder();
-            foreach (var it in s.items) if (Content.Item(it.id)?.Fn == ItemFn.BarCounter) sb.Append(it.x).Append(',').Append(it.y).Append(',').Append(it.rot).Append(';');
+            foreach (var it in s.items) if (Content.Item(it.id)?.Fn == ItemFn.Counter) sb.Append(it.x).Append(',').Append(it.y).Append(',').Append(it.rot).Append(';');
             return sb.ToString();
         }
 
@@ -1000,7 +1000,7 @@ namespace Loab.Game
             foreach (var it in s.items)
             {
                 var d = Content.Item(it.id);
-                if (d == null || d.Fn != ItemFn.BarCounter) continue;
+                if (d == null || d.Fn != ItemFn.Counter) continue;
                 Layout.Size(d, it.rot, out int w, out int h);
                 for (int x = it.x - 2; x < it.x + w + 2; x++)
                     for (int y = it.y - 2; y < it.y + h + 2; y++)
@@ -1331,7 +1331,7 @@ namespace Loab.Game
         {
             // In Prep, show the team standing around the bar so the place doesn't look abandoned.
             int i = 0;
-            var bars = _g.S.items.FindAll(it => Content.Item(it.id).Fn == ItemFn.BarCounter);
+            var bars = _g.S.items.FindAll(it => Content.Item(it.id).Fn == ItemFn.Counter);
             while (_idleStaff.Count < _g.S.staff.Count) _idleStaff.Add(Rent());
             while (_idleStaff.Count > _g.S.staff.Count) { Recycle(_idleStaff[_idleStaff.Count - 1]); _idleStaff.RemoveAt(_idleStaff.Count - 1); }
             foreach (var m in _g.S.staff)

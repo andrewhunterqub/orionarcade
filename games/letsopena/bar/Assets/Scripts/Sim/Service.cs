@@ -121,7 +121,7 @@ namespace Loab.Sim
             foreach (var it in s.items)
             {
                 var d = Content.Item(it.id);
-                if (d.Fn == ItemFn.BarCounter)
+                if (d.Fn == ItemFn.Counter)
                 {
                     var f = Layout.Facing(it.rot);
                     foreach (var c in Layout.ServicePoints(it))

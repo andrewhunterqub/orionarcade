@@ -179,7 +179,7 @@ namespace Loab.Game
                 if (!unlocked) card.AddToClassList("card-locked");
                 card.Add(Lbl(d.Name, "card-title"));
                 card.Add(Row(Lbl(Money(d.Cost), "price"), Spacer(), Lbl($"{d.W}x{d.H}", "card-sub")));
-                string info = d.Fn == ItemFn.Seat ? $"Seats {d.Capacity}, comfort {d.Comfort}" : d.Fn == ItemFn.Toilet ? $"{d.Capacity} cubicles" : d.Fn == ItemFn.BarCounter ? "3 serving points" : VibeGlyph(d.Vibe);
+                string info = d.Fn == ItemFn.Seat ? $"Seats {d.Capacity}, comfort {d.Comfort}" : d.Fn == ItemFn.Toilet ? $"{d.Capacity} cubicles" : d.Fn == ItemFn.Counter ? "3 serving points" : VibeGlyph(d.Vibe);
                 card.Add(Lbl(unlocked ? info : $"Locked: reputation {d.UnlockRep}", "card-sub"));
                 if (d.Themes.Length > 0) card.Add(Lbl(string.Join(", ", d.Themes.Select(t => Content.Theme(t).Name)), "card-sub"));
                 card.tooltip = d.Blurb;

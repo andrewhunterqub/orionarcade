@@ -58,7 +58,7 @@ namespace Loab.Sim
             var it = g.S.Item(Uid);
             if (it == null) return "Gone";
             var d = Content.Item(it.id);
-            if (d.Fn == ItemFn.BarCounter && g.S.items.FindAll(i => Content.Item(i.id).Fn == ItemFn.BarCounter).Count <= 1)
+            if (d.Fn == ItemFn.Counter && g.S.items.FindAll(i => Content.Item(i.id).Fn == ItemFn.Counter).Count <= 1)
                 return "You need at least one bar counter";
             return null;
         }
@@ -98,6 +98,8 @@ namespace Loab.Sim
 
     public sealed class Game
     {
+        static Game() { BarPack.Ensure(); } // the bar's content into the engine before anything runs (series E3)
+
         public GameState S;
         public Layout L;
         public VibeReport V;
@@ -1444,11 +1446,11 @@ namespace Loab.Sim
         public PlacedItem BestToSell()
         {
             PlacedItem best = null; float bestValue = 0;
-            int counters = S.items.FindAll(i => Content.Item(i.id).Fn == ItemFn.BarCounter).Count;
+            int counters = S.items.FindAll(i => Content.Item(i.id).Fn == ItemFn.Counter).Count;
             foreach (var it in S.items)
             {
                 var d = Content.Item(it.id);
-                if (d.Fn == ItemFn.Toilet || (d.Fn == ItemFn.BarCounter && counters <= 1)) continue;
+                if (d.Fn == ItemFn.Toilet || (d.Fn == ItemFn.Counter && counters <= 1)) continue;
                 float v = SellValue(it);
                 if (v > bestValue) { best = it; bestValue = v; }
             }

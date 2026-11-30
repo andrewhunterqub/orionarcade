@@ -100,7 +100,7 @@ namespace Loab.Sim
         public List<Cell> Approaches(PlacedItem it)
         {
             var d = Content.Item(it.id);
-            if (d.Fn == ItemFn.BarCounter) return ServicePoints(it).FindAll(Walkable);
+            if (d.Fn == ItemFn.Counter) return ServicePoints(it).FindAll(Walkable);
             Size(d, it.rot, out int w, out int h);
             var list = new List<Cell>();
             for (int dx = -1; dx <= w; dx++)
@@ -163,7 +163,7 @@ namespace Loab.Sim
                 if (!needsAccess) continue;
                 var app = Approaches(it);
                 if (!app.Exists(c => reach.Contains(c)))
-                    return d.Fn == ItemFn.BarCounter ? "Customers couldn't reach the front of the bar" : $"Customers couldn't reach the {d.Name}";
+                    return d.Fn == ItemFn.Counter ? "Customers couldn't reach the front of the bar" : $"Customers couldn't reach the {d.Name}";
             }
             return null;
         }

@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Orion.LetsOpenA.View;
 using static Orion.LetsOpenA.View.ModelKit;
+using Orion.LetsOpenA;
 
 namespace Loab.Game
 {
@@ -12,7 +13,7 @@ namespace Loab.Game
     public static class ModelFactory
     {
         // Local seat positions (rotation 0), mirroring Service.SeatPos.
-        static Vector3[] Seats(Loab.Sim.ItemDef d)
+        static Vector3[] Seats(ItemDef d)
         {
             int w = d.W, h = d.H, n = Mathf.Max(1, d.Capacity);
             bool oneRow = d.Model == "sofa" || d.Model == "armchair" || d.Model == "beanbag" || d.Model == "stool";
@@ -43,7 +44,7 @@ namespace Loab.Game
         //  Public API
         // =====================================================================================
 
-        public static float SeatHeight(Loab.Sim.ItemDef def)
+        public static float SeatHeight(ItemDef def)
         {
             if (def == null) return 0.45f;
             switch (def.Model)
@@ -56,7 +57,7 @@ namespace Loab.Game
             }
         }
 
-        public static GameObject Build(Loab.Sim.ItemDef def)
+        public static GameObject Build(ItemDef def)
         {
             var root = new GameObject(def != null ? def.Id : "item");
             if (def == null) return root;
@@ -131,7 +132,7 @@ namespace Loab.Game
         //  Bar counter (3x2)
         // =====================================================================================
 
-        static void BuildBar(Transform t, Loab.Sim.ItemDef d)
+        static void BuildBar(Transform t, ItemDef d)
         {
             bool neon = d.Id == "bar_neon", deco = d.Id == "bar_deco";
             var body = M(d.Color);
@@ -199,7 +200,7 @@ namespace Loab.Game
         //  Seating
         // =====================================================================================
 
-        static void PubTable(Transform t, Loab.Sim.ItemDef d)
+        static void PubTable(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             var dark = M(d.Color2);
@@ -209,7 +210,7 @@ namespace Loab.Game
             foreach (var s in Seats(d)) Stool(t, s.x, s.z, 0.45f, 0.26f, wood, dark);
         }
 
-        static void LongTable(Transform t, Loab.Sim.ItemDef d)
+        static void LongTable(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             var bench = M(d.Color2);
@@ -227,13 +228,13 @@ namespace Loab.Game
             }
         }
 
-        static void BarStool(Transform t, Loab.Sim.ItemDef d)
+        static void BarStool(Transform t, ItemDef d)
         {
             Stool(t, 0, 0, 0.75f, 0.36f, M(d.Color2), M(d.Color), 0f, true);
             Cyl(t, 0, 0.77f, 0, 0.3f, 0.04f, M(Shade(d.Color2, 1.15f))); // puffy cushion top
         }
 
-        static void HighTable(Transform t, Loab.Sim.ItemDef d)
+        static void HighTable(Transform t, ItemDef d)
         {
             var frame = M(d.Color);
             var top = M(d.Color2);
@@ -243,7 +244,7 @@ namespace Loab.Game
             foreach (var s in Seats(d)) Stool(t, s.x, s.z, 0.75f, 0.22f, frame, top, 0f, true);
         }
 
-        static void Barrel(Transform t, Loab.Sim.ItemDef d)
+        static void Barrel(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             var hoop = M(d.Color2);
@@ -255,7 +256,7 @@ namespace Loab.Game
             foreach (var s in Seats(d)) Stool(t, s.x, s.z, 0.7f, 0.22f, wood, hoop);
         }
 
-        static void Plastic(Transform t, Loab.Sim.ItemDef d)
+        static void Plastic(Transform t, ItemDef d)
         {
             var white = M(d.Color);
             var acc = M(d.Color2);
@@ -274,7 +275,7 @@ namespace Loab.Game
             }
         }
 
-        static void Beanbag(Transform t, Loab.Sim.ItemDef d)
+        static void Beanbag(Transform t, ItemDef d)
         {
             var seats = Seats(d);
             for (int i = 0; i < seats.Length; i++)
@@ -286,7 +287,7 @@ namespace Loab.Game
             }
         }
 
-        static void Booth(Transform t, Loab.Sim.ItemDef d)
+        static void Booth(Transform t, ItemDef d)
         {
             var leather = M(d.Color);
             var wood = M(d.Color2);
@@ -307,7 +308,7 @@ namespace Loab.Game
             Sph(t, 0.35f, 0.86f, 0, 0.12f, 0.1f, 0.12f, M(0xffe0a0));
         }
 
-        static void Couch(Transform t, Loab.Sim.ItemDef d, float wdt, int cushions, bool chester)
+        static void Couch(Transform t, ItemDef d, float wdt, int cushions, bool chester)
         {
             var fab = M(d.Color);
             var cushion = M(Shade(d.Color, 1.12f));
@@ -342,7 +343,7 @@ namespace Loab.Game
         //  Toilets
         // =====================================================================================
 
-        static void Toilets(Transform t, Loab.Sim.ItemDef d)
+        static void Toilets(Transform t, ItemDef d)
         {
             var wall = M(d.Color);
             var door = M(d.Color2);
@@ -369,7 +370,7 @@ namespace Loab.Game
         //  Games
         // =====================================================================================
 
-        static void Darts(Transform t, Loab.Sim.ItemDef d)
+        static void Darts(Transform t, ItemDef d)
         {
             var wood = M(0x5a3a22);
             Box(t, 0, 0.03f, 0.15f, 0.6f, 0.06f, 0.5f, wood);
@@ -388,7 +389,7 @@ namespace Loab.Game
             Box(t, 0, 0.005f, -0.4f, 0.6f, 0.01f, 0.04f, M(White)); // oche
         }
 
-        static void Pool(Transform t, Loab.Sim.ItemDef d)
+        static void Pool(Transform t, ItemDef d)
         {
             var cloth = M(d.Color);
             var wood = M(d.Color2);
@@ -412,7 +413,7 @@ namespace Loab.Game
             Rod(t, V(-0.75f, 0.83f, 0.22f), V(0.25f, 0.83f, 0.12f), 0.025f, M(0xd9b382));
         }
 
-        static void Foosball(Transform t, Loab.Sim.ItemDef d)
+        static void Foosball(Transform t, ItemDef d)
         {
             var body = M(0x333333);
             var line = M(d.Color2);
@@ -438,7 +439,7 @@ namespace Loab.Game
             }
         }
 
-        static void BoardGames(Transform t, Loab.Sim.ItemDef d)
+        static void BoardGames(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             Box(t, 0, 0.8f, 0.42f, 0.84f, 1.6f, 0.04f, wood);
@@ -462,7 +463,7 @@ namespace Loab.Game
             Sph(t, 0.15f, 1.65f, 0.22f, 0.12f, 0.1f, 0.12f, M(d.Color2));
         }
 
-        static void Arcade(Transform t, Loab.Sim.ItemDef d)
+        static void Arcade(Transform t, ItemDef d)
         {
             var body = M(d.Color);
             var acc = M(d.Color2);
@@ -482,7 +483,7 @@ namespace Loab.Game
                 BoxR(t, V(s * 0.315f, 0.95f, 0.05f), V(0.01f, 1.2f, 0.08f), acc, V(25, 0, 0));
         }
 
-        static void Pinball(Transform t, Loab.Sim.ItemDef d)
+        static void Pinball(Transform t, ItemDef d)
         {
             var body = M(d.Color);
             var chrome = M(Chrome);
@@ -506,7 +507,7 @@ namespace Loab.Game
         //  Stage & music
         // =====================================================================================
 
-        static void Stage(Transform t, Loab.Sim.ItemDef d)
+        static void Stage(Transform t, ItemDef d)
         {
             float wdt = d.W - 0.1f, dep = d.H - 0.1f;
             var black = M(Black);
@@ -537,7 +538,7 @@ namespace Loab.Game
             }
         }
 
-        static void Speaker(Transform t, Loab.Sim.ItemDef d)
+        static void Speaker(Transform t, ItemDef d)
         {
             var black = M(Black);
             for (int k = 0; k < 3; k++)
@@ -554,7 +555,7 @@ namespace Loab.Game
             Box(t, 0, 1.91f, 0, 0.2f, 0.03f, 0.05f, black); // handle
         }
 
-        static void Jukebox(Transform t, Loab.Sim.ItemDef d)
+        static void Jukebox(Transform t, ItemDef d)
         {
             var body = M(d.Color);
             var face = V(90, 0, 0);
@@ -570,7 +571,7 @@ namespace Loab.Game
             Box(t, 0, 0.78f, -0.17f, 0.44f, 0.06f, 0.04f, G(0x4cc9f0, 1.6f));
         }
 
-        static void Piano(Transform t, Loab.Sim.ItemDef d)
+        static void Piano(Transform t, ItemDef d)
         {
             var body = M(d.Color);
             float wdt = d.W - 0.5f;
@@ -597,7 +598,7 @@ namespace Loab.Game
         //  Screens
         // =====================================================================================
 
-        static void Tv(Transform t, Loab.Sim.ItemDef d)
+        static void Tv(Transform t, ItemDef d)
         {
             var frame = M(d.Color);
             Box(t, 0, 0.02f, 0.1f, 0.6f, 0.04f, 0.36f, frame);
@@ -609,7 +610,7 @@ namespace Loab.Game
             Box(t, 0, 1.15f, 0.05f, 0.6f, 0.07f, 0.08f, M(0x222222));                  // soundbar
         }
 
-        static void Projector(Transform t, Loab.Sim.ItemDef d)
+        static void Projector(Transform t, ItemDef d)
         {
             var white = M(d.Color);
             var black = M(Black);
@@ -637,7 +638,7 @@ namespace Loab.Game
         //  Lighting
         // =====================================================================================
 
-        static void Edison(Transform t, Loab.Sim.ItemDef d)
+        static void Edison(Transform t, ItemDef d)
         {
             var black = M(Black);
             var brass = M(Brass);
@@ -655,7 +656,7 @@ namespace Loab.Game
             }
         }
 
-        static void Candles(Transform t, Loab.Sim.ItemDef d)
+        static void Candles(Transform t, ItemDef d)
         {
             var wood = M(DarkWood);
             Cyl(t, 0, 0.62f, 0, 0.55f, 0.04f, wood);
@@ -676,7 +677,7 @@ namespace Loab.Game
         static void NeonSeg(Transform t, float x, float y, float sx, float sy, Material m, float rotZ = 0f) =>
             BoxR(t, V(x, y, 0.015f), V(sx, sy, 0.02f), m, V(0, 0, rotZ));
 
-        static void Neon(Transform t, Loab.Sim.ItemDef d)
+        static void Neon(Transform t, ItemDef d)
         {
             Box(t, 0, 0.02f, 0.05f, 0.5f, 0.04f, 0.3f, M(Black));
             Rod(t, V(0, 0.04f, 0.05f), V(0, 1.3f, 0.05f), 0.05f, M(Metal));
@@ -702,7 +703,7 @@ namespace Loab.Game
             NeonSeg(t, o, y, s, Mathf.Sqrt(dx * dx + lh * lh), m, Mathf.Atan2(dx, lh) * Mathf.Rad2Deg);
         }
 
-        static void Festoon(Transform t, Loab.Sim.ItemDef d)
+        static void Festoon(Transform t, ItemDef d)
         {
             var wood = M(DarkWood);
             var black = M(Black);
@@ -726,7 +727,7 @@ namespace Loab.Game
             }
         }
 
-        static void DiscoBall(Transform t, Loab.Sim.ItemDef d)
+        static void DiscoBall(Transform t, ItemDef d)
         {
             var black = M(Black);
             Cyl(t, 0, 0.02f, 0, 0.42f, 0.04f, black);
@@ -744,7 +745,7 @@ namespace Loab.Game
             }
         }
 
-        static void Chandelier(Transform t, Loab.Sim.ItemDef d)
+        static void Chandelier(Transform t, ItemDef d)
         {
             var brass = M(d.Color);
             // Arc-lamp style brass stand so it can sit anywhere on the floor.
@@ -777,7 +778,7 @@ namespace Loab.Game
         //  Decor
         // =====================================================================================
 
-        static void Plant(Transform t, Loab.Sim.ItemDef d)
+        static void Plant(Transform t, ItemDef d)
         {
             var pot = M(d.Color2);
             var leaf = M(d.Color);
@@ -796,7 +797,7 @@ namespace Loab.Game
             Sph(t, top.x, top.y + 0.03f, top.z, 0.2f, 0.18f, 0.2f, leaf);
         }
 
-        static void Fern(Transform t, Loab.Sim.ItemDef d)
+        static void Fern(Transform t, ItemDef d)
         {
             var wood = M(d.Color2);
             var leaf = M(d.Color);
@@ -818,7 +819,7 @@ namespace Loab.Game
             Sph(t, 0, 1.1f, 0, 0.3f, 0.16f, 0.3f, leaf);
         }
 
-        static void Frames(Transform t, Loab.Sim.ItemDef d)
+        static void Frames(Transform t, ItemDef d)
         {
             var leg = M(0x3a2a1a);
             for (int s = -1; s <= 1; s += 2)
@@ -873,7 +874,7 @@ namespace Loab.Game
         // ---- Craft Beer Hall and Lounge pieces (task K1) ----------------------------------------------
 
         // A dark board against the wall with a row of chrome taps and chalk labels.
-        static void TapWall(Transform t, Loab.Sim.ItemDef d)
+        static void TapWall(Transform t, ItemDef d)
         {
             var board = M(d.Color);
             var chrome = M(d.Color2);
@@ -893,7 +894,7 @@ namespace Loab.Game
         }
 
         // A pyramid of steel kegs.
-        static void Kegs(Transform t, Loab.Sim.ItemDef d)
+        static void Kegs(Transform t, ItemDef d)
         {
             var steel = M(d.Color);
             var band = M(d.Color2);
@@ -907,7 +908,7 @@ namespace Loab.Game
         }
 
         // Floor-to-ceiling wine shelving: a wooden frame with rows of bottle ends.
-        static void WineRack(Transform t, Loab.Sim.ItemDef d)
+        static void WineRack(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             var wine = M(d.Color2);
@@ -932,7 +933,7 @@ namespace Loab.Game
         // ---- K2 hero pieces ---------------------------------------------------------------------------
 
         // A copper pot still: a round pot, a neck and a coiled pipe on a wooden stand.
-        static void CopperStill(Transform t, Loab.Sim.ItemDef d)
+        static void CopperStill(Transform t, ItemDef d)
         {
             var copper = M(d.Color);
             var wood = M(d.Color2);
@@ -946,7 +947,7 @@ namespace Loab.Game
         }
 
         // A glass-fronted cabinet of trophies.
-        static void TrophyCabinet(Transform t, Loab.Sim.ItemDef d)
+        static void TrophyCabinet(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             var gold = M(d.Color2);
@@ -970,7 +971,7 @@ namespace Loab.Game
         }
 
         // A photo booth: a red box with a curtain, a little screen and a light.
-        static void PhotoBooth(Transform t, Loab.Sim.ItemDef d)
+        static void PhotoBooth(Transform t, ItemDef d)
         {
             var body = M(d.Color);
             var trim = M(d.Color2);
@@ -982,7 +983,7 @@ namespace Loab.Game
             Box(t, 0.28f, 1.05f, -0.36f, 0.12f, 0.2f, 0.03f, M(0x111111));      // photo slot
         }
 
-        static void Flamingo(Transform t, Loab.Sim.ItemDef d)
+        static void Flamingo(Transform t, ItemDef d)
         {
             Box(t, 0, 0.02f, 0.06f, 0.5f, 0.04f, 0.3f, M(Black));
             Rod(t, V(0, 0.04f, 0.06f), V(0, 0.95f, 0.06f), 0.05f, M(Metal));
@@ -1000,7 +1001,7 @@ namespace Loab.Game
             Part(t, PrimitiveType.Sphere, V(0.2f, 1.33f, z), V(0.1f, 0.05f, 0.03f), neon, V(0, 0, 25)); // tail flick
         }
 
-        static void Bookshelf(Transform t, Loab.Sim.ItemDef d)
+        static void Bookshelf(Transform t, ItemDef d)
         {
             var wood = M(d.Color);
             Box(t, 0, 1.0f, 0.43f, 0.88f, 2.0f, 0.04f, wood);
@@ -1027,7 +1028,7 @@ namespace Loab.Game
             BoxR(t, V(-0.18f, 1.72f, 0.27f), V(0.06f, 0.3f, 0.24f), M(cols[1]), V(0, 0, 12)); // leaning book
         }
 
-        static void Curtains(Transform t, Loab.Sim.ItemDef d)
+        static void Curtains(Transform t, ItemDef d)
         {
             var fabric = M(d.Color);
             var fold = M(Shade(d.Color, 0.8f));
@@ -1050,7 +1051,7 @@ namespace Loab.Game
             }
         }
 
-        static void Pipes(Transform t, Loab.Sim.ItemDef d)
+        static void Pipes(Transform t, ItemDef d)
         {
             var pipe = M(d.Color);
             var cop = M(d.Color2);
@@ -1074,7 +1075,7 @@ namespace Loab.Game
             Box(t, 0.3f, 0.92f, -0.03f, 0.012f, 0.05f, 0.005f, M(0xd62828));
         }
 
-        static void Chalkboard(Transform t, Loab.Sim.ItemDef d)
+        static void Chalkboard(Transform t, ItemDef d)
         {
             var wood = M(MidWood);
             var board = M(d.Color);
@@ -1094,7 +1095,7 @@ namespace Loab.Game
             Box(b, 0, 0.02f, 0.022f, 0.52f, 0.8f, 0.01f, board);
         }
 
-        static void FishTank(Transform t, Loab.Sim.ItemDef d)
+        static void FishTank(Transform t, ItemDef d)
         {
             var frame = M(0x1a1a1a);
             float wdt = d.W - 0.2f, dep = d.H - 0.4f, fz = -dep / 2f - 0.008f;
@@ -1121,7 +1122,7 @@ namespace Loab.Game
             Sph(t, 0.08f, 1.26f, fz, 0.03f, 0.03f, 0.01f, G(White, 1.2f));
         }
 
-        static void Fireplace(Transform t, Loab.Sim.ItemDef d)
+        static void Fireplace(Transform t, ItemDef d)
         {
             var brick = M(d.Color);
             var wood = M(DarkWood);
@@ -1143,7 +1144,7 @@ namespace Loab.Game
             for (int s = -1; s <= 1; s += 2) Cyl(t, s * (wdt / 2f - 0.15f), 1.32f, 0.05f, 0.08f, 0.16f, M(Brass));
         }
 
-        static void Rug(Transform t, Loab.Sim.ItemDef d)
+        static void Rug(Transform t, ItemDef d)
         {
             float w = d.W - 0.1f, h = d.H - 0.1f;
             Box(t, 0, 0.01f, 0, w, 0.02f, h, M(d.Color2));
@@ -1152,7 +1153,7 @@ namespace Loab.Game
             BoxR(t, V(0, 0.019f, 0), V(0.32f, 0.038f, 0.32f), M(Shade(d.Color, 0.7f)), V(0, 45, 0));
         }
 
-        static void DogBed(Transform t, Loab.Sim.ItemDef d)
+        static void DogBed(Transform t, ItemDef d)
         {
             var bed = M(d.Color);
             var dog = M(d.Color2);

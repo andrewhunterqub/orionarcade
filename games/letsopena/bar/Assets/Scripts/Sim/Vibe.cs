@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Orion.LetsOpenA;
 
 namespace Loab.Sim
 {
@@ -70,7 +71,7 @@ namespace Loab.Sim
                 {
                     case ItemFn.Seat: r.Seats += d.Capacity; seatsComfortSum += d.Comfort * d.Capacity; break;
                     case ItemFn.Toilet: r.Toilets += d.Capacity; break;
-                    case ItemFn.BarCounter: r.BarPoints += d.Capacity; break;
+                    case ItemFn.Counter: r.BarPoints += d.Capacity; break;
                     case ItemFn.Games: r.Games++; break;
                     case ItemFn.Screen: r.Screens++; break;
                     case ItemFn.Stage: r.HasStage = true; break;

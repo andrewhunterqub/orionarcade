@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Loab.Sim;
+using Orion.LetsOpenA;
 
 // Simulates a career with a simple scripted "sensible player" and prints nightly metrics.
 //   dotnet run -- [days] [seed] [strategy: idle|sensible]
@@ -102,7 +103,7 @@ public static class Program
         bool queues = last != null && (last.thoughts.Any(t => t.Contains("slow") || t.Contains("gave up")) || last.walkouts > last.customers * 0.04f);
         // Staff to demand: about one bartender per 45 customers on the busiest recent night, up to the bar's serving points.
         int busiest = s.history.Skip(Math.Max(0, s.history.Count - 7)).Select(h => h.customers).DefaultIfEmpty(0).Max();
-        int counters = s.items.Count(i => Content.Item(i.id).Fn == ItemFn.BarCounter);
+        int counters = s.items.Count(i => Content.Item(i.id).Fn == ItemFn.Counter);
         int wanted = Math.Min(counters * 3, Math.Max(1, (int)Math.Ceiling(busiest / 45f)));
         float wageBill = s.staff.Sum(m => m.wage) * 7;
         if ((queues || bartenders < wanted) && bartenders < Math.Max(4, wanted) && s.cash > 2500 + wageBill * 0.5f)

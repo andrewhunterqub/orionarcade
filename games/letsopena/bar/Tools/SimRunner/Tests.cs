@@ -1147,7 +1147,7 @@ public static class Tests
         Assert(bad.Validate() != null, "unknown furniture should be refused");
         bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.gridW = 500;
         Assert(bad.Validate() != null, "a silly room size should be refused");
-        bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items.RemoveAll(i => Content.Item(i.id).Fn == ItemFn.BarCounter);
+        bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items.RemoveAll(i => Content.Item(i.id).Fn == ItemFn.Counter);
         Assert(bad.Validate() != null, "a bar needs a bar");
         bad = JsonSerializer.Deserialize<SharedLayout>(json, Json); bad.items.Add(new SharedItem { id = bad.items[1].id, x = bad.items[1].x, y = bad.items[1].y });
         Assert(bad.Validate() == null && bad.Build(9, false, out int sk2).S.items.Count == g.S.items.Count && sk2 == 1, "overlapping furniture is skipped, not crashed on");

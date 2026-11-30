@@ -106,7 +106,7 @@ namespace Loab.Game
             foreach (var k in new[] { "inspector", "flood", "power", "keg" }) if (QaHook("crisis-" + k)) Sim.Service.ForceCrisis = k; // E7: a crisis an hour into every night
             if (QaHook("custom")) // the customisation options on show: a painted bar, zones and a frontage
             {
-                foreach (var it in g.S.items) if (Content.Item(it.id)?.Fn == ItemFn.BarCounter || it.id == "pub_table") it.tint = 0x1f3b5c;
+                foreach (var it in g.S.items) if (Content.Item(it.id)?.Fn == ItemFn.Counter || it.id == "pub_table") it.tint = 0x1f3b5c;
                 g.S.barFloor = "victorian"; g.S.featureWall = "damask"; g.S.signColor = 0x7a1f2b; g.S.awningColor = 0x7a1f2b;
                 g.S.facadeColor = 0x1f3b2c; g.S.doorColor = 0x7a1f2b; g.S.signStyle = 1; g.S.planterStyle = 2; g.S.baskets = g.S.festoon = g.S.lanterns = g.S.aboard = true;
                 g.S.posters.AddRange(new[] { "quiz", "ale", "dogs" });
@@ -402,7 +402,7 @@ namespace Loab.Game
                 if (svc.Takings > takings && Time.frameCount % 3 == 0) Audio.Play("till", 0.25f);
             }
             // The crowd: a murmur, or a roar when it's packed and lively (E14).
-            float energy = svc.V.Axes[Sim.Axis.Energy] / 100f + svc.RowdyNow * 0.08f + (svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && svc.Event.kind == Sim.EventKinds.Match ? 0.3f : 0f) - (svc.Candlelit ? 0.3f : 0f);
+            float energy = svc.V.Axes[Axis.Energy] / 100f + svc.RowdyNow * 0.08f + (svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && svc.Event.kind == Sim.EventKinds.Match ? 0.3f : 0f) - (svc.Candlelit ? 0.3f : 0f);
             Audio.Crowd(svc.Inside, energy);
             // The bar's own music under the crowd, scaled by its volume setting (task V1). Bands and the match take over.
             bool liveAct = svc.Event != null && svc.EventPhase >= 1 && svc.EventPhase <= 3 && (svc.Event.kind == Sim.EventKinds.LiveMusic || svc.Event.kind == Sim.EventKinds.Match);
