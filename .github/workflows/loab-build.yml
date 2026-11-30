@@ -104,10 +104,13 @@ jobs:
           git add site/games/loab site/games/games.json
           if git diff --cached --quiet; then echo "Build unchanged; nothing to commit."; echo "CHANGED=0" >> "$GITHUB_ENV"; exit 0; fi
           git commit -m "LOAB: WebGL build from ${GITHUB_SHA::7}"
+          # Unity can touch tracked files during a build (e.g. packages-lock.json): autostash keeps the pull working.
+          pushed=0
           for i in 1 2 3 4; do
-            git pull --rebase origin main && git push origin HEAD:main && break
+            git pull --rebase --autostash origin main && git push origin HEAD:main && { pushed=1; break; }
             echo "Push failed, retrying ($i)"; sleep $((i * 10))
           done
+          [ "$pushed" = 1 ] || { echo "::error::Couldn't push the build to main"; exit 1; }
           echo "CHANGED=1" >> "$GITHUB_ENV"
 
       - name: Deploy the arcade
