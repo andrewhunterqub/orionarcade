@@ -137,7 +137,7 @@ namespace Loab.Sim
             LastNight = s.history != null && s.history.Count > 0 ? s.history[s.history.Count - 1] : null;
             _r = new Rng(s.seed + (ulong)s.day * 31UL + 7UL);
             Recompute();
-            Phase = s.bankrupt ? Phase.GameOver : Phase.Prep;
+            Phase = s.bankrupt || s.retired ? Phase.GameOver : Phase.Prep;
         }
 
         // =====================================================================================

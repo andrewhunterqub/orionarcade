@@ -163,9 +163,21 @@ namespace Loab.Game
             field.style.flexGrow = 1;
             nameRow.Add(field);
             m.Add(nameRow);
+            // A legacy perk from a retired career (long game).
+            var hof = HallOfFame();
+            if (hof.Count > 0)
+            {
+                m.Add(Lbl("LEGACY: CARRY ONE THING OVER FROM YOUR LAST CAREER", "section"));
+                var pr = Row(); pr.AddToClassList("wrap");
+                pr.Add(Toggle("None", _perk == "", () => { _perk = ""; ShowNewCareer(); }));
+                for (int i = 0; i < Legacy.PerkIds.Length; i++) { var id = Legacy.PerkIds[i]; var t = Toggle(Legacy.PerkNames[i], _perk == id, () => { _perk = id; ShowNewCareer(); }); t.tooltip = Legacy.PerkBlurbs[i]; pr.Add(t); }
+                m.Add(pr);
+                if (_perk != "") m.Add(Lbl(Legacy.PerkBlurbs[System.Array.IndexOf(Legacy.PerkIds, _perk)], "hint"));
+            }
             void Start(int diff)
             {
                 _run.NewCareer(diff);
+                if (_perk != "") { Legacy.ApplyPerk(G, _perk); _perk = ""; }
                 G.Rename(field.value);
                 _run.Save();
             }
@@ -452,6 +464,7 @@ namespace Loab.Game
                     if (err != null) { Flash(err); return; }
                     _run.Audio.Play("click");
                     if (ceremony) { ShowCeremony(); return; } // the Bar of the Year night (stretch goal S7)
+                    if (G.Phase == Phase.GameOver) { _run.Save(); ShowGameOver(); return; } // sold up (the buy-out offer)
                     CloseOverlay();
                     Tip("card");
                     MarkDirty();
@@ -550,9 +563,62 @@ namespace Loab.Game
             m.Add(no);
         }
 
+        // ---- Retiring and the Hall of Fame (long game) ----
+        string _perk = "";
+        [System.Serializable] sealed class HofEntry { public string bar, date, how; public int score, nights, trophies; }
+        [System.Serializable] sealed class HofList { public System.Collections.Generic.List<HofEntry> list = new System.Collections.Generic.List<HofEntry>(); }
+
+        System.Collections.Generic.List<HofEntry> HallOfFame()
+        {
+            try { var l = JsonUtility.FromJson<HofList>(PlayerPrefs.GetString("loab_hof", "")); if (l?.list != null) return l.list; } catch { }
+            return new System.Collections.Generic.List<HofEntry>();
+        }
+
+        void AddToHallOfFame(GameState s, int score)
+        {
+            if (s.GetFlag("hof_added") > 0) return;
+            s.SetFlag("hof_added", 1);
+            var l = new HofList { list = HallOfFame() };
+            l.list.Add(new HofEntry { bar = s.barName, date = System.DateTime.Now.ToString("d MMM yyyy"), how = s.GetFlag("buyout") > 0 ? $"sold for £{s.GetFlag("buyout"):#,0}" : "retired", score = score, nights = s.stats.nights, trophies = s.trophies.Count });
+            l.list.Sort((a, b) => b.score.CompareTo(a.score));
+            if (l.list.Count > 10) l.list.RemoveRange(10, l.list.Count - 10);
+            PlayerPrefs.SetString("loab_hof", JsonUtility.ToJson(l)); PlayerPrefs.Save();
+        }
+
+        void ShowRetirement()
+        {
+            var s = G.S;
+            int score = s.GetFlag("retire_score") > 0 ? s.GetFlag("retire_score") : Legacy.Score(s);
+            AddToHallOfFame(s, score);
+            var st = s.stats;
+            var m = Modal(s.GetFlag("buyout") > 0 ? "Sold!" : "Time to hang up the bar towel",
+                $"After {st.nights:#,0} nights, {s.barName} " + (s.GetFlag("buyout") > 0 ? $"belongs to a brewery now, and £{s.GetFlag("buyout"):#,0} belongs to you." : "is in someone else's hands.")
+                + $" You served {st.customers:#,0} customers, made {Money(st.profit)} profit, won {s.trophies.Count} trophies and left with a reputation of {s.reputation:0}.");
+            var big = Lbl($"CAREER SCORE: {score:#,0}", "big-num"); big.style.fontSize = 26; big.AddToClassList("good-text");
+            m.Add(big);
+            m.Add(Lbl("HALL OF FAME", "section"));
+            int rank = 1;
+            foreach (var e in HallOfFame())
+            {
+                bool me = e.bar == s.barName && e.score == score;
+                m.Add(Row(Lbl($"{rank++}.", "card-sub"), Lbl($"{e.bar}  ({e.how}, {e.nights} nights, {e.trophies} trophies, {e.date})", me ? "card-title" : "body"), Spacer(), Lbl($"{e.score:#,0}", me ? "card-title" : "body")));
+            }
+            m.Add(Btn("Start a new career, with a legacy", () => { _run.DeleteSave(); ShowNewCareer(); }, "btn-primary", "option"));
+            m.Add(Btn("Back to title", () => { _run.DeleteSave(); ShowTitle(); }, "option"));
+        }
+
+        void ConfirmRetire()
+        {
+            var m = Modal("Retire?", $"Hand over the keys to {G.S.barName} and end this career. You'll get a career score for the Hall of Fame, and your next career can carry one thing over.");
+            m.Add(Lbl($"Your score if you retire now: {Legacy.Score(G.S):#,0}", "card-title"));
+            m.Add(Btn("Retire", () => { Legacy.Retire(G, 0); _run.Save(); ShowGameOver(); }, "btn-primary", "option"));
+            m.Add(Btn("Not yet", () => CloseOverlay(), "option"));
+        }
+
         public void ShowGameOver()
         {
             var s = G.S;
+            if (s.retired) { ShowRetirement(); return; }
             var m = Modal("Last orders", $"{s.barName} has closed its doors after {s.day + 1} nights. You served {s.history.Sum(h => h.customers):#,0} customers and earned {s.reviewCount} reviews along the way. Every great landlord has a failed bar somewhere in their past.");
             m.Add(Btn("Start a new career", () => { _run.DeleteSave(); ShowNewCareer(); }, "btn-primary", "option"));
             m.Add(Btn("Back to title", () => { _run.DeleteSave(); ShowTitle(); }, "option"));

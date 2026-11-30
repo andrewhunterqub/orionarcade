@@ -197,6 +197,19 @@ namespace Loab.Sim
                     Opt("Candlelit opening", "Open an hour late by candlelight. Couples love it; everyone else is confused.", g => { g.S.SetFlag("late_open", g.S.day + 1); g.S.awareness[(int)Seg.Couples] += 0.03f; }),
                 },
             });
+            // ---- The buy-out offer (long game): sell up and retire, or carry on ----
+            Cards.Add(new CardDef
+            {
+                Id = "buyout", Title = "An offer for the bar", Art = "phone", Weight = 1.2f,
+                Format = g => $"A big brewery wants {g.S.barName}. Their offer: £{Legacy.BuyoutOffer(g.S):#,0}, cash, and they keep the name. Sell up and retire, or keep going?",
+                When = s => s.mode == 0 && s.stats.nights >= 112 && s.reputation >= 60 && s.day - s.GetFlag("buyout_last") > 56,
+                Options =
+                {
+                    Opt("Not for sale", "The regulars hear you turned it down. They'll stand you a pint.", g => { g.S.SetFlag("buyout_last", g.S.day); g.S.reputation = Math.Min(100, g.S.reputation + 1); }),
+                    Opt("Sell up and retire", "The career ends here, with the money in your pocket and a score for the Hall of Fame.", g => { g.S.SetFlag("buyout_last", g.S.day); Legacy.Retire(g, Legacy.BuyoutOffer(g.S)); }),
+                },
+            });
+
             // ---- The yearly City Bar Awards (long game) ----
             Cards.Add(new CardDef
             {

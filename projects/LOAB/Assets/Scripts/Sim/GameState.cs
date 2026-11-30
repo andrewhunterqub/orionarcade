@@ -186,6 +186,8 @@ namespace Loab.Sim
         // Maggie's weekly challenges (after the career acts): this week's id, when it started, its target and the streak.
         public string weekly = "";
         public List<string> trophies = new List<string>(); // the trophy cabinet (long game)
+        public bool retired;                   // the career ended by retiring or selling up (long game)
+        public string legacyPerk = "";         // the perk this career started with
         public int weeklyStart, weeklyTarget, weeklyStreak;            // today's special (F6): a hot dish on the menu, "" = none
         public bool kitchen, rooftop, brewery; // late-game prestige builds (owner decision D7, option a)
         public bool lateLicence, functionRoom, rooms; // more prestige builds (owner follow-up 1a)

@@ -68,6 +68,7 @@ public static class Tests
         Test("daily challenge: same night for everyone, one night, a score (E8)", Daily);
         Test("living neighbourhood: shops change, the street drifts, crowds and rent follow (E4)", Street);
         Test("shared bars: a bar survives sharing, rebuilds exactly, and junk is refused (E9)", SharedBars);
+        Test("retire and legacy: a career score, the buy-out offer, perks for the next career", RetireLegacy);
         Test("City Bar Awards: once a year after the career, five categories, prizes and the report", CityAwards);
         Test("trophy cabinet: earned during a career, once each, kept through saves and a second bar", TrophyCabinet);
         Test("weekly challenges after the career acts: a new one each Monday, progress, payout and streak", Weekly);
@@ -1341,5 +1342,36 @@ public static class Tests
         g.S.day += 112;
         Assert(Loab.Sim.Awards.CardDue(g.S), "and again next year");
         Assert(Director.Cards.Exists(c => c.Id == "city_awards"), "there's a card for it");
+    }
+
+    static void RetireLegacy()
+    {
+        var g = Game.NewCareer(121, 1);
+        for (int d = 0; d < 30; d++) PlayDay(g, true);
+        int score = Legacy.Score(g.S);
+        Assert(score > 0, "a career has a score");
+        g.S.cash += 50000;
+        Assert(Legacy.Score(g.S) > score, "more money, more score");
+        int offer = Legacy.BuyoutOffer(g.S);
+        Assert(offer >= 40000, "a serious offer");
+        float cash = g.S.cash;
+        int final = Legacy.Retire(g, offer);
+        Assert(g.S.retired && g.Phase == Phase.GameOver && g.S.cash >= cash + offer && final == g.S.GetFlag("retire_score"), "selling up ends the career with the money and a score");
+        var copy = new Game(JsonSerializer.Deserialize<GameState>(JsonSerializer.Serialize(g.S, Json), Json));
+        Assert(copy.Phase == Phase.GameOver && copy.S.retired, "a retired career reloads as retired");
+        Assert(Director.Cards.Exists(c => c.Id == "buyout"), "the offer card exists");
+        // Perks for the next career.
+        foreach (var perk in Legacy.PerkIds)
+        {
+            var n = Game.NewCareer(122, 1); float rep = n.S.reputation, c0 = n.S.cash; int staff = n.S.staff.Count, sigs = n.S.signatures.Count;
+            Legacy.ApplyPerk(n, perk);
+            Assert(n.S.legacyPerk == perk, "perk recorded");
+            Assert(perk != "name" || n.S.reputation > rep, "known name");
+            Assert(perk != "savings" || n.S.cash == c0 + 3000, "savings");
+            Assert(perk != "recipe" || (n.S.signatures.Count == sigs + 1 && n.S.Menu(n.S.signatures[0]).onMenu), "recipe");
+            Assert(perk != "bartender" || n.S.staff.Count == staff + 1, "bartender");
+            PlayDay(n, true);
+            Check(n);
+        }
     }
 }

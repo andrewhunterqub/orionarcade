@@ -1025,6 +1025,12 @@ namespace Loab.Game
             // The trophy cabinet (long game).
             if (s.mode == 0)
             {
+                if (s.stats.nights >= Legacy.RetireAfterNights)
+                {
+                    var rb = Btn($"Retire (career score now {Legacy.Score(s):#,0})", () => ConfirmRetire(), "btn-small");
+                    rb.tooltip = "End this career on your own terms: a score for the Hall of Fame, and a legacy perk for the next one.";
+                    p.Add(rb);
+                }
                 p.Add(Lbl($"TROPHY CABINET ({s.trophies.Count}/{Trophies.All.Count})", "section"));
                 var cab = Row(); cab.AddToClassList("wrap");
                 foreach (var t in Trophies.All)

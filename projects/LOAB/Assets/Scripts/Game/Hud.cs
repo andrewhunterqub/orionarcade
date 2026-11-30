@@ -395,7 +395,7 @@ namespace Loab.Game
             CloseOverlay();
             SetMode();
             MarkDirty();
-            if (G.Phase == Phase.GameOver || G.S.bankrupt) { G.Phase = Phase.GameOver; ShowGameOver(); }
+            if (G.Phase == Phase.GameOver || G.S.bankrupt || G.S.retired) { G.Phase = Phase.GameOver; ShowGameOver(); }
             else if (G.S.pendingCard != null) ShowCard();
             if (G.S.day == 0) Tip("prep");
             else if (G.S.day == 1) Tip("vibe");
