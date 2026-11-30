@@ -92,6 +92,88 @@ namespace Loab.Game
         public static bool WalkDetail = true;
         bool _walkLit; ShadowResolution _shRes; float _shDist; int _shCasc, _pxLights;
 
+        // ---- Wear decals (owner idea, Monday): multiply quads for dirt, stains, cracks, scuffs and rings ----
+        Transform _decalRoot;
+        static MaterialPropertyBlock _decalMpb;
+
+        void Decal(Decals.Kind k, Vector3 pos, Quaternion rot, Vector2 size, float strength, Vector2? tiling = null)
+        {
+            var mat = Decals.Mat(k);
+            if (mat == null || strength <= 0.02f) return;
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(q.GetComponent<Collider>());
+            q.name = "Decal_" + k;
+            q.transform.SetParent(_decalRoot, false);
+            q.transform.localPosition = pos; q.transform.localRotation = rot; q.transform.localScale = new Vector3(size.x, size.y, 1);
+            var rd = q.GetComponent<Renderer>();
+            rd.sharedMaterial = mat; rd.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rd.receiveShadows = false;
+            if (_decalMpb == null) _decalMpb = new MaterialPropertyBlock();
+            _decalMpb.Clear(); _decalMpb.SetFloat("_Strength", Mathf.Clamp01(strength));
+            if (tiling.HasValue) _decalMpb.SetVector("_MainTex_ST", new Vector4(tiling.Value.x, tiling.Value.y, 0, 0));
+            rd.SetPropertyBlock(_decalMpb);
+        }
+
+        /// Lays the decals for the bar as it is now: dirtier bars get more, worn tables get rings and scratches.
+        void BuildWearDecals()
+        {
+            if (_decalRoot != null) Destroy(_decalRoot.gameObject);
+            _decalRoot = new GameObject("WearDecals").transform;
+            _decalRoot.SetParent(_roomRoot, false);
+            var s = _g.S;
+            float w = s.gridW, h = s.gridH, grime = Mathf.Clamp01((100f - s.cleanliness) / 70f);
+            var r = new System.Random((int)(s.seed % 100000) + s.day);
+            float Rand() => (float)r.NextDouble();
+            var flat = Quaternion.Euler(90, 0, 0);
+            // Grime along the skirting of every wall, inside: worse in a dirty bar, never quite gone.
+            float gs = 0.25f + 0.55f * grime;
+            Decal(Decals.Kind.Grime, new Vector3((w - 1) / 2f, 0.2f, h - 0.5f - 0.01f), Quaternion.identity, new Vector2(w, 0.4f), gs, new Vector2(w / 2f, 1));
+            Decal(Decals.Kind.Grime, new Vector3(-0.5f + 0.01f, 0.2f, (h - 1) / 2f), Quaternion.Euler(0, 90, 0), new Vector2(h, 0.4f), gs, new Vector2(h / 2f, 1));
+            Decal(Decals.Kind.Grime, new Vector3(w - 0.5f - 0.01f, 0.2f, (h - 1) / 2f), Quaternion.Euler(0, -90, 0), new Vector2(h, 0.4f), gs, new Vector2(h / 2f, 1));
+            Decal(Decals.Kind.Grime, new Vector3((w - 1) / 2f, 0.2f, -0.5f + 0.01f), Quaternion.Euler(0, 180, 0), new Vector2(w, 0.4f), gs, new Vector2(w / 2f, 1));
+            // Sticky stains on the floor: by the bar counters and the tables, more when it's grubby.
+            var spots = new List<Vector3>();
+            foreach (var it in s.items)
+            {
+                var d = Content.Item(it.id);
+                if (d == null) continue;
+                if (d.Fn == ItemFn.BarCounter || d.Fn == ItemFn.Seat) spots.Add(ItemCentre(it));
+            }
+            int stains = Mathf.RoundToInt(2 + grime * 14);
+            for (int i = 0; i < stains && spots.Count > 0; i++)
+            {
+                var c = spots[r.Next(spots.Count)] + new Vector3(Rand() * 2.4f - 1.2f, 0, Rand() * 2.4f - 1.2f);
+                if (c.x < -0.3f || c.z < -0.3f || c.x > w - 0.7f || c.z > h - 0.7f) continue;
+                float sz = 0.35f + Rand() * 0.55f;
+                Decal(Decals.Kind.Stain, new Vector3(c.x, 0.004f + i * 0.0004f, c.z), flat * Quaternion.Euler(0, 0, Rand() * 360f), new Vector2(sz, sz), 0.45f + 0.45f * grime);
+            }
+            // Cracks up the plaster and scuffs at knee height: a lived-in room, more so when the furniture's worn.
+            float avgWear = 0; foreach (var it in s.items) avgWear += it.wear; avgWear = s.items.Count > 0 ? avgWear / s.items.Count : 0;
+            int cracks = 1 + Mathf.RoundToInt(avgWear / 30f);
+            for (int i = 0; i < cracks; i++)
+            {
+                float x = 0.5f + Rand() * (w - 2);
+                Decal(Decals.Kind.Crack, new Vector3(x, 1.6f + Rand() * 0.8f, h - 0.5f - 0.012f), Quaternion.Euler(0, 0, Rand() * 40f - 20f), new Vector2(0.7f, 0.9f), 0.7f);
+            }
+            for (int i = 0; i < 3 + Mathf.RoundToInt(grime * 5); i++)
+            {
+                bool left = Rand() < 0.5f; float z = 0.5f + Rand() * (h - 2);
+                Decal(Decals.Kind.Scuff, new Vector3(left ? -0.5f + 0.012f : w - 0.5f - 0.012f, 0.35f + Rand() * 0.5f, z), Quaternion.Euler(0, left ? 90 : -90, 0), new Vector2(0.9f, 0.5f), 0.5f + 0.4f * grime);
+            }
+            // Glass rings and scratches on worn table and bar tops (laid just above the top of the model).
+            foreach (var it in s.items)
+            {
+                if (it.wear < 35 || !_items.TryGetValue(it.uid, out var go) || go == null) continue;
+                var d = Content.Item(it.id);
+                bool top = d.Fn == ItemFn.BarCounter || it.id.Contains("table");
+                if (!top) continue;
+                var rs = go.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) continue;
+                var b = rs[0].bounds; foreach (var rr in rs) if (rr.sharedMaterial != _haloMat) b.Encapsulate(rr.bounds);
+                var local = _roomRoot.InverseTransformPoint(new Vector3(b.center.x, b.max.y + 0.003f, b.center.z));
+                Decal(Decals.Kind.Rings, local, flat, new Vector2(b.size.x * 0.8f, b.size.z * 0.8f), Mathf.Clamp01((it.wear - 30f) / 60f) * 0.9f);
+            }
+        }
+
         readonly Dictionary<Renderer, Material[]> _flatMats = new Dictionary<Renderer, Material[]>();
 
         /// Furniture and the bar get wood, metal, brass and fabric while walking; their flat materials come back after.
@@ -128,12 +210,14 @@ namespace Loab.Game
                 foreach (var l in _practical) if (l != null) { l.shadows = LightShadows.Soft; l.shadowStrength = 0.7f; }
                 _sun.shadowStrength = 0.8f;
                 foreach (var go in _items.Values) DetailItem(go, true);
+                BuildWearDecals();
             }
             else
             {
                 QualitySettings.shadowResolution = _shRes; QualitySettings.shadowDistance = _shDist; QualitySettings.shadowCascades = _shCasc; QualitySettings.pixelLightCount = _pxLights;
                 foreach (var l in _practical) if (l != null) l.shadows = LightShadows.None;
                 foreach (var go in _items.Values) DetailItem(go, false);
+                if (_decalRoot != null) { Destroy(_decalRoot.gameObject); _decalRoot = null; }
                 _flatMats.Clear();
             }
         }
