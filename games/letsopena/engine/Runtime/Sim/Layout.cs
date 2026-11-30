@@ -158,7 +158,8 @@ namespace Orion.LetsOpenA
             {
                 var d = Catalog.Item(it.id);
                 if (d.Walkable) continue;
-                bool needsAccess = d.Fn != ItemFn.Decor && d.Fn != ItemFn.Speaker && d.Fn != ItemFn.Screen && d.Fn != ItemFn.Stage;
+                bool needsAccess = d.Fn != ItemFn.Decor && d.Fn != ItemFn.Speaker && d.Fn != ItemFn.Screen && d.Fn != ItemFn.Stage
+                    && d.Fn != ItemFn.Station && d.Fn != ItemFn.Display; // staff-only: behind the counter
                 if (!needsAccess) continue;
                 var app = Approaches(it);
                 if (!app.Exists(c => reach.Contains(c)))

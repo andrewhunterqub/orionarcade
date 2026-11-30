@@ -13,8 +13,9 @@ namespace Orion.LetsOpenA
     }
 
     /// What a placed item does. Counter = where customers are served (the bar's bar, a café's counter).
-    /// More functions arrive with later games (series task E5: capability tags).
-    public enum ItemFn { Decor, Counter, Seat, Toilet, Games, Stage, Screen, Jukebox, Speaker }
+    /// Station = makes products (a coffee machine, an oven); Display = shows stock to sell (a pastry cabinet).
+    /// New functions go on the end so existing games keep their numbers (series task E5).
+    public enum ItemFn { Decor, Counter, Seat, Toilet, Games, Stage, Screen, Jukebox, Speaker, Station, Display }
 
     public sealed class ItemDef
     {
@@ -35,6 +36,8 @@ namespace Orion.LetsOpenA
             ItemFn.Games => "Games",
             ItemFn.Stage or ItemFn.Speaker or ItemFn.Jukebox => "Stage & Music",
             ItemFn.Screen => "Screens",
+            ItemFn.Station => Catalog.StationCategory,
+            ItemFn.Display => "Displays",
             _ => Glow ? "Lighting" : "Decor",
         };
     }
@@ -97,6 +100,7 @@ namespace Orion.LetsOpenA
 
         /// What the build menu calls the serving counter: "Bar", "Counter", "Reception" ...
         public static string CounterCategory = "Counter";
+        public static string StationCategory = "Equipment";
 
         public static void AddItem(ItemDef d) { Items.Add(d); _items[d.Id] = d; }
         public static ItemDef Item(string id) => id != null && _items.TryGetValue(id, out var d) ? d : null;
