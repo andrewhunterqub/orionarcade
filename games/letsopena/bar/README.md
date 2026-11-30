@@ -62,16 +62,16 @@ Tools/UnityCheck/      Fast compile check of all runtime scripts against Unity r
 
 ```sh
 # Tests: determinism, save round trip, invariants, scenario smoke tests (also run in CI)
-dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test
+dotnet run -c Release --project games/letsopena/bar/Tools/SimRunner -- test
 
 # Balance: simulate 28 nights with a scripted player and print nightly numbers
-dotnet run --project projects/LOAB/Tools/SimRunner -- 28 42 sensible
+dotnet run --project games/letsopena/bar/Tools/SimRunner -- 28 42 sensible
 
 # Compile-check the Unity scripts in seconds (no editor)
-dotnet build projects/LOAB/Tools/UnityCheck
+dotnet build games/letsopena/bar/Tools/UnityCheck
 
 # Full WebGL build into site/games/loab, then update the arcade manifest
-projects/LOAB/build.sh
+games/letsopena/bar/build.sh
 ```
 
 Requires Unity 6000.2.9f1 with the WebGL module. The build uses gzip with decompression fallback so it works on

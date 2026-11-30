@@ -1,0 +1,7 @@
+{
+  "name": "com.orion.letsopena.engine",
+  "version": "0.1.0",
+  "displayName": "Let's Open A... engine",
+  "description": "The shared engine for the Let's Open A... series: building, staff, visitors, the daily loop, money, reputation, progression, the 3D view and the UI shell. Each game supplies a pack of content and rules.",
+  "unity": "6000.2"
+}

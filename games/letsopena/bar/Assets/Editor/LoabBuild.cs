@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// Command-line build for LOAB.
-///   Unity.exe -batchmode -quit -projectPath projects/LOAB -executeMethod LoabBuild.BuildWebGL -logFile build.log
+///   Unity.exe -batchmode -quit -projectPath games/letsopena/bar -executeMethod LoabBuild.BuildWebGL -logFile build.log
 /// Output goes to site/games/loab (relative to the repo root).
 /// </summary>
 public static class LoabBuild
@@ -15,7 +15,7 @@ public static class LoabBuild
     const string ScenePath = "Assets/Scenes/Main.unity";
     const string LitMat = "Assets/Resources/Materials/Lit.mat";
     const string GlowMat = "Assets/Resources/Materials/Glow.mat";
-    const string OutDir = "../../site/games/loab";
+    const string OutDir = "../../../site/games/loab"; // games/letsopena/bar -> repo root
 
     [MenuItem("LOAB/Setup Assets")]
     public static void Setup()

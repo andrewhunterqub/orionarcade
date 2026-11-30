@@ -1,6 +1,6 @@
 # The "Let's Open A…" series: design document
 
-**Status:** draft for owner review, 30 Nov 2026
+**Status:** agreed with the owner, 30 Nov 2026 (decisions in section 9). Engine work has started: E1 done.
 **Scope:** six standalone management games built on one engine taken out of *Let's Open A Bar!* (LOAB): **café, restaurant, bakery, hotel, gym, grocer**. Each game is its own listing on arcade.oriondesign.xyz with its own title screen, saves and leaderboards.
 **Not in scope yet:** "It takes a Village" (the shared multiplayer town). This plan is shaped so that it stays possible later; see section 8.
 
@@ -36,17 +36,22 @@ LOAB is about 16,900 lines of C#, in two layers:
 ### 3.1 Shape
 
 ```
-engine/Orion.Premises/           Unity package, shared by every game (local "file:" reference)
-  Runtime/Sim/                   No Unity: the rules engine (also compiled by each game's SimRunner)
-  Runtime/View/                  Unity: world view, model kit, camera, detail, decals, sound
-  Runtime/UI/                    Unity: HUD shell, title, career, sandbox, scenarios, daily, cards, tabs
-  Tests/                         Engine tests that don't depend on any one game
-games/<slug>/                    One small Unity project per game (LOAB stays at projects/LOAB)
-  Assets/Pack/Sim/               The game's rules: visit flow, signature systems, content, career, cards
-  Assets/Pack/View/              The game's models and street front
-  Tools/SimRunner                Tests, balance and soaks for this game (engine + pack)
+games/letsopena/
+  engine/                        Unity package com.orion.letsopena.engine, shared by every game (local "file:" reference)
+    Runtime/Sim/                 No Unity: the rules engine (also compiled by each game's SimRunner)
+    Runtime/View/                Unity: world view, model kit, camera, detail, decals, sound
+    Runtime/UI/                  Unity: HUD shell, title, career, sandbox, scenarios, daily, cards, tabs
+    Tests/                       Engine tests that don't depend on any one game
+  bar/                           Let's Open A Bar! (moved here from projects/LOAB; still serves at /games/loab)
+  cafe/ restaurant/ bakery/ grocer/ gym/ hotel/
+                                 One small Unity project per game
+    Assets/Pack/Sim/             The game's rules: visit flow, signature systems, content, career, cards
+    Assets/Pack/View/            The game's models and street front
+    Tools/SimRunner              Tests, balance and soaks for this game (engine + pack)
 site/games/<slug>/               Each WebGL build, plus its entry in site/games/games.json
 ```
+
+The bar keeps its arcade slug `loab` and its save keys, so nobody's saves, leaderboard entries or links break.
 
 **Why separate small projects instead of one big project with a switch:** each build ships only its own content, each game can be released on its own, and a broken café can't block a LOAB release. The cost is a Unity build per game in CI, which is handled by only rebuilding what changed (task E15).
 
@@ -71,7 +76,7 @@ site/games/<slug>/               Each WebGL build, plus its entry in site/games/
 
 ## 4. The games
 
-Working titles keep the series name. The owner should confirm them (section 9).
+Titles are confirmed: every game is "Let's Open A …!". The grocer is "Let's Open A Shop!" (open to change).
 
 | Order | Slug | Working title | Why this position |
 |---|---|---|---|
@@ -149,18 +154,29 @@ Working titles keep the series name. The owner should confirm them (section 9).
 - The same approach as LOAB: models built in code (`ModelFactory` style) using the shared model kit; detailed textures and wear decals in first person; sound generated in code.
 - Each game also needs: a **theme colour set and logo**, a **street front** (shopfront, sign styles, A-board), **about 30–45 item models**, **staff and customer variants** (uniforms, kit), an **arcade thumbnail** (1280×720, from an in-game shot), and **ambient sound** (coffee machine hiss, oven timer, gym music, hotel lobby).
 
-## 5. What "done" means for each game
+## 5. Releasing
 
-A game can be listed in the arcade when:
+**Owner decision: every game goes into the arcade as soon as it is even remotely playable,** tagged **early access**, and improves in public.
+
+**Early access (listed as soon as this is true):**
+- It loads in the browser, on desktop and phone, without errors.
+- You can build, open for the day and see a day summary, and the money moves sensibly.
+- It has its own save keys (it can't read or overwrite another game's saves).
+- It has an arcade entry with the `early-access` tag, a thumbnail (even a rough in-game shot) and controls text.
+- Every LOAB check still passes.
+
+**Full release (the early-access tag comes off) when:**
 - A full year of the career can be played from start to finish, with at least 3 acts and a final goal.
 - Sandbox, at least 3 scenarios and the daily challenge all work.
 - Its SimRunner has its own tests, and `balance` passes at least 16 of its own bands; year-long soaks pass on all three difficulties.
 - The phone layout, first-person walkabout and accessibility settings all work.
 - It has its own save keys and leaderboards (it can't read or overwrite another game's saves).
-- Its arcade entry, thumbnail and controls text are in `games.json`.
+- Its arcade entry has a proper thumbnail and controls text.
 - Every LOAB check still passes.
 
 ## 6. Tasks
+
+Each game also gets an **early-access listing** as soon as it has a playable day (the café after C3, the restaurant after R3, the bakery after B3, the grocer after G3, the gym after Y2, the hotel after H3). Its final task removes the early-access tag.
 
 **Sizes:** **S** is about one working session, **M** two or three, **L** a week or more of sessions.
 **Gate after every engine task (E):** LOAB tests 69/69, balance at least 17/18, year-long soaks on Relaxed/Standard/Hardcore, the UnityCheck compile clean, and a visual QA pass that matches the current live build.
@@ -169,7 +185,7 @@ A game can be listed in the arcade when:
 
 | ID | Task | Size | Depends on | Done when |
 |---|---|---|---|---|
-| E1 | Create `engine/Orion.Premises` as a local Unity package (`Runtime/Sim`, `Runtime/View`, `Runtime/UI`, assembly definitions). LOAB references it by a `file:` path. SimRunner and UnityCheck compile engine and game sources together | S | none | LOAB builds in CI from the package with nothing moved yet |
+| E1 ✅ | Move LOAB to `games/letsopena/bar`; create `games/letsopena/engine` as a local Unity package (`Runtime/Sim`, `Runtime/View`, `Runtime/UI`, one assembly definition). The bar references it by a `file:` path. SimRunner and UnityCheck compile engine and game sources together; CI paths updated | S | none | LOAB builds in CI from the package with nothing moved yet |
 | E2 | Move the clearly generic files unchanged: `Rng`, `Calendar`, `Layout`, `SaveMigration` framework, `Frontage`, `CameraRig`, `SurfaceDetail`, `Decals`, `TiltShift`, `Sfx` engine | S | E1 | The gate passes; no behaviour changes |
 | E3 | Add the `GamePack` interface and `BarPack`. Everything that reads `Content.*` goes through the pack | M | E2 | LOAB runs entirely through `BarPack` |
 | E4 | Replace `Roles` with `RoleDef` (name, wage band, tasks, when they work, uniform). Old saves map role numbers to ids | M | E3 | Old LOAB saves load; staff behave the same |
@@ -191,7 +207,8 @@ A game can be listed in the arcade when:
 
 | ID | Task | Size | Depends on |
 |---|---|---|---|
-| C1 | `CafePack` set-up: title, theme colours, logo, mentor, street front, save keys, arcade entry (not listed yet) | S | E16 |
+| C1 | `CafePack` set-up: title, theme colours, logo, mentor, street front, save keys, arcade entry | S | E16 |
+| C1a | **Early access listing:** as soon as C3 gives a playable day, list it in the arcade tagged `early-access` | S | C3 |
 | C2 | Products, suppliers (roasters), roles, segments, items (data) | M | C1 |
 | C3 | Café visit flow: takeaway vs sit-in; a three-part day | M | C2, E9 |
 | C4 | Signature system: how long people stay vs tables turning over, laptop policies, sockets and Wi-Fi | M | C3 |
@@ -273,7 +290,7 @@ A game can be listed in the arcade when:
 | ID | Task | Size |
 |---|---|---|
 | X1 | A **series hub** in the arcade: a "Let's Open A…" collection card linking the games, without merging them | S |
-| X2 | Shared sign-in already works; optionally a **series profile** (trophy count across games, shared Hall of Fame tab). Decide after the café | M |
+| X2 | *Parked (owner: separate for now).* A **series profile** (trophy count across games, shared Hall of Fame tab) | M |
 | X3 | Cross-promotion inside games (for example, the café's mentor mentions the bar down the road), with no gameplay dependency | S |
 | X4 | Keep `DEVELOPMENT_PLAN.md`-style plans and progress logs, one per game | ongoing |
 
@@ -296,11 +313,11 @@ Nothing here builds the Village, but these choices keep it within reach:
 - **Funded services (library, school)** need a non-cash measure of success; `Revenue` (E10) should keep room for one.
 - **Each pack's `SegmentDef`** should describe people in terms that could later become shared townspeople moving between premises.
 
-## 9. Decisions for the owner
+## 9. Owner decisions (30 Nov 2026)
 
-1. **Titles and slugs.** Keep "Let's Open A …!" for all six? ("A Shop" for the grocer, or "A Grocer"?)
-2. **Repo layout.** `games/<slug>/` for new games, with LOAB staying at `projects/LOAB`? Or move everything under one folder?
-3. **Mentors.** A new mentor for each game, or Maggie's network (her friends and family run the other businesses) to tie the series together?
-4. **Series profile (X2).** Cross-game trophies and a shared Hall of Fame, or keep games fully separate?
-5. **Release order.** As in section 4 (café → restaurant → bakery → grocer → gym → hotel), or something else, for example the gym earlier for the January hook?
-6. **When the café is released.** List it in the arcade as an early version after C9, or wait for the restaurant so two launch together?
+1. **Titles:** "Let's Open A …!" for all six.
+2. **Repo layout:** everything under `games/letsopena/` (`bar`, `cafe`, `restaurant`, `bakery`, `grocer`, `gym`, `hotel`, plus the shared `engine`). LOAB has moved there.
+3. **Mentors:** a new mentor for each game.
+4. **Series profile (X2):** keep games separate for now. X2 is parked.
+5. **Release order:** café → restaurant → bakery → grocer → gym → hotel.
+6. **Releasing:** every game goes into the arcade as soon as it's even remotely ready, tagged early access (section 5).

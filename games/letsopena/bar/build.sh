@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build LOAB for WebGL into site/games/loab and refresh the arcade manifest.
-# Usage: projects/LOAB/build.sh            (from anywhere)
-#        UNITY=/path/to/Unity.exe projects/LOAB/build.sh
+# Usage: games/letsopena/bar/build.sh            (from anywhere)
+#        UNITY=/path/to/Unity.exe games/letsopena/bar/build.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="$(cd "$HERE/../.." && pwd)"
+REPO="$(cd "$HERE/../../.." && pwd)"
 UNITY="${UNITY:-C:/Program Files/Unity/Hub/Editor/6000.2.9f1-x86_64/Editor/Unity.exe}"
 LOG="$HERE/Logs/build.log"
 mkdir -p "$HERE/Logs"

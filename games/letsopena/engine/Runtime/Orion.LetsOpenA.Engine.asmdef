@@ -1,0 +1,14 @@
+{
+    "name": "Orion.LetsOpenA.Engine",
+    "rootNamespace": "Orion.LetsOpenA",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -23,7 +23,7 @@ Take LOAB from a strong vertical slice (brief section 15.1, which it already exc
 | Constraint | Consequence | Mitigation |
 |---|---|---|
 | No Unity editor in the cloud container, and no Unity licence | Can't make WebGL builds, or run or see the game | (a) `Tools/SimRunner`: runs the pure-C# simulation headless with dotnet. (b) `Tools/UnityCheck`: compiles **all** runtime scripts against Unity reference assemblies (2021.3 from NuGet), which catches type and API errors. (c) Task E4 adds a GameCI workflow that builds WebGL in GitHub Actions once the owner adds Unity licence secrets. |
-| The live game at `/play.html?game=loab` is a committed build | Source pushed to `main` won't change the live game until someone rebuilds it | The owner runs `projects/LOAB/build.sh` locally, or E4 automates it. Every session's log line says whether the change still needs a build to be seen. |
+| The live game at `/play.html?game=loab` is a committed build | Source pushed to `main` won't change the live game until someone rebuilds it | The owner runs `games/letsopena/bar/build.sh` locally, or E4 automates it. Every session's log line says whether the change still needs a build to be seen. |
 | Visual and feel changes can't be checked by eye | Presentation work is riskier | Keep presentation changes small and consistent with existing `ModelFactory` and `Hud` patterns. Keep simulation-side logic testable. List anything that needs visual QA in [section 8](#8-needs-the-owner). |
 | The reference assemblies are Unity 2021.3, not Unity 6 | Unity 6-only APIs would show up as false errors | Avoid new Unity 6-only APIs where an older one works. If one is needed, put it behind `#if UNITY_6000_0_OR_NEWER` with a fallback. |
 | Pushing straight to `main` | Every push redeploys the arcade | Each push must pass the [quality gate](#6-session-protocol-every-hourly-session). Never commit generated builds or `bin/`/`obj/`. |
@@ -88,15 +88,15 @@ Sizes: S (under 1 session), M (1–2 sessions), L (3 or more sessions).
 
 ### E: Engineering foundation (P0)
 
-- [x] **E1 · Commit the tool project files (S).** `*.csproj` is gitignored. Add exceptions in `projects/LOAB/.gitignore` for `Tools/*/*.csproj`, commit `SimRunner.csproj` and `UnityCheck.csproj`, and update the README commands.
-  *Done when:* a fresh clone runs `dotnet run --project projects/LOAB/Tools/SimRunner` and `dotnet build projects/LOAB/Tools/UnityCheck`.
+- [x] **E1 · Commit the tool project files (S).** `*.csproj` is gitignored. Add exceptions in `games/letsopena/bar/.gitignore` for `Tools/*/*.csproj`, commit `SimRunner.csproj` and `UnityCheck.csproj`, and update the README commands.
+  *Done when:* a fresh clone runs `dotnet run --project games/letsopena/bar/Tools/SimRunner` and `dotnet build games/letsopena/bar/Tools/UnityCheck`.
 - [x] **E2 · Automated simulation tests (M).** Add a `test` mode to SimRunner (no new dependencies), exiting non-zero on failure:
   - Determinism: same seed, same 14-night result, bit for bit.
   - Save round trip: serialise `GameState` with `System.Text.Json`, set to include fields as JsonUtility does, reload it, and check the simulation continues identically.
   - Invariants every night: cash finite, no negative stock, reachability holds, no agent stuck past closing, rating within 1–5, reputation within 0–100.
   - Smoke-test every scenario and every difficulty for 28 nights, with no exceptions.
   - Balance bands (T1), which start as warnings and become failures once B1–B4 are fixed.
-- [x] **E3 · CI workflow `loab-ci.yml` (S).** On every push or pull request touching `projects/LOAB/**`: set up .NET 8, run SimRunner `test`, and build UnityCheck.
+- [x] **E3 · CI workflow `loab-ci.yml` (S).** On every push or pull request touching `games/letsopena/bar/**`: set up .NET 8, run SimRunner `test`, and build UnityCheck.
   *Done when:* it's green on `main`.
 - [x] **E4 · Automatic WebGL builds in CI (M, needs the owner).** Add a GameCI (`game-ci/unity-builder`) workflow. It runs when the owner adds the `UNITY_LICENSE` (or `UNITY_EMAIL` and `UNITY_PASSWORD`) secrets; without them it skips with a clear message. It builds WebGL with the same settings as `LoabBuild.cs`, then commits the output to `site/games/loab/Build`. The commit uses `[skip loab-build]` so it doesn't trigger itself. Then it runs `npm run add-game -- loab`.
   *Done when:* the YAML lints and skips cleanly without secrets. A real build can only be confirmed after the owner adds the secrets.
@@ -333,8 +333,8 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 3. **Read** this plan, the progress log and the last commit messages. Pick the **first unchecked task** in schedule order. If the previous session left a task half done, finish that first.
 4. **Work** in small, coherent commits. Keep the simulation and presentation separate: game logic goes in `Assets/Scripts/Sim` (no `UnityEngine`); visuals and UI go in `Assets/Scripts/Game`.
 5. **Quality gate** before every push:
-   - `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test` passes. Before E2 exists, run a 28-night sim on 3 seeds with no exceptions instead.
-   - `dotnet build projects/LOAB/Tools/UnityCheck` reports 0 errors.
+   - `dotnet run -c Release --project games/letsopena/bar/Tools/SimRunner -- test` passes. Before E2 exists, run a 28-night sim on 3 seeds with no exceptions instead.
+   - `dotnet build games/letsopena/bar/Tools/UnityCheck` reports 0 errors.
    - `npm run check` passes.
    - For balance work, run the balance report and paste the key numbers into the log. **Use 10 seeds (`balance 84 10`) before tuning anything**: with 5 seeds a single run moves a band by 20 points, and random-draw changes from new content can look like regressions.
 6. **Push** to `main`. If the push is rejected, run `git pull --no-rebase`, rerun the gate, then push again.
@@ -359,7 +359,7 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 
 ## 8. Needs the owner
 
-- **To see the changes in the live game:** nothing to do. `.github/workflows/loab-build.yml` rebuilds WebGL in CI whenever `projects/LOAB/Assets`, `Packages` or `ProjectSettings` change on `main`, commits the build and redeploys the arcade. The owner added the Unity licence secrets on 27 Nov. `projects/LOAB/build.sh` still works for local builds.
+- **To see the changes in the live game:** nothing to do. `.github/workflows/loab-build.yml` rebuilds WebGL in CI whenever `games/letsopena/bar/Assets`, `Packages` or `ProjectSettings` change on `main`, commits the build and redeploys the arcade. The owner added the Unity licence secrets on 27 Nov. `games/letsopena/bar/build.sh` still works for local builds.
 - **Visual QA on Monday:** any task marked "needs visual QA" in the log.
 - **Design decisions made autonomously** (to be confirmed by the owner) are recorded in the log with the reasoning, for example how Open Question 4 was resolved as tap commands.
 
@@ -388,7 +388,7 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 
 Not built, if you want more: a pub group (several bars and managers), leagues and fixtures, staff careers and a cellar bar (Phase 9 options 4, 5, 6 and 10). Playtime is estimated at 10–12 hours for an average player's first year (see Known limits).
 
-**Where to play:** https://arcade.oriondesign.xyz/play.html?game=loab. Every push to `main` that touches `projects/LOAB/Assets`, `Packages` or `ProjectSettings` is built for WebGL in CI (`.github/workflows/loab-build.yml`, about 8 minutes), committed to `site/games/loab` and deployed.
+**Where to play:** https://arcade.oriondesign.xyz/play.html?game=loab. Every push to `main` that touches `games/letsopena/bar/Assets`, `Packages` or `ProjectSettings` is built for WebGL in CI (`.github/workflows/loab-build.yml`, about 8 minutes), committed to `site/games/loab` and deployed.
 
 ### What shipped this weekend (high level)
 - **Core game:** an 8-crowd simulation, 7 themes, 86 items, 47 drinks plus a Cocktail Lab with 48 hidden signatures, events (quiz, comedy, open mic, live music, karaoke, the big match), a staff rota and door security, a 16-night calendar of special nights, 31 morning cards, weather and seasons, and the Act 1–4 career ending in Bar of the Year.
@@ -404,12 +404,12 @@ Not built, if you want more: a pub group (several bars and managers), leagues an
 - **Robustness:** save migration (old saves load), saves about 85–88 KB after a full year (well under the 900 KB cloud limit), career stats that outlive the 42-night history.
 
 ### How it's verified
-- `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test`: **69 tests**.
+- `dotnet run -c Release --project games/letsopena/bar/Tools/SimRunner -- test`: **69 tests**.
 - `... -- balance` (84 nights, 10 seeds by default): **17/18 bands** on Sunday afternoon. Still out: top complaint share 63% (busy-night crushes; target under 60%). The week-12 Standard cash ceiling was raised to £40k on Sunday (owner to review).
 - `... -- soak 52 5 [difficulty]`: a year-long career on 5 seeds, with invariants checked every night, a second bar, prestige builds and save size. OK on Relaxed, Standard and Hardcore.
 - `... -- foodcal [seeds]`: the kitchen week by week for a sensible Standard bar (covers, prep, food takings and costs, waste, chef wages, net, plate quality, cold plates, slow-food complaints).
 - `... -- venue2 10`: second-bar districts (spread 1.30×). `... -- scencal <id>`: scenario calibration.
-- `dotnet build projects/LOAB/Tools/UnityCheck`: compiles the game scripts against the Unity API (0 errors).
+- `dotnet build games/letsopena/bar/Tools/UnityCheck`: compiles the game scripts against the Unity API (0 errors).
 - **Visual QA URLs** (append to the play URL): `&quality=high` (pin full quality on slow machines), `&qa=late` (week 20, reputation 88, £50k, half the furniture worn), `&qa=winter`, `&qa=prestige` (summer, beer garden and all 6 prestige builds), `&qa=awards` (the ceremony, won), `&qa=rush` (rush hour offered as soon as anyone queues), `&qa=pride` (a city week with bunting), `&qa=snow` (winter rain as snow), `&qa=custom` (paint, zones and frontage on show), `&qa=crisis-inspector`, `-flood`, `-power` or `-keg` (that crisis an hour into every night), `&qa=pint` and `&qa=shake` (the rush-hour pour and shake), `&qa=street` (the neighbourhood, up and coming), `&qa=food` (a galley, a chef, a runner and six dishes), `&qa=veteran` (a finished career: weekly challenge, trophies, Retire). **Turn the `qa=` links off before a wider launch:** set `GameRunner.QaHooksEnabled = false`.
 
 ### Owner action needed: publish the new Firestore rules
@@ -443,7 +443,7 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 | Fri 27 Nov 16:40 | E1 | Committed `SimRunner.csproj` (net8.0, compiles `Assets/Scripts/Sim`) and `UnityCheck.csproj` (netstandard2.1 against `UnityEngine.Modules` 2021.3.33); `.gitignore` exception for `Tools/*/*.csproj` | Both build from a clean checkout; UnityCheck catches a planted type error | No |
 | Fri 27 Nov 16:45 | E2 | `SimRunner -- test`: 17 tests covering determinism, save round trip (System.Text.Json with fields, like JsonUtility), per-night invariants on 3 difficulties × 3 seeds, idle player, every scenario, sandbox, and fuzzed service actions | 17/17 pass in about 11 s | No |
 | Fri 27 Nov 16:45 | Bug fix | **The round-trip test found a real bug:** `Game.LastNight` wasn't restored on load, so a reloaded game made different decisions and the report and tips lost the previous night. It's now restored from `history` in the `Game` constructor. | Round trip now identical over 7 nights | Yes (fix is in the sim; the live game needs a rebuild) |
-| Fri 27 Nov 16:45 | E3 | `.github/workflows/loab-ci.yml` runs the sim tests and UnityCheck on pushes and pull requests touching `projects/LOAB` | Runs locally; check CI on `main` next session | No |
+| Fri 27 Nov 16:45 | E3 | `.github/workflows/loab-ci.yml` runs the sim tests and UnityCheck on pushes and pull requests touching `games/letsopena/bar` | Runs locally; check CI on `main` next session | No |
 | Fri 27 Nov 16:45 | Note | Several plan items already exist in part: owner behind the bar, happy hour now, emergency delivery, `ParLevel`, `Train` and `DeepClean`. L1, L2, T4 and S4 should **extend** these, not rebuild them. | n/a | n/a |
 | Fri 27 Nov 16:29 | E4 | Added `.github/workflows/loab-build.yml`. It uses GameCI `unity-builder@v4` with the `unityci/editor:6000.2.9f1-webgl` image and runs `LoabBuild.BuildWebGL`. It checks for the four build files, commits them to `main` as `github-actions[bot]`, then dispatches `deploy.yml`, because pushes made with GITHUB_TOKEN don't trigger workflows. It only runs when Unity project files change; a newer push cancels an older build. | First CI run follows this push | Builds automatically from now on |
 | Fri 27 Nov 16:45 | E4 verified | The first CI build succeeded in about 11 minutes. The bot committed `97109e1`, the arcade redeployed, and the live game loads with no console errors (Playwright screenshot of the title screen). Added step 6b, visual checks against the live build. | Live smoke test | Done automatically |
@@ -586,3 +586,4 @@ Recorded in section 8. D1, D5, D7 and D9 were chosen on Saturday and implemented
 | Mon 30 Nov 08:00 | **Handover** | Section 9 finalised with a "Start here" list: publish `firestore.rules`; review Sunday's decisions; set `QaHooksEnabled = false` before a wider launch; what's not built. Autonomous sessions end here; both scheduled tasks deleted. Final state: 69 tests, balance 17/18 (top complaint 63%, a known near-miss), soaks OK on all three difficulties, UnityCheck 0 errors. | Full suite (05:00) | No |
 | Mon 30 Nov 13:34 | Test: first-person quality (owner request) | `Game/SurfaceDetail.cs`: while walking, floors and walls get detail textures generated in code (256², mipmapped, 8× anisotropic): boards with grain and staggered seams, herringbone parquet, tiles with grout (one per square), terrazzo, stone flags, carpet, brick and mortar, panelling, damask, plaster; greyscale, tinted by each finish's colour, with fitting smoothness. `WorldView.SetWalkQuality`: shadow resolution very high, distance 30, 2 cascades, 8 per-pixel lights, the bar's lamps cast soft shadows; restored on leaving; skipped if auto-quality has dropped a tier. `?qa=flat` walks without it, for comparison. Also: no hover hints while walking. **Checked live** with `?qa=custom` against `?qa=flat`: a clear step up (boards, grout, damask, plaster) at the same view. A push with a compile error (a comment swallowing a line) went out and was fixed in the next push minutes later; the live game never broke. Furniture, people and props are still flat-coloured: the natural next step if the owner likes it. | Live Playwright comparison; UnityCheck 0 errors | Yes (CI) |
 | Mon 30 Nov 13:44 | First-person wear decals (owner idea) | `Game/Decals.cs` + `Shaders/Decal.shader` (multiply, no z-write): while walking, grime along the skirting, sticky floor stains by the bar and seats (more when cleanliness is low), wall cracks (more with furniture wear), knee-height scuffs, and glass rings/scratches on worn table and bar tops. Textures are made in code (128²); decals are removed when you leave walk mode. 69/69 tests; compile clean. |
+| Mon 30 Nov 16:33 | Series task E1 | Moved to `games/letsopena/bar` (owner decision); new shared engine package `games/letsopena/engine` (`com.orion.letsopena.engine`, referenced by `file:../../engine`), compiled by SimRunner and UnityCheck. CI paths, build output (`../../../site/games/loab`), `build.sh` updated. Slug `loab` and save keys unchanged. 69/69 tests; compile clean. Plan: `games/letsopena/SERIES_DESIGN.md`. |
