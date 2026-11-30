@@ -98,19 +98,7 @@ namespace Loab.Sim
         public float[] awareness = new float[Content.Segments.Count]; // per segment 0..1
 
         // Layout & style
-        public string floor = "boards";
-        public string wall = "cream";
-        // Zones (owner request): a different floor around the bar, and a feature finish on the back wall. "" = same as the room.
-        public string barFloor = "", featureWall = "";
-        public uint signColor, awningColor;
-        // The street front (owner request): 0 = the default look throughout.
-        public uint facadeColor, doorColor, neonColor;
-        public int signStyle;                  // 0 hanging board, 1 gilt board, 2 neon
-        public int planterStyle = 1;           // 0 none, 1 box hedges, 2 flowers, 3 olive trees
-        public bool baskets, festoon, lanterns, aboard;
-        public List<string> posters = new List<string>(); // frontage (owner request): pub sign board colour (0 = bottle green), awning (0 = none)
         public string music = "radio";
-        public int lighting = 60;   // 0 dim .. 100 bright
         public int volume = 50;
         public bool responsibleService = true;
         public bool garden, gardenHeaters; // beer garden behind the bar (task O1)

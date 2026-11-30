@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Orion.LetsOpenA;
 
-namespace Loab.Sim
+namespace Orion.LetsOpenA
 {
     public struct Cell : IEquatable<Cell>
     {
@@ -23,9 +22,9 @@ namespace Loab.Sim
         public readonly Cell Outside;  // spawn/despawn point on the street
         readonly int[] _occ;           // item uid per cell, 0 = empty
         readonly bool[] _walk;
-        readonly GameState _s;
+        readonly PremisesState _s;
 
-        public Layout(GameState s)
+        public Layout(PremisesState s)
         {
             _s = s;
             W = s.gridW; H = s.gridH;
@@ -42,7 +41,7 @@ namespace Loab.Sim
             for (int i = 0; i < _walk.Length; i++) _walk[i] = true;
             foreach (var it in _s.items)
             {
-                var d = Content.Item(it.id);
+                var d = Catalog.Item(it.id);
                 if (d == null) continue;
                 foreach (var c in Footprint(it))
                 {
@@ -64,7 +63,7 @@ namespace Loab.Sim
 
         public static IEnumerable<Cell> Footprint(PlacedItem it)
         {
-            var d = Content.Item(it.id);
+            var d = Catalog.Item(it.id);
             Size(d, it.rot, out int w, out int h);
             for (int dx = 0; dx < w; dx++)
                 for (int dy = 0; dy < h; dy++)
@@ -83,7 +82,7 @@ namespace Loab.Sim
         /// <summary>Cells where customers stand to be served at a bar counter.</summary>
         public static List<Cell> ServicePoints(PlacedItem it)
         {
-            var d = Content.Item(it.id);
+            var d = Catalog.Item(it.id);
             Size(d, it.rot, out int w, out int h);
             var list = new List<Cell>();
             switch (it.rot)
@@ -99,7 +98,7 @@ namespace Loab.Sim
         /// <summary>Walkable cells touching an item (where customers stand to use it).</summary>
         public List<Cell> Approaches(PlacedItem it)
         {
-            var d = Content.Item(it.id);
+            var d = Catalog.Item(it.id);
             if (d.Fn == ItemFn.Counter) return ServicePoints(it).FindAll(Walkable);
             Size(d, it.rot, out int w, out int h);
             var list = new List<Cell>();
@@ -119,7 +118,7 @@ namespace Loab.Sim
 
         public string CanPlace(string itemId, int x, int y, int rot, int ignoreUid = 0)
         {
-            var d = Content.Item(itemId);
+            var d = Catalog.Item(itemId);
             if (d == null) return "Unknown item";
             Size(d, rot, out int w, out int h);
             for (int dx = 0; dx < w; dx++)
@@ -132,7 +131,7 @@ namespace Loab.Sim
                     {
                         // Rugs can sit under things and things can sit on rugs.
                         var other = _s.Item(o);
-                        bool rugInvolved = d.Walkable || (other != null && Content.Item(other.id).Walkable);
+                        bool rugInvolved = d.Walkable || (other != null && Catalog.Item(other.id).Walkable);
                         if (!rugInvolved) return "Something's already there";
                     }
                     if (!d.Walkable && (c.Equals(Door) || c.Equals(new Cell(Door.x, 1)))) return "Keep the entrance clear";
@@ -157,7 +156,7 @@ namespace Loab.Sim
             var reach = ReachableFromDoor();
             foreach (var it in _s.items)
             {
-                var d = Content.Item(it.id);
+                var d = Catalog.Item(it.id);
                 if (d.Walkable) continue;
                 bool needsAccess = d.Fn != ItemFn.Decor && d.Fn != ItemFn.Speaker && d.Fn != ItemFn.Screen && d.Fn != ItemFn.Stage;
                 if (!needsAccess) continue;

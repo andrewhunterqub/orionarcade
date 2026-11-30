@@ -76,6 +76,19 @@ namespace Orion.LetsOpenA
         public int doorX = 7;       // door is on the y = 0 edge
         public List<PlacedItem> items = new List<PlacedItem>();
         public int nextUid = 1;
+
+        // Finishes and the street front (shared by every game; field names kept from the bar for its saves).
+        // barFloor is the floor around the serving counter; "" = same as the room.
+        public string floor = "boards";
+        public string wall = "cream";
+        public string barFloor = "", featureWall = "";
+        public uint signColor, awningColor;
+        public uint facadeColor, doorColor, neonColor;
+        public int signStyle;                  // 0 hanging board, 1 gilt board, 2 neon
+        public int planterStyle = 1;           // 0 none, 1 box hedges, 2 flowers, 3 olive trees
+        public bool baskets, festoon, lanterns, aboard;
+        public List<string> posters = new List<string>(); // posters in the window
+        public int lighting = 60;   // 0 dim .. 100 bright
         public List<StaffMember> staff = new List<StaffMember>();
         public List<StaffMember> applicants = new List<StaffMember>();
         public List<Review> reviews = new List<Review>();
