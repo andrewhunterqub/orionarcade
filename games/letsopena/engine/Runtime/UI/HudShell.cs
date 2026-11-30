@@ -20,6 +20,8 @@ namespace Orion.LetsOpenA.UI
         protected bool _dirty;
         readonly List<(VisualElement el, float until)> _toasts = new List<(VisualElement, float)>();
         float _nextRefresh;
+        /// Fits the UI to any screen shape (landscape, portrait, ultra-wide, phone): see AspectFit.
+        protected AspectFit Fit;
 
         protected HudShell(string styleSheet, IEnumerable<string> tabs)
         {
@@ -67,6 +69,7 @@ namespace Orion.LetsOpenA.UI
 
             _feed = El("feed"); _root.Add(_feed);
             _overlay = El("overlay"); _overlay.style.display = DisplayStyle.None; _root.Add(_overlay);
+            Fit = new AspectFit(_doc, _root, PlayerPrefs.GetInt((GamePack.Current?.Slug ?? "game") + "_large_text", 0) == 1);
         }
 
         // ---- The series (task X3): links from each title screen to the other games ----
@@ -114,6 +117,7 @@ namespace Orion.LetsOpenA.UI
         /// Call from the subclass's Update: expires toasts, highlights the open tab and refreshes it now and then.
         protected void UpdateShell(bool holdRefresh)
         {
+            Fit.Apply(); // the window, the phone's orientation or fullscreen can change at any time
             foreach (var b in _tabs.Children()) b.EnableInClassList("tab-on", b.name == "tab-" + _tab);
             for (int k = _toasts.Count - 1; k >= 0; k--) if (Time.unscaledTime > _toasts[k].until) { _toasts[k].el.RemoveFromHierarchy(); _toasts.RemoveAt(k); }
             if (_tab != null && (_dirty || Time.unscaledTime > _nextRefresh) && !holdRefresh) { _dirty = false; _nextRefresh = Time.unscaledTime + 1f; ShowTab(_tab); }

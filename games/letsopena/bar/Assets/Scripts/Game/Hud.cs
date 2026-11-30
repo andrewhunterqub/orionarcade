@@ -80,27 +80,13 @@ namespace Loab.Game
             ApplyAspect();
         }
 
-        // ---- Aspect-ratio aware layout (task Z6) ----
-        // Landscape screens use a 1366x800 layout, scaled by whichever side is the tighter fit: narrower than
-        // 16:10 (a 4:3 tablet, say) fits the width so nothing runs off the side, and wider (16:9, 21:9, a
-        // phone on its side) fits the height so nothing runs off the bottom. Portrait screens (a tablet held
-        // upright) switch to an 800x1366 layout fitted to the width, and the "ar-tall" class rearranges the
-        // panels for it (see Loab.uss).
-        int _aspectW, _aspectH;
+        // ---- Aspect-ratio aware layout (task Z6): now the engine's shared AspectFit ----
+        AspectFit _fit;
         void ApplyAspect()
         {
-            int w = Screen.width, h = Screen.height;
-            if (w == _aspectW && h == _aspectH) return;
-            _aspectW = w; _aspectH = h;
-            float a = h > 0 ? (float)w / h : 1.7f;
-            bool tall = a < 1f;
-            var ps = _doc.panelSettings;
-            ps.referenceResolution = tall ? new Vector2Int(800, 1366) : new Vector2Int(1366, 800);
-            ps.match = tall || a < 1366f / 800f ? 0f : 1f;
-            _tall = tall;
-            ps.scale = UiScale(_largeText, tall);
-            _root.EnableInClassList("ar-tall", tall);
-            _root.EnableInClassList("ar-wide", a > 2.2f);
+            if (_fit == null) _fit = new AspectFit(_doc, _root, _largeText);
+            else _fit.Apply();
+            _tall = _fit.Tall;
         }
 
         // Paper-grain overlay (visual brief, task V3): a faint, fixed speckle over the world, under the panels,
@@ -867,7 +853,7 @@ namespace Loab.Game
         public void SetLargeText(bool on)
         {
             _largeText = on;
-            _doc.panelSettings.scale = UiScale(on, _tall);
+            if (_fit != null) _fit.LargeText = on; else _doc.panelSettings.scale = UiScale(on, _tall);
             PlayerPrefs.SetInt("loab_large_text", on ? 1 : 0);
         }
 
