@@ -105,9 +105,10 @@ namespace Loab.Game
             _overlay.Add(col);
         }
 
-        const int NewsVersion = 7;
+        const int NewsVersion = 8;
         static readonly (string title, string text)[] News =
         {
+            ("The long game", "Finished the career? Maggie sets a new challenge every week. Fill a trophy cabinet (34 to win), go back to the City Bar Awards every summer, and when you're ready, retire (or sell to a brewery) for a career score in your Hall of Fame. Your next career can carry one thing over."),
             ("Food", "Bar snacks from night one, then a galley kitchen and a chef. Plates come out to the pass and get run to the tables. Prep the right amount, pick a special, put on a Sunday roast, host a supper club, and impress the restaurant critic. The full kitchen adds roasts and desserts."),
             ("Street front", "Paint the outside, pick a door colour and a sign style (hanging board, gilt or neon), add planters, hanging baskets, festoon lights, lanterns and an A-board, and put posters in the window. A cared-for front brings a few more people in. See the Promote tab."),
             ("Next door", "Your street's shops now show on the building next door, and change as the neighbourhood does."),

@@ -274,6 +274,17 @@ Today food is a flat £3.50 a customer added after the night once the £25k Kitc
 - [x] **F7 · Balance (1–2).** The scripted player learns to run a kitchen; bands for food share of takings, kitchen profit after chef wages, and food complaints. A gastropub route should be viable, not dominant.
 - [x] **F8 · Seeing it (2).** Plates and cutlery on tables, the pass with tickets and plates, a chef visible through the hatch, steam; a pour-and-plate moment in rush hour ("Service!") if time allows.
 
+### Phase 9: the long game (owner asked Sun 29 Nov night for things to do beyond year one)
+
+I proposed ten options and recommended 1, 2, 3, 7 and 8; with no reply by the next session, I built those (7 partly).
+
+- [x] **1 · Maggie's weekly challenges.** 12 kinds, scaled to the bar, with a streak, once the career's acts are done.
+- [x] **2 · Trophy cabinet.** 34 trophies; Money tab; cups on a shelf behind the bar.
+- [x] **3 · Yearly City Bar Awards.** Five categories every summer after the career's own Bar of the Year.
+- [~] **7 · Late-game temptations.** The brewery buy-out offer is in; the property developer, rent tribunal and listed-building duties are not.
+- [x] **8 · Retire and legacy.** Career score, local Hall of Fame, four legacy perks.
+- [ ] 4 A pub group, 5 leagues and fixtures, 6 staff careers, 9 a shared Hall of Fame leaderboard, 10 a cellar bar: not started.
+
 ### Phase 6: stretch goals (owner picked Sat 28 Nov 23:05: rival bars, regulars with stories, hands-on rush hour, live music, city-wide seasons, the ceremony)
 
 Work order: S6 live music, S7 ceremony, S2 regulars, S1 rivals, S8 seasons, S5 rush hour. Not picked this time: S3, S4, S9, S10.
@@ -379,12 +390,13 @@ There are about 64 hourly sessions. Times are UK time. If something runs over, c
 - **Street front (owner request, Sunday):** façade paint, door colour, sign style (hanging board, gilt board, neon), planters, hanging baskets, festoon lights, lanterns, an A-board showing today's special and up to three window posters; kerb appeal adds up to 5% footfall and posters draw the crowds they advertise. Your street's first two shops show on next door's building.
 - **Phase 7 (owner-picked Sunday morning, all eight landed):** **crises** mid-service (the inspector's walkround, a cellar flood, a power cut that becomes a candlelit acoustic set, a burst keg in the second half of a match); a **full soundscape** (crowd murmur to roar, rain, wind and thunder, the street, glass clinks); **hands-on mini-games** (pull the perfect pint, shake cocktails on the beat, check IDs on the door); **design your own drinks** (recipe quality, naming, house beers from the microbrewery, a drinks writer who reviews them); a **daily challenge** with a leaderboard; a **living neighbourhood** (four units on your street that open and close, an up-and-coming index that shifts the crowds and the rent, council and residents' cards); **share, visit and rate other players' bars** (or copy one into your sandbox); a **first-person walkabout** (the Walk button by the camera controls).
 - **Phase 8, dining (owner request Sunday):** 26 dishes over bar snacks, small plates, mains, roasts and desserts; a galley kitchen early and the full kitchen later; chefs; food ordered at the bar, cooked on tickets, run from the pass (or handed over the bar) and eaten at tables; prep and waste, produce quality, a specials board, Sunday roasts, a weekly supper club, a restaurant critic and a Great Food tag. Food is about 9% of takings for a sensible bar and a galley nets about £150 a night. `?qa=food` shows it running.
+- **Phase 9, the long game (owner request Sunday night):** Maggie's weekly challenges once the acts are done, a trophy cabinet (34 trophies, a shelf of cups behind the bar), the yearly City Bar Awards (five categories), a brewery's buy-out offer, and retiring with a career score into a local Hall of Fame, with a legacy perk for the next career.
 - **Presentation:** a night-time lighting curtain, halos on glowing kit, bevelled hero props, paper grain, winter street decorations, models for the beer garden and prestige builds, and synthesised music and sound.
 - **Accessibility and devices:** a colour-blind palette, large text, keyboard shortcuts (tabs on 1–8), a phone layout (larger buttons, pinch zoom), aspect-ratio aware scaling with a portrait layout for tablets, and a "What's new" screen (v7). Sunday evening's phone pass (iPhone 13 landscape) checked the title (two columns of buttons on phones), the service top bar, the crisis card, the door ID panel, the food section, the street-front controls and the daily challenge.
 - **Robustness:** save migration (old saves load), saves about 85–88 KB after a full year (well under the 900 KB cloud limit), career stats that outlive the 42-night history.
 
 ### How it's verified
-- `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test`: **64 tests**.
+- `dotnet run -c Release --project projects/LOAB/Tools/SimRunner -- test`: **68 tests**.
 - `... -- balance` (84 nights, 10 seeds by default): **17/18 bands** on Sunday afternoon. Still out: top complaint share 63% (busy-night crushes; target under 60%). The week-12 Standard cash ceiling was raised to £40k on Sunday (owner to review).
 - `... -- soak 52 5 [difficulty]`: a year-long career on 5 seeds, with invariants checked every night, a second bar, prestige builds and save size. OK on Relaxed, Standard and Hardcore.
 - `... -- foodcal [seeds]`: the kitchen week by week for a sensible Standard bar (covers, prep, food takings and costs, waste, chef wages, net, plate quality, cold plates, slow-food complaints).
