@@ -20,6 +20,7 @@ namespace Cafe.Game
         Label _name, _dayText, _cash, _rating, _custVal, _custLbl, _clock, _goalText;
         Button _openBtn;
         VisualElement _speedBox;
+        VisualElement _pour, _pourBand, _pourDot; Label _pourMsg; float _pourT, _pourTarget = 0.5f, _pourHide;
         string _tab;
         bool _dirty;
         readonly List<(VisualElement el, float until)> _toasts = new List<(VisualElement, float)>();
@@ -83,7 +84,53 @@ namespace Cafe.Game
             _actions.Add(_openBtn);
 
             _feed = El("feed"); _root.Add(_feed);
+            BuildPour();
             _overlay = El("overlay"); _overlay.style.display = DisplayStyle.None; _root.Add(_overlay);
+        }
+
+        // ---- Lending a hand (series task C5): a latte-art pour when drinks back up ----
+        void BuildPour()
+        {
+            _pour = El("panel");
+            _pour.style.position = Position.Absolute; _pour.style.bottom = 16; _pour.style.left = Length.Percent(50);
+            _pour.style.translate = new Translate(Length.Percent(-50), 0); _pour.style.width = 360;
+            _pour.style.display = DisplayStyle.None;
+            _pourMsg = Lbl("Drinks are backing up. Lend a hand?", "card-title");
+            _pour.Add(_pourMsg);
+            _pour.Add(Lbl("Press Pour (or P) when the jug is over the green.", "card-sub"));
+            var track = El("bar-bg"); track.style.height = 22; track.style.marginTop = 8; track.style.marginBottom = 8;
+            _pourBand = new VisualElement(); _pourBand.style.position = Position.Absolute; _pourBand.style.top = 0; _pourBand.style.bottom = 0;
+            _pourBand.style.width = Length.Percent(16); _pourBand.style.backgroundColor = new Color(0.47f, 0.86f, 0.55f, 0.85f);
+            _pourDot = new VisualElement(); _pourDot.style.position = Position.Absolute; _pourDot.style.top = -3; _pourDot.style.bottom = -3;
+            _pourDot.style.width = 8; _pourDot.style.backgroundColor = new Color(0.95f, 0.9f, 0.8f);
+            track.Add(_pourBand); track.Add(_pourDot);
+            _pour.Add(track);
+            _pour.Add(Btn("Pour", () => DoPour(), "btn-primary"));
+            _root.Add(_pour);
+        }
+
+        float PourPos => 0.5f + 0.5f * Mathf.Sin(_pourT * 2.6f);
+
+        public void DoPour()
+        {
+            if (G.Phase != Phase.Open || G.Day == null || G.Day.DrinksWaiting == 0) return;
+            float miss = Mathf.Abs(PourPos - _pourTarget);
+            float q = Mathf.Clamp01(1f - Mathf.Max(0, miss - 0.06f) / 0.3f);
+            var msg = G.Day.Pour(q);
+            if (msg != null) { Flash(msg, q >= 0.35f); _run.Audio.Play(q >= 0.8f ? "coin" : q >= 0.35f ? "place" : "error", 0.5f); }
+            _pourTarget = 0.15f + 0.7f * UnityEngine.Random.value;
+            _pourHide = Time.unscaledTime + 3f;
+        }
+
+        void UpdatePour()
+        {
+            bool want = G.Phase == Phase.Open && G.Day != null && !G.Day.LastOrders && (G.Day.DrinksWaiting >= 2 || Time.unscaledTime < _pourHide && G.Day.DrinksWaiting > 0);
+            _pour.style.display = want ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!want) return;
+            _pourT += Time.unscaledDeltaTime;
+            _pourDot.style.left = Length.Percent(PourPos * 100f - 1f);
+            _pourBand.style.left = Length.Percent((_pourTarget - 0.08f) * 100f);
+            _pourMsg.text = $"{G.Day.DrinksWaiting} drinks waiting. Lend a hand?";
         }
 
         public bool PointerOverUi(Vector2 screen)
@@ -118,6 +165,7 @@ namespace Cafe.Game
             _openBtn.style.display = G.Phase == Phase.Prep ? DisplayStyle.Flex : DisplayStyle.None;
             _speedBox.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             int i = 0; foreach (var c in _speedBox.Children()) { if (i < 3) c.EnableInClassList("btn-on", Mathf.Approximately(_run.Speed, new[] { 1f, 2f, 4f }[i])); i++; }
+            UpdatePour();
             var goal = G.CurrentGoal;
             _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : "Every goal done. Keep building the best café in town.";
             foreach (var b in _tabs.Children()) b.EnableInClassList("tab-on", b.name == "tab-" + _tab);
@@ -399,6 +447,7 @@ namespace Cafe.Game
             m.Add(Lbl($"Takings {Money(r.takings)} - stock {Money(r.cogs)} - wages {Money(r.wages)} - rent {Money(r.rent)}", "card-sub"));
             if (r.best != null) m.Add(Lbl("Best seller: " + r.best, "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
+            if (r.pours > 0) m.Add(Lbl($"You poured {r.pours} drink{(r.pours == 1 ? "" : "s")} yourself" + (r.perfectPours > 0 ? $", {r.perfectPours} with perfect latte art." : "."), "body"));
             if (r.noSeat > 0) m.Add(Lbl($"{r.noSeat} wanted to sit in but couldn't find a seat.", "body"));
             foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
             if (r.reviews.Count > 0)

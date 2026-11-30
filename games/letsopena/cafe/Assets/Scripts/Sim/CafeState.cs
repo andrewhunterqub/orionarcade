@@ -17,7 +17,7 @@ namespace Cafe.Sim
     public class DayRecord
     {
         public int day;
-        public int customers, served, walkouts, noSeat;
+        public int customers, served, walkouts, noSeat, pours, perfectPours;
         public float takings, cogs, wages, rent, profit, satisfaction;
         public string weather;
         public List<int> segCounts = new List<int>();

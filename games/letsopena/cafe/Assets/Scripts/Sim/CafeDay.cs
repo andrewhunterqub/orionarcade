@@ -61,6 +61,27 @@ namespace Cafe.Sim
         readonly Dictionary<string, int> _complaints = new Dictionary<string, int>();
         public float WeatherFoot = 1f, WeatherSitIn;
 
+        // ---- Lending a hand (series task C5): when drinks back up, the player can pour one themselves ----
+        public int DrinksWaiting { get { int n = 0; foreach (var j in _jobs) if (j.station == 0) n++; return n; } }
+        public int PerfectPours, Pours;
+
+        /// The player pours the next waiting drink. quality 0..1 from the latte-art meter: a great pour delights
+        /// the customer, a poor one goes down the sink and back in the queue.
+        public string Pour(float quality)
+        {
+            var j = _jobs.Find(x => x.station == 0);
+            if (j == null) return null;
+            Pours++;
+            if (quality < 0.35f) { j.left += 0.4f; return "Spilled it. Back in the queue."; }
+            _jobs.Remove(j);
+            var g = j.g;
+            string name = CafeContent.Product(j.product).Name.ToLowerInvariant();
+            if (quality >= 0.8f) { PerfectPours++; g.sat += 8; g.note = "Look at that leaf in the foam!"; }
+            g.pending--;
+            if (g.pending <= 0) Collected(g);
+            return quality >= 0.8f ? $"Perfect {name}: a rosetta on top." : $"One {name}, done.";
+        }
+
         public CafeDay(CafeGame g, Rng r)
         {
             _g = g; _s = g.S; _r = r;
@@ -521,6 +542,7 @@ namespace Cafe.Sim
         public DayRecord Finish()
         {
             Rec.satisfaction = _satN > 0 ? _satSum / _satN : 0;
+            Rec.pours = Pours; Rec.perfectPours = PerfectPours;
             string best = null; int bestN = 0;
             foreach (var m in _s.menu) if (m.soldToday > bestN) { bestN = m.soldToday; best = m.id; }
             Rec.best = best != null ? $"{CafeContent.Product(best).Name} ({bestN} sold)" : null;

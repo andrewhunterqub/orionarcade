@@ -166,6 +166,7 @@ namespace Cafe.Game
             if (Placing && (Input.GetKeyDown(KeyCode.R) || Input.GetMouseButtonDown(1))) _placeRot = (_placeRot + 1) % 4;
             if (Input.GetKeyDown(KeyCode.Q)) Rig.Rotate(-1);
             if (Input.GetKeyDown(KeyCode.E)) Rig.Rotate(1);
+            if (Input.GetKeyDown(KeyCode.P)) Ui.DoPour();
             if (Input.GetKeyDown(KeyCode.Space) && G.Phase == Phase.Prep) { var e = G.Open(); if (e != null) Ui.Flash(e); else OnOpened(); }
 
             // Placement ghost

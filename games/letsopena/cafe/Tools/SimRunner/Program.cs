@@ -81,6 +81,17 @@ static class Program
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 26; sd++) Play(14, sd, false); return null; });
         T("can't build while open", () => { var g = CafeGame.NewCareer(9); g.Open(); return g.Place("plant", 11, 0, 0) != null ? null : "placed while open"; });
         T("no counter, no opening", () => { var g = CafeGame.NewCareer(9); g.S.items.RemoveAll(i => i.id == "counter"); g.L.Rebuild(); return g.Open() != null ? null : "opened without a counter"; });
+        T("lending a hand pours a waiting drink", () =>
+        {
+            var g = CafeGame.NewCareer(4); g.Open();
+            int n = 0; while (g.Day.DrinksWaiting == 0 && n++ < 4000) g.Tick(0.25f);
+            if (g.Day.DrinksWaiting == 0) return "no drinks ever waited";
+            int before = g.Day.DrinksWaiting;
+            var msg = g.Day.Pour(1f);
+            if (msg == null || !msg.StartsWith("Perfect")) return "pour said: " + msg;
+            if (g.Day.PerfectPours != 1) return "perfect pour not counted";
+            return g.Day.DrinksWaiting == before - 1 ? null : "drink still waiting";
+        });
         Console.WriteLine($"{pass} passed, {fail} failed");
         return fail == 0 ? 0 : 1;
     }
