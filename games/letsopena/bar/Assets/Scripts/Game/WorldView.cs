@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Loab.Sim;
 using UnityEngine;
 using Orion.LetsOpenA.View;
+using Orion.LetsOpenA;
 
 namespace Loab.Game
 {
