@@ -52,6 +52,25 @@
         "code": "Build/WebVRGridRoom.wasm"
       },
       "thumbnail": "thumbnail.jpg"
+    },
+    {
+      "slug": "cafe",
+      "title": "Let's Open A Café!",
+      "description": "Early access. Take on a tired high-street café and turn it into the place everyone wants their morning coffee.",
+      "tags": [
+        "early-access",
+        "management",
+        "sim",
+        "tycoon"
+      ],
+      "added": "2026-11-30",
+      "controls": "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate.",
+      "build": {
+        "loader": "Build/cafe.loader.js",
+        "framework": "Build/cafe.framework.js.unityweb",
+        "data": "Build/cafe.data.unityweb",
+        "code": "Build/cafe.wasm.unityweb"
+      }
     }
   ]
 }
