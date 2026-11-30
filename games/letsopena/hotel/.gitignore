@@ -1,0 +1,17 @@
+# Unity project-local ignores (paths relative to games/letsopena/bar)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/Tools/*/bin/
+/Tools/*/obj/
+*.csproj
+*.sln
+*.slnx
+.vs/
+
+# Tool projects are source, not Unity-generated (see DEVELOPMENT_PLAN.md E1)
+!/Tools/*/*.csproj

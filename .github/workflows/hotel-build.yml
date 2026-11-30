@@ -1,0 +1,35 @@
+name: Let's Open A Hotel! WebGL build
+
+# Let's Open A Hotel! (games/letsopena/hotel). Rebuilds when the game or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/hotel/Assets/**"
+      - "games/letsopena/hotel/Packages/**"
+      - "games/letsopena/hotel/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/hotel-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: hotel-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: hotel
+      slug: hotel
+      method: HotelBuild.BuildWebGL
+      title: "Let's Open A Hotel!"
+      description: "Early access. Take on a faded townhouse hotel: fill the rooms, turn them round in time and earn the five-star reviews."
+      tags: "early-access,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

@@ -282,11 +282,11 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 | ID | Task | Size | Depends on |
 |---|---|---|---|
-| H1 | Pack set-up, room types and rates, roles, segments, items | M | Y8 |
+| H1 🟡 | Pack set-up, room types and rates, roles, segments, items | M | Y8 |
 | H2 | **Engine:** several floors (stairs and lifts, building and switching floors in the view, walking between floors in first person) | L | H1, E12d |
-| H3 | Guests who stay several days; the round-the-clock day (check-out, housekeeping, check-in, evening, overnight) | L | H1, E9 |
-| H4 | Bookings calendar: advance bookings, cancellations, overbooking, rate setting, occupancy and revenue per room | L | H3 |
-| H5 | Housekeeping turnover and room condition (wear and decals on rooms) | M | H3 |
+| H3 🟡 | Guests who stay several days; the round-the-clock day (check-out, housekeeping, check-in, evening, overnight) | L | H1, E9 |
+| H4 🟡 | Bookings calendar: advance bookings, cancellations, overbooking, rate setting, occupancy and revenue per room | L | H3 |
+| H5 🟡 | Housekeeping turnover and room condition (wear and decals on rooms) | M | H3 |
 | H6 | Reuse: café breakfast, bar, restaurant and function room / weddings, as optional extensions | M | H3, C9, R8 |
 | H7 | Front-desk mini-game; crises (overbooking, lift, burst pipe, noise, famous guest) | M | H3 |
 | H8 | Career (B&B → boutique → landmark), scenarios, daily challenge, trophies, awards | M | H4–H7 |
@@ -306,7 +306,8 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 - **Done:** E1, E2, E3, E4, E12a, E12b. **Partly done:** E5 (`ItemFn` gains `Station` and `Display`; capability tags not needed yet), E13 (`UiKit` helpers in the engine; the bar's HUD uses them), E14 (the café saves under its own `cafe_` keys; the bar keeps `loab_`), E15 (reusable `letsopena-build.yml`; the café uses it, the bar still has its own workflow).
 - **The café went first, on the engine as it stands.** Rather than extract the bar's whole night (E6–E10, the biggest and riskiest part) before the café could exist, the café has its own compact day loop (`CafeDay`: queue, till, baristas per machine, seats, parties, reviews) on top of the shared state, catalogue, layout and pathfinding, model kit, furniture library, camera and UiKit. That got it to early access in one night. **Listed in the arcade on 30 Nov at about 21:15** (tagged early access), with a latte-art pour when drinks back up (C5, part), stamp-card loyalty (C6, part) and the laptop policy (C4, part).
-- **The restaurant followed the same night** (about 23:00): `tools/new-game.sh` made the project, and its view, HUD and runner are thin subclasses of the engine's `PremisesView`, `HudShell` and `PremisesRunner`, which were taken out of the café first. Its day: two services, parties at tables, waiters, chefs per range, a porter, ingredient quality and the City Food Guide. The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
+- **The restaurant followed the same night** (about 23:00): `tools/new-game.sh` made the project, and its view, HUD and runner are thin subclasses of the engine's `PremisesView`, `HudShell` and `PremisesRunner`, which were taken out of the café first. Its day: two services, parties at tables, waiters, chefs per range, a porter, ingredient quality and the City Food Guide.
+- **Then the bakery, the shop, the gym and the hotel**, the same way, overnight into Tuesday. All six games are in the arcade in early access by Tuesday morning. Each has its own simulation (with a scripted player and tests), models, palette and title; the hotel is single-storey for now (H2, several floors, is still to do). The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
 
 ## 7. Risks
 

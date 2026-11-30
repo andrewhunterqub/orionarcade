@@ -51,3 +51,7 @@ jobs:
         run: dotnet run -c Release --project games/letsopena/gym/Tools/SimRunner -- test
       - name: Gym script compile check
         run: dotnet build games/letsopena/gym/Tools/UnityCheck -nologo
+      - name: Hotel simulation tests
+        run: dotnet run -c Release --project games/letsopena/hotel/Tools/SimRunner -- test
+      - name: Hotel script compile check
+        run: dotnet build games/letsopena/hotel/Tools/UnityCheck -nologo

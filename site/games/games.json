@@ -110,7 +110,8 @@
         "framework": "Build/bakery.framework.js.unityweb",
         "data": "Build/bakery.data.unityweb",
         "code": "Build/bakery.wasm.unityweb"
-      }
+      },
+      "thumbnail": "thumbnail.jpg"
     }
   ]
 }
