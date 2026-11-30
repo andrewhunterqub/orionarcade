@@ -92,6 +92,28 @@ namespace Loab.Game
         public static bool WalkDetail = true;
         bool _walkLit; ShadowResolution _shRes; float _shDist; int _shCasc, _pxLights;
 
+        readonly Dictionary<Renderer, Material[]> _flatMats = new Dictionary<Renderer, Material[]>();
+
+        /// Furniture and the bar get wood, metal, brass and fabric while walking; their flat materials come back after.
+        void DetailItem(GameObject go, bool on)
+        {
+            if (go == null) return;
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (r.sharedMaterial == _haloMat) continue;
+                if (on)
+                {
+                    if (_flatMats.ContainsKey(r)) continue;
+                    var flat = r.sharedMaterials;
+                    _flatMats[r] = flat;
+                    var mats = new Material[flat.Length];
+                    for (int i = 0; i < flat.Length; i++) mats[i] = SurfaceDetail.ForPart(flat[i]);
+                    r.sharedMaterials = mats;
+                }
+                else if (_flatMats.TryGetValue(r, out var flat)) r.sharedMaterials = flat;
+            }
+        }
+
         public void SetWalkQuality(bool on)
         {
             if (on == _walkLit) return;
@@ -105,11 +127,14 @@ namespace Loab.Game
                 QualitySettings.pixelLightCount = Mathf.Max(_pxLights, 8);
                 foreach (var l in _practical) if (l != null) { l.shadows = LightShadows.Soft; l.shadowStrength = 0.7f; }
                 _sun.shadowStrength = 0.8f;
+                foreach (var go in _items.Values) DetailItem(go, true);
             }
             else
             {
                 QualitySettings.shadowResolution = _shRes; QualitySettings.shadowDistance = _shDist; QualitySettings.shadowCascades = _shCasc; QualitySettings.pixelLightCount = _pxLights;
                 foreach (var l in _practical) if (l != null) l.shadows = LightShadows.None;
+                foreach (var go in _items.Values) DetailItem(go, false);
+                _flatMats.Clear();
             }
         }
         bool _practicalDirty = true;
@@ -1082,6 +1107,7 @@ namespace Loab.Game
                     Halo(go.transform, l.transform.localPosition * 0.8f, d.Fn == ItemFn.Screen ? 1.6f : 1.2f, d.Color2, 0.7f);
                 }
                 _items[it.uid] = go;
+                if (_walkLit) DetailItem(go, true); // placed while walking
                 _itemKey[it.uid] = key;
                 _practicalDirty = true;
                 ApplyWear(go, wearBand, it.uid);

@@ -9,7 +9,7 @@ namespace Loab.Game
     /// and wallpaper. Each texture is greyscale detail, tinted by the finish's own colour, so every colour works.
     public static class SurfaceDetail
     {
-        public enum Kind { Planks, Parquet, Tiles, Terrazzo, Stone, Carpet, Brick, Panelling, Plaster, Wallpaper, GlazedTiles }
+        public enum Kind { Planks, Parquet, Tiles, Terrazzo, Stone, Carpet, Brick, Panelling, Plaster, Wallpaper, GlazedTiles, WoodGrain, BrushedMetal, Brass, Fabric }
         const int Size = 256;
 
         static readonly Dictionary<Kind, Texture2D> _tex = new Dictionary<Kind, Texture2D>();
@@ -38,7 +38,8 @@ namespace Loab.Game
         static float Gloss(Kind k) => k switch
         {
             Kind.Tiles => 0.65f, Kind.GlazedTiles => 0.75f, Kind.Terrazzo => 0.55f, Kind.Planks => 0.35f, Kind.Parquet => 0.45f,
-            Kind.Panelling => 0.4f, Kind.Stone => 0.3f, Kind.Brick => 0.08f, Kind.Carpet => 0.02f, _ => 0.15f,
+            Kind.Panelling => 0.4f, Kind.Stone => 0.3f, Kind.Brick => 0.08f, Kind.Carpet => 0.02f,
+            Kind.WoodGrain => 0.45f, Kind.BrushedMetal => 0.72f, Kind.Brass => 0.82f, Kind.Fabric => 0.05f, _ => 0.15f,
         };
 
         /// A material for this finish colour and detail, with the texture repeated `repeat` times (per unit of surface).
@@ -56,6 +57,40 @@ namespace Loab.Game
             };
             m.SetFloat("_Glossiness", Gloss(kind));
             _mats[key] = m;
+            return m;
+        }
+
+        static float Metal(Kind k) => k == Kind.BrushedMetal ? 0.75f : k == Kind.Brass ? 0.85f : 0f;
+
+        // ---- Furniture and the bar (owner asked to expand the test, Monday) ----
+        static readonly Dictionary<Material, Material> _parts = new Dictionary<Material, Material>();
+
+        /// What a flat-coloured part is made of, judged by its colour: browns are wood, greys brushed metal, golds
+        /// brass, rich colours fabric. Whites, very dark parts and anything that glows stay as they are (null).
+        public static Kind? PartKind(Color c)
+        {
+            Color.RGBToHSV(c, out float h, out float sat, out float val);
+            h *= 360f;
+            if (val > 0.9f && sat < 0.15f) return null;                 // white: plates, cream, paper
+            if (val < 0.12f) return null;                                // near-black: rubber, screens
+            if (sat < 0.12f) return val > 0.35f ? Kind.BrushedMetal : null;   // greys: steel, chrome, taps
+            if (h >= 38f && h <= 58f && sat > 0.45f && val > 0.6f) return Kind.Brass;
+            if (h >= 10f && h <= 45f && val < 0.8f) return Kind.WoodGrain;     // browns, oranges-to-tan
+            return Kind.Fabric;                                          // upholstery, cushions, felt, paint
+        }
+
+        /// The detailed version of a furniture part's material, or the same material if it should stay flat.
+        public static Material ForPart(Material flat)
+        {
+            if (flat == null || flat.IsKeywordEnabled("_EMISSION")) return flat;
+            if (_parts.TryGetValue(flat, out var m) && m != null) return m;
+            var kind = PartKind(flat.color);
+            if (kind == null) { _parts[flat] = flat; return flat; }
+            if (_std == null) _std = Shader.Find("Standard");
+            m = new Material(_std) { name = "detailpart_" + flat.name, color = flat.color, mainTexture = Tex(kind.Value) };
+            m.SetFloat("_Glossiness", Gloss(kind.Value));
+            m.SetFloat("_Metallic", Metal(kind.Value));
+            _parts[flat] = m;
             return m;
         }
 
@@ -138,6 +173,27 @@ namespace Loab.Game
                             float u = (x % 64) / 64f - 0.5f, w = (y % 64) / 64f - 0.5f;
                             float d = Mathf.Abs(u) + Mathf.Abs(w);
                             v = d < 0.3f && d > 0.18f ? 1.18f : 0.95f;
+                            break;
+                        }
+                        case Kind.WoodGrain:
+                        {
+                            // Long grain with the odd knot: bands bent by noise.
+                            float bend = Mathf.PerlinNoise(x * 0.012f, y * 0.004f) * 14f;
+                            v = 0.86f + 0.1f * Mathf.Sin(y * 0.11f + bend) + 0.04f * N(x, y, 0.2f);
+                            break;
+                        }
+                        case Kind.BrushedMetal:
+                        case Kind.Brass:
+                        {
+                            // Fine streaks in one direction.
+                            float streak = Mathf.PerlinNoise(y * 0.9f, (int)k * 3.1f);
+                            v = (k == Kind.Brass ? 0.96f : 0.9f) + (k == Kind.Brass ? 0.05f : 0.1f) * streak + 0.02f * (float)rng.NextDouble();
+                            break;
+                        }
+                        case Kind.Fabric:
+                        {
+                            bool warp = ((x >> 1) + (y >> 1)) % 2 == 0;
+                            v = (warp ? 0.93f : 1.0f) * (0.94f + 0.06f * N(x, y, 0.06f));
                             break;
                         }
                         default: // plaster
