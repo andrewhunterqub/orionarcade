@@ -121,6 +121,13 @@ namespace Loab.Game
                 foreach (var id in new[] { "burger", "fish_chips", "pie", "loaded_fries", "wings", "curry" }) g.ToggleDish(id);
                 g.Recompute();
             }
+            if (QaHook("veteran")) // Phase 9: a finished career with trophies, a weekly challenge and the Retire button
+            {
+                g.S.day = 7 * 30; g.S.reputation = 82; g.S.cash = 60000; g.S.goalIndex = Sim.Goals.Career.Count; g.S.stats.nights = 200;
+                g.S.trophies.AddRange(new[] { "first_night", "big_night", "takings_2k", "ten_k", "rep_50", "theme", "events_25", "viral", "pints_25", "bar_of_year", "year", "regulars_25" });
+                g.S.weekly = "big_night"; g.S.weeklyStart = g.S.day; g.S.weeklyTarget = 2400; g.S.weeklyStreak = 3;
+                g.Recompute();
+            }
             if (QaHook("winter")) { g.S.day = 28 + 10; g.Recompute(); } // visual check of winter decorations
             G = g;
             Ui.Tip("welcome");
