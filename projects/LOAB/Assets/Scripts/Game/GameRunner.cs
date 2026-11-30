@@ -422,10 +422,12 @@ namespace Loab.Game
             ClearInteraction();
             var door = G.L.Door;
             Rig.EnterFirstPerson(new Vector3(door.x, 0, 1.2f), 0f);
+            WorldView.WalkDetail = _tier >= 2 && !QaHook("flat"); // ?qa=flat walks without the extra detail, for comparison
+            if (WorldView.WalkDetail) World.SetWalkQuality(true);
             Ui.OnWalkChanged(true);
         }
 
-        public void StopWalk() { Rig.ExitFirstPerson(); Ui.OnWalkChanged(false); }
+        public void StopWalk() { Rig.ExitFirstPerson(); World.SetWalkQuality(false); Ui.OnWalkChanged(false); }
 
         bool CanStand(Vector3 p)
         {

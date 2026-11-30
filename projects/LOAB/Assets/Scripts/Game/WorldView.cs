@@ -86,6 +86,32 @@ namespace Loab.Game
         float _night, _nightStart = -99f;
         bool _wasService;
         readonly List<Light> _practical = new List<Light>();
+
+        /// First-person quality test (Monday): textured floors and walls, and sharper, longer shadows with the bar's
+        /// own lamps casting soft shadows, only while walking. Off on machines that have already dropped quality.
+        public static bool WalkDetail = true;
+        bool _walkLit; ShadowResolution _shRes; float _shDist; int _shCasc, _pxLights;
+
+        public void SetWalkQuality(bool on)
+        {
+            if (on == _walkLit) return;
+            _walkLit = on;
+            if (on)
+            {
+                _shRes = QualitySettings.shadowResolution; _shDist = QualitySettings.shadowDistance; _shCasc = QualitySettings.shadowCascades; _pxLights = QualitySettings.pixelLightCount;
+                QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+                QualitySettings.shadowDistance = 30f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.pixelLightCount = Mathf.Max(_pxLights, 8);
+                foreach (var l in _practical) if (l != null) { l.shadows = LightShadows.Soft; l.shadowStrength = 0.7f; }
+                _sun.shadowStrength = 0.8f;
+            }
+            else
+            {
+                QualitySettings.shadowResolution = _shRes; QualitySettings.shadowDistance = _shDist; QualitySettings.shadowCascades = _shCasc; QualitySettings.pixelLightCount = _pxLights;
+                foreach (var l in _practical) if (l != null) l.shadows = LightShadows.None;
+            }
+        }
         bool _practicalDirty = true;
         public static Vector3 PlaquePos(GameState s) => new Vector3((s.gridW - 1) / 2f, -0.36f, -3.17f);
 
@@ -869,7 +895,8 @@ namespace Loab.Game
         {
             var s = _g.S;
             // Zones: tiles within two cells of a bar counter take the bar-area floor; the back wall takes the feature finish.
-            string fk = s.floor + "|" + s.barFloor + "|" + BarCellsKey(s);
+            bool detail = Rig.FirstPerson && WalkDetail; // first-person surface detail (Monday test)
+            string fk = s.floor + "|" + s.barFloor + "|" + BarCellsKey(s) + "|" + detail;
             if (_floorKey != fk)
             {
                 _floorKey = fk;
@@ -881,16 +908,22 @@ namespace Loab.Game
                     for (int y = 0; y < s.gridH; y++)
                     {
                         var use = nearBar != null && nearBar.Contains(x * 1000 + y) ? bf : f;
-                        _floorTiles[i++].sharedMaterial = ModelFactory.Mat(((x + y) & 1) == 0 ? use.Color : use.Color2);
+                        uint col = ((x + y) & 1) == 0 ? use.Color : use.Color2;
+                        _floorTiles[i++].sharedMaterial = detail ? SurfaceDetail.For(SurfaceDetail.FloorKind(use.Id), col, Vector2.one) : ModelFactory.Mat(col);
                     }
             }
-            string wk = s.wall + "|" + s.featureWall + "|" + s.facadeColor;
+            string wk = s.wall + "|" + s.featureWall + "|" + s.facadeColor + "|" + detail;
             if (_wallKey != wk)
             {
                 _wallKey = wk;
                 var wl = Content.Wall(s.wall);
                 var fw = string.IsNullOrEmpty(s.featureWall) ? null : Content.Wall(s.featureWall);
-                foreach (var (t, side, cap) in _walls) t.GetComponent<Renderer>().sharedMaterial = ModelFactory.Mat(side == 2 && fw != null ? fw.Color : wl.Color);
+                foreach (var (t, side, cap) in _walls)
+                {
+                    var use = side == 2 && fw != null ? fw : wl;
+                    var sc = t.localScale; float len = Mathf.Max(sc.x, sc.z);
+                    t.GetComponent<Renderer>().sharedMaterial = detail ? SurfaceDetail.For(SurfaceDetail.WallKind(use.Id), use.Color, new Vector2(Mathf.Round(len), 3f)) : ModelFactory.Mat(use.Color);
+                }
                 foreach (var sk in _facadeSkins) { if (sk == null) continue; sk.gameObject.SetActive(s.facadeColor != 0); if (s.facadeColor != 0) sk.sharedMaterial = ModelFactory.Mat(s.facadeColor); }
             }
             // Cut away the walls facing the camera, down to about knee height (brief 4.2), with foam caps.
