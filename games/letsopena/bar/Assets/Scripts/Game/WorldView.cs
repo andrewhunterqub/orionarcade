@@ -1582,7 +1582,7 @@ namespace Loab.Game
                             pos = new Vector3(sx, 0, sy);
                             face = new Vector3(fx, 0, fy);
                             seated = true;
-                            seatH = ModelFactory.SeatHeight(Content.Item(it.id));
+                            seatH = FurnitureLibrary.SeatHeight(Content.Item(it.id));
                         }
                     }
                     break;
