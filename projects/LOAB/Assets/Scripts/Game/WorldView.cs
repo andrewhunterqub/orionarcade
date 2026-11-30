@@ -168,7 +168,14 @@ namespace Loab.Game
                 if (!top) continue;
                 var rs = go.GetComponentsInChildren<Renderer>();
                 if (rs.Length == 0) continue;
-                var b = rs[0].bounds; foreach (var rr in rs) if (rr.sharedMaterial != _haloMat) b.Encapsulate(rr.bounds);
+                // The working surface only: the highest part below 1.3 m (a bar's back shelving would otherwise lift the rings to the ceiling).
+                Bounds b = default; bool any = false;
+                foreach (var rr in rs)
+                {
+                    if (rr.sharedMaterial == _haloMat || rr.bounds.max.y > _roomRoot.position.y + 1.3f) continue;
+                    if (!any || rr.bounds.max.y > b.max.y - 0.02f) { if (!any || rr.bounds.max.y > b.max.y + 0.02f) b = rr.bounds; else b.Encapsulate(rr.bounds); any = true; }
+                }
+                if (!any) continue;
                 var local = _roomRoot.InverseTransformPoint(new Vector3(b.center.x, b.max.y + 0.003f, b.center.z));
                 Decal(Decals.Kind.Rings, local, flat, new Vector2(b.size.x * 0.8f, b.size.z * 0.8f), Mathf.Clamp01((it.wear - 30f) / 60f) * 0.9f);
             }
