@@ -49,6 +49,7 @@ static class Program
         if (s.day >= 5 && !s.items.Any(i => i.id == "sofa") && s.cash > 2000) g.Place("sofa", 1, 7, 0);
         if (s.day >= 6 && s.items.Count(i => Catalog.Item(i.id).Fn == ItemFn.Decor) < 5 && s.cash > 1200) { g.Place("frames", 0, 3, 0); g.Place("fern", 11, 3, 0); g.Place("bookshelf", 2, 8, 0); }
         if (s.music == 0 && s.day >= 3) s.music = 1;
+        if (s.day >= 3) s.loyalty = true;
     }
 
     static int Tests()

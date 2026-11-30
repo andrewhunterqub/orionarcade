@@ -196,6 +196,7 @@ namespace Cafe.Sim
             var d = CafeContent.Segments[seg];
             float aware = 0.35f + 1.6f * _s.awareness[seg];
             float rating = _s.reviewCount < 5 ? 1f : 0.7f + _s.rating / 10f;
+            if (_s.loyalty) aware *= 1.12f; // stamp cards bring them back
             return 140f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * WeatherFoot;
         }
 
@@ -320,8 +321,11 @@ namespace Cafe.Sim
             foreach (var id in g.order)
             {
                 var m = _s.Menu(id); var p = CafeContent.Product(id);
-                g.spent += m.price; m.soldToday++;
-                Rec.takings += m.price; Rec.cogs += p.Cost;
+                bool free = _s.loyalty && (p.Cat == Cat.Coffee || p.Cat == Cat.Tea) && _r.Chance(0.09);
+                float paid = free ? 0f : m.price;
+                if (free) { Rec.freeCoffees++; g.sat += 6; g.note = "Tenth stamp: this one's on the house!"; }
+                g.spent += paid; m.soldToday++;
+                Rec.takings += paid; Rec.cogs += p.Cost;
                 float priceIdx = m.price / p.Price;
                 g.sat -= Math.Max(0, priceIdx - 1f) * 70f * d.PriceSense;
                 g.sat += Math.Max(0, 1f - priceIdx) * 25f;
@@ -489,7 +493,7 @@ namespace Cafe.Sim
             if (counts)
             {
                 _satSum += g.sat * g.party; _satN += g.party;
-                float aw = g.sat >= 65 ? 0.0045f : g.sat < 40 ? -0.004f : 0.001f;
+                float aw = (g.sat >= 65 ? 0.0045f : g.sat < 40 ? -0.004f : 0.001f) * (_s.loyalty && g.sat >= 65 ? 1.3f : 1f);
                 _s.awareness[g.seg] = Math.Max(0, Math.Min(1, _s.awareness[g.seg] + aw));
                 if (_r.Chance(1.0 / 14)) Review(g);
             }

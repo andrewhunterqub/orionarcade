@@ -330,6 +330,10 @@ namespace Cafe.Game
             var lr = El("row", "wrap");
             for (int i = 0; i < 3; i++) { int ii = i; var b = Btn(lp[i], () => { s.laptopPolicy = ii; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", s.laptopPolicy == i); lr.Add(b); }
             Add(lr);
+            Add(Lbl("LOYALTY CARDS", "section"));
+            Add(Lbl("Stamp cards: every tenth coffee is free, but people come back more often and tell their friends.", "hint"));
+            var lc = Btn(s.loyalty ? "Stamp cards: on" : "Stamp cards: off", () => { s.loyalty = !s.loyalty; MarkDirty(); }, "btn-small", s.loyalty ? "toggle-on" : "toggle-off");
+            Add(lc);
             Add(Lbl("MUSIC", "section"));
             string[] mu = { "None", "Acoustic", "Upbeat" };
             var mr = El("row", "wrap");
@@ -447,6 +451,7 @@ namespace Cafe.Game
             m.Add(Lbl($"Takings {Money(r.takings)} - stock {Money(r.cogs)} - wages {Money(r.wages)} - rent {Money(r.rent)}", "card-sub"));
             if (r.best != null) m.Add(Lbl("Best seller: " + r.best, "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
+            if (r.freeCoffees > 0) m.Add(Lbl($"{r.freeCoffees} free coffee{(r.freeCoffees == 1 ? "" : "s")} on stamp cards.", "body"));
             if (r.pours > 0) m.Add(Lbl($"You poured {r.pours} drink{(r.pours == 1 ? "" : "s")} yourself" + (r.perfectPours > 0 ? $", {r.perfectPours} with perfect latte art." : "."), "body"));
             if (r.noSeat > 0) m.Add(Lbl($"{r.noSeat} wanted to sit in but couldn't find a seat.", "body"));
             foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));

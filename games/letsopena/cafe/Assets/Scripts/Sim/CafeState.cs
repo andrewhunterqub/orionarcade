@@ -17,7 +17,7 @@ namespace Cafe.Sim
     public class DayRecord
     {
         public int day;
-        public int customers, served, walkouts, noSeat, pours, perfectPours;
+        public int customers, served, walkouts, noSeat, pours, perfectPours, freeCoffees;
         public float takings, cogs, wages, rent, profit, satisfaction;
         public string weather;
         public List<int> segCounts = new List<int>();
@@ -38,6 +38,7 @@ namespace Cafe.Sim
         public int laptopPolicy;                   // 0 laptops welcome, 1 no laptops 12-2, 2 minimum spend for laptops
         public float cleanliness = 80;
         public int music;                          // 0 none, 1 acoustic, 2 upbeat
+        public bool loyalty;                       // stamp cards: every tenth coffee free, people come back more
         public int customersTotal, bestDay;
         public float takingsTotal;
         public bool tutorialDone;
