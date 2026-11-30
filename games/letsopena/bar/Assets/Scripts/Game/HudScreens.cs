@@ -103,8 +103,9 @@ namespace Loab.Game
             bool unread = _run.HasSave && PlayerPrefs.GetInt("loab_news_seen", 0) < NewsVersion;
             col.Add(Btn(unread ? "What's new  ●" : "What's new", () => ShowNews(), unread ? "btn-primary" : "btn", "title-btn"));
             var foot = Lbl("An Orion Arcade original. Progress saves automatically in your browser.", "hint");
-            foot.style.marginTop = 24;
+            foot.style.marginTop = 16;
             menu.Add(foot);
+            menu.Add(HudShell.SeriesRow("loab")); // the rest of the Let's Open A... series (task X3)
             col = menu;
             _overlay.Add(col);
         }

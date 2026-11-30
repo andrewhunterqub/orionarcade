@@ -69,6 +69,31 @@ namespace Orion.LetsOpenA.UI
             _overlay = El("overlay"); _overlay.style.display = DisplayStyle.None; _root.Add(_overlay);
         }
 
+        // ---- The series (task X3): links from each title screen to the other games ----
+
+        public static readonly (string slug, string name)[] SeriesGames =
+        {
+            ("loab", "Bar"), ("cafe", "Café"), ("restaurant", "Restaurant"), ("bakery", "Bakery"), ("grocer", "Shop"), ("gym", "Gym"), ("hotel", "Hotel"),
+        };
+
+        /// "More in the series" with a button for each other game (opens it in the arcade).
+        public static VisualElement SeriesRow(string current)
+        {
+            var box = El("col");
+            box.style.alignItems = Align.Center; box.style.marginTop = 10;
+            box.Add(Lbl("MORE IN THE LET'S OPEN A... SERIES", "section"));
+            var row = El("row", "wrap");
+            row.style.justifyContent = Justify.Center;
+            foreach (var (slug, name) in SeriesGames)
+            {
+                if (slug == current) continue;
+                var url = "https://arcade.oriondesign.xyz/play.html?game=" + slug;
+                row.Add(Btn(name, () => Application.OpenURL(url), "btn-small"));
+            }
+            box.Add(row);
+            return box;
+        }
+
         // ---- Building the chrome (from the subclass's constructor) ----
 
         /// A stat in the top bar (value over a small label); returns the value label to update.

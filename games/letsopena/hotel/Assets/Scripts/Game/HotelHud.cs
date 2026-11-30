@@ -216,6 +216,7 @@ namespace Hotel.Game
             grid.Add(Btn("New hotel", () => ShowNew(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
             grid.Add(Btn("How to play", () => ShowHelp(), "title-btn"));
             grid.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
+            grid.Add(SeriesRow(GamePack.Current?.Slug));
         }
 
         void ShowNew()

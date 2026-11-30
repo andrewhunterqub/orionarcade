@@ -300,6 +300,7 @@ namespace Cafe.Game
             col.Add(Btn("New café", () => ShowNewCafe(), _run.HasSave ? "btn" : "btn-primary", "title-btn"));
             col.Add(Btn("How to play", () => ShowHelp(), "title-btn"));
             col.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
+            col.Add(SeriesRow(GamePack.Current?.Slug));
             _overlay.Add(col);
         }
 
