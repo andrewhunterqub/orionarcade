@@ -74,7 +74,7 @@
 .btn:active { background-color: rgb(140, 95, 50); }
 .btn:disabled { opacity: 0.45; }
 .btn-primary { background-color: rgb(86, 156, 136); color: rgb(30, 18, 10); border-color: rgb(242, 205, 150); }
-.btn-primary:hover { background-color: rgb(235, 165, 70); }
+.btn-primary:hover { background-color: rgb(108, 182, 160); }
 .btn-good { background-color: rgb(52, 120, 70); border-color: rgb(120, 220, 140); }
 .btn-good:hover { background-color: rgb(66, 150, 88); }
 .btn-bad { background-color: rgb(130, 44, 40); border-color: rgb(240, 120, 110); }

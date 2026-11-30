@@ -97,23 +97,26 @@ namespace Cafe.Game
             const float wh = 3f, t = 0.25f;
             var wm = M(wall.Color);
             Box(_room, (w - 1) / 2f, wh / 2f, h - 0.5f + t / 2f, w + 2 * t, wh, t, wm);              // back
-            Box(_room, -0.5f - t / 2f, wh / 2f, (h - 1) / 2f, t, wh, h, wm);                          // left
+            Box(_room, -0.5f - t / 2f, 0.3f, (h - 1) / 2f, t, 0.6f, h, wm);                          // left: cut away so you can see in
             Box(_room, w - 0.5f + t / 2f, wh / 2f, (h - 1) / 2f, t, wh, h, wm);                        // right
             // The shopfront: a low wall, big windows, the door, an awning and a sign.
-            var frame = M(0x2b3a36); var glass = M(0xbcd8e0);
+            var frame = M(0x2b3a36);
             float fz = -0.5f - t / 2f;
+            // Low, like the bar's front, so the room shows: a sill, a few mullions and the fascia above.
             for (int x = 0; x < w; x++)
             {
                 if (x == s.doorX) continue;
                 Box(_room, x, 0.3f, fz, 1f, 0.6f, t, frame);
-                Box(_room, x, 1.55f, fz, 0.96f, 1.9f, 0.04f, glass);
-                Box(_room, x - 0.5f, 1.55f, fz, 0.06f, 1.9f, 0.08f, frame);
+                Box(_room, x, 0.62f, fz, 1f, 0.04f, t + 0.06f, M(0xe8dcc8));
             }
-            Box(_room, (w - 1) / 2f, 2.75f, fz, w + 2 * t, 0.5f, t, frame);
-            Box(_room, s.doorX, 1.2f, fz + 0.02f, 0.08f, 2.4f, 0.06f, frame);
+            Box(_room, s.doorX - 0.5f, 0.6f, fz, 0.1f, 1.2f, 0.1f, frame);
+            Box(_room, s.doorX + 0.5f, 0.6f, fz, 0.1f, 1.2f, 0.1f, frame);
+            Box(_room, -0.5f, 0.6f, fz, 0.1f, 1.2f, 0.1f, frame);
+            Box(_room, w - 0.5f, 0.6f, fz, 0.1f, 1.2f, 0.1f, frame);
             var awning = M(0x3D8A7A); var stripe = M(0xf2ead8);
-            for (int x = 0; x < w; x++) Box(_room, x, 2.62f, fz - 0.45f, 1f, 0.06f, 0.9f, (x & 1) == 0 ? awning : stripe);
-            Box(_room, s.doorX, 3.1f, fz - 0.05f, 2.4f, 0.5f, 0.08f, M(0x2b1d14));
+            for (int x = 0; x < w; x++) Box(_room, x, 1.32f, fz - 0.5f, 1f, 0.05f, 0.8f, (x & 1) == 0 ? awning : stripe);
+            Box(_room, s.doorX, 1.7f, fz - 0.05f, 2.4f, 0.4f, 0.08f, M(0x2b1d14));
+            Box(_room, s.doorX, 1.7f, fz - 0.1f, 2.0f, 0.22f, 0.02f, Glow(0xf2cd96, 0.5f));
             // A couple of pavement tables and a planter so the front looks lived in.
             Box(_room, 1f, 0.35f, -1.8f, 1.6f, 0.7f, 0.4f, M(0x6b4226));
             Sph(_room, 1f, 0.85f, -1.8f, 1.4f, 0.5f, 0.35f, M(0x4e8a4e));

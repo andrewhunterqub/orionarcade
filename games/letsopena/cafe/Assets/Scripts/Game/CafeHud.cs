@@ -80,7 +80,7 @@ namespace Cafe.Game
                 _speedBox.Add(Btn(label, () => { _run.Speed = m; MarkDirty(); }, "btn-small"));
             }
             _speedBox.Add(Btn("Skip to close", () => _run.SkipDay(), "btn-small"));
-            _openBtn = Btn("OPEN THE DOORS", () => { var e = G.Open(); if (e != null) Flash(e); else { CloseSide(); _run.OnOpened(); } MarkDirty(); }, "open-btn");
+            _openBtn = Btn("OPEN THE DOORS", () => { var e = G.Open(); if (e != null) Flash(e); else { CloseSide(); _run.OnOpened(); } MarkDirty(); }, "btn-primary", "open-btn");
             _actions.Add(_openBtn);
 
             _feed = El("feed"); _root.Add(_feed);
@@ -240,6 +240,7 @@ namespace Cafe.Game
                 row.Add(b);
             }
             Add(row);
+            var grid = El("row", "wrap"); Add(grid);
             foreach (var d in Catalog.Items)
             {
                 if (d.Category != _buildCat) continue;
@@ -253,7 +254,8 @@ namespace Cafe.Game
                 if (meta != "") card.Add(Lbl(meta, "card-sub"));
                 card.Add(Lbl(d.Blurb, "card-sub"));
                 if (unlocked) card.RegisterCallback<ClickEvent>(_ => { _run.StartPlace(dd.Id); MarkDirty(); });
-                Add(card);
+                card.style.width = Length.Percent(48); card.style.marginRight = Length.Percent(2);
+                grid.Add(card);
             }
         }
 
