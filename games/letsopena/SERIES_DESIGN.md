@@ -204,12 +204,12 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | E12c 🟡 | **Shared people and building:** customer and staff bodies with outfits each pack supplies (uniforms, gym kit, chef whites); the building shell (walls, floors, windows, neighbours, the street, street front, lighting, weather and seasonal decorations) | L | E12a | The bar looks identical | *Started: `People.cs` (`Person`, `PeopleKit`) and `PremisesView` (room, shopfront, street, furniture, ghost, selection) from the café; the bar moves on later.*
 | E12d | `WorldView` stops naming bar items: packs register their own models and any special visuals (the trophy shelf, the chef in the hatch) | M | E12b, E12c | The bar looks identical |
 | E12e | **Model gallery:** a QA page (`?qa=gallery`) that lays out every model in the kit, the furniture library and the current pack, by day and in first person with textures and decals, for checking shared art changes across games | S | E12b | Screenshot of the gallery for each game in its QA folder |
-| E12f | **Shared UI theme:** the base stylesheet and panel settings move into the engine; each game overrides colours, fonts and logo in a small theme file | S | E13 | The bar's UI is unchanged; a test theme recolours everything |
+| E12f ✅ | **Shared UI theme:** the base stylesheet and panel settings move into the engine; each game overrides colours, fonts and logo in a small theme file | S | E13 | The bar's UI is unchanged; a test theme recolours everything |
 | E13 🟡 | UI shell: the HUD tabs, title / new career / continue / sandbox / scenarios / daily screens, cards and the summary at the end of the day are driven by the pack (names, tabs, theme colours, logo, mentor) | L | E11 | LOAB's UI is pixel-identical in QA shots, on desktop and phone | *Now also: `HudShell` (top bar, tabs, side panel, goal, open and speed buttons, toasts, modals) and `PremisesRunner` (camera, building, selection, saves by slug), from the café.*
 | E14 🟡 | Saves and online features named per game: save keys `<slug>_save*` (LOAB keeps `loab_save`), leaderboards and shared items keyed by game in Firestore, and a matching `firestore.rules` update (the owner publishes) | S | E3 | Two games in the same browser never see each other's saves |
 | E15 🟡 | Build pipeline: a CI job for each game (path filters: engine changes rebuild every game, a game's own changes rebuild only that game), output to `site/games/<slug>`, and a `games.json` entry | M | E1 | LOAB deploys as today; a "hello" test game deploys to `/games/hello` and isn't listed |
 | E16 ✅ | `tools/new-game.sh <slug> "<Title>" <Prefix>`: makes `games/letsopena/<slug>` from the café's skeleton with an empty pack, SimRunner, CI entry and checklist | S | E13–E15 | A new game shell runs in the browser in under an hour |
-| E17 | Engine tests: the shared rules tested with a tiny test pack, separate from LOAB | M | E8–E10 | Engine tests run in CI alongside the game tests |
+| E17 🟡 | Engine tests: the shared rules tested with a tiny test pack, separate from LOAB | M | E8–E10 | Engine tests run in CI alongside the game tests |
 
 ### Phase C: café (proves the engine)
 
@@ -309,19 +309,34 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 - **The restaurant followed the same night** (about 23:00): `tools/new-game.sh` made the project, and its view, HUD and runner are thin subclasses of the engine's `PremisesView`, `HudShell` and `PremisesRunner`, which were taken out of the café first. Its day: two services, parties at tables, waiters, chefs per range, a porter, ingredient quality and the City Food Guide.
 - **Then the bakery, the shop, the gym and the hotel**, the same way, overnight into Tuesday. All six games are in the arcade in early access by Tuesday morning. Each has its own simulation (with a scripted player and tests), models, palette and title; the hotel is single-storey for now (H2, several floors, is still to do). The generic parts of `CafeDay` (arrivals by hour, the queue, seats) are the starting point for `VisitFlow` and `Session` (E8, E9), and the bar moves onto them later, with its balance as the gate.
 
-## 6b. Where things stand (Tuesday 1 December, early hours)
+## 6b. Where things stand (Monday 30 November, late evening)
 
 | Game | Folder / arcade slug | Status | Tests |
 |---|---|---|---|
 | Let's Open A Bar! | `bar` / `loab` | Full game; now on the shared engine for state, catalogue, layout, art kit, furniture, UI helpers | 69, balance 17/18 |
-| Let's Open A Café! | `cafe` / `cafe` | Early access, live, thumbnail | 9 |
-| Let's Open A Restaurant! | `restaurant` / `restaurant` | Early access, live, thumbnail | 7 |
-| Let's Open A Bakery! | `bakery` / `bakery` | Early access, live, thumbnail | 8 |
-| Let's Open A Shop! | `grocer` / `grocer` | Early access (first build checked overnight) | 8 |
-| Let's Open A Gym! | `gym` / `gym` | Early access (first build checked overnight) | 7 |
-| Let's Open A Hotel! | `hotel` / `hotel` | Early access, single storey (first build checked overnight) | 8 |
+| Let's Open A Café! | `cafe` / `cafe` | Early access, live, thumbnail | 9 + 6 series |
+| Let's Open A Restaurant! | `restaurant` / `restaurant` | Early access, live, thumbnail | 7 + 6 series |
+| Let's Open A Bakery! | `bakery` / `bakery` | Early access, live, thumbnail | 8 + 6 series |
+| Let's Open A Shop! | `grocer` / `grocer` | Early access, live, thumbnail | 8 + 6 series |
+| Let's Open A Gym! | `gym` / `gym` | Early access, live, thumbnail | 7 + 6 series |
+| Let's Open A Hotel! | `hotel` / `hotel` | Early access, single storey, live, thumbnail | 8 + 6 series |
 
 **Shared engine (`games/letsopena/engine`)**: `PremisesState`, `Catalog`/`GamePack`, `Layout` (grid, paths, seats), `PremisesGame` (building, staff, weather, ratings), `Rng`; view: `ModelKit`, `FurnitureLibrary` (30 models), `People`, `PremisesView`, `PremisesRunner`, `CameraRig`, `SurfaceDetail`, `Decals`, `Sfx`, `TiltShift`, shared shaders and materials; UI: `UiKit`, `HudShell`. Every series game is a thin layer on these; the bar uses the lower half (it keeps its own view, HUD and runner for now).
+
+**Centralised on 30 Nov / 1 Dec** (after measuring how much code was repeated in three or more games):
+
+| What | Was repeated | Now in the engine | Each game keeps |
+|---|---|---|---|
+| Aspect-ratio fitting | bar only | `UI/AspectFit` (1366x800 landscape, 800x1366 portrait, `ar-tall`/`ar-wide`, phone boost, large text) | nothing |
+| Stylesheets | 88% | `Resources/UI/Series.uss` (all layout) | an 8-colour palette (`--brand*` variables), ~60 lines |
+| WebGL build scripts | 81% | `Editor/SeriesBuild` | one line: `SeriesBuild.BuildWebGL("cafe", "Let's Open A Café!")` |
+| Runners (clock, saves, boot) | 79% | `PremisesRunner`: `BootScene`, `MakeRig`, `OpenUp`, `SkipDay`, `NextDay`, `TickClock`, `Save`, default building hooks | its types, save fix-ups, extra keys |
+| Day cycle | each game's own | `PremisesGame`: `IsOpen`, `InReport`, `Open`, `Tick`, `NextDay` | the day itself |
+| HUD tabs and screens | 56% | `HudShell`: `BuildPanel`, `StaffPanel`, `Kpi`, `Reviews`, `TitleScreen`, `NewGameModal` | its own tabs (menu, money …), intro, help, report figures |
+| Names, days, seasons | 100% identical | `Sim/Names` | nothing |
+| Test runners | 44% | `Tools~/SimHarness` (`Harness.T`, `RunDay`, six `[series]` checks every game runs) | its own tests and scripted player |
+
+Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
 **Tooling**: `tools/new-game.sh` makes a new game; `letsopena-build.yml` builds any game (race-safe when several land at once); `loab-ci.yml` runs every game's tests and compile checks on each push.
 
