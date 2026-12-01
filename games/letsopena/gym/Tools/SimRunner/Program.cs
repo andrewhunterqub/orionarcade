@@ -37,6 +37,7 @@ static class Program
 
     static void Script(GymGame g)
     {
+        foreach (var it in g.S.items) if (it.wear > 60 && g.S.cash > 2000) g.Repair(it.uid);   // keep the kit serviced
         var s = g.S;
         int Count(int role) => s.staff.Count(m => m.role == role);
         void HireRole(int role) { var a = s.applicants.Where(x => x.role == role).OrderByDescending(x => x.skill).FirstOrDefault(); if (a != null) g.Hire(a.uid); }

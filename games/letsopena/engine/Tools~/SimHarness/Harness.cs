@@ -231,6 +231,17 @@ namespace Orion.LetsOpenA.Testing
                 if (r.Season != "Autumn" || r.Year != 1) return $"reviewed {r.Season} year {r.Year}";
                 return r.Reviews > 0 ? null : "no reviews counted";
             });
+            T("[series] repairs put worn things right", () =>
+            {
+                var g = newCareer(15);
+                var it = g.State.items[0]; it.wear = 80;
+                int cost = g.RepairCost(it); float cash = g.State.cash;
+                if (cost <= 0) return "a repair costs nothing";
+                var e = g.Repair(it.uid); if (e != null) return e;
+                if (it.wear != 0) return "still worn";
+                if (Math.Abs(g.State.cash - (cash - cost)) > 0.01f) return "wrong charge";
+                return g.Repair(it.uid) != null ? null : "repaired something as good as new";
+            });
             T("[series] a fortnight without errors", () =>
             {
                 var g = newCareer(11);

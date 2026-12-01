@@ -111,7 +111,7 @@ namespace Shop.Game
                         Spacer(), Lbl("Markup", "card-sub"),
                         Btn("-", () => { ll.markup = Mathf.Max(0f, Mathf.Round((ll.markup - 0.05f) * 20f) / 20f); MarkDirty(); }, "btn-small"), Lbl($"+{l.markup * 100:0}%", "price"), Btn("+", () => { ll.markup = Mathf.Round((ll.markup + 0.05f) * 20f) / 20f; MarkDirty(); }, "btn-small"),
                         Spacer(), OfferButton(ll.id)));
-                    Add(Lbl($"{l.stock} on the shelves, costs £{rd.Cost:0.00}, sells at £{rd.Cost * (1f + l.markup):0.00}" + (rd.Spoil > 0 ? $", {rd.Spoil * 100:0}% goes off overnight" : "") + (l.soldToday + l.missedToday > 0 ? $"  -  today: {l.soldToday} sold, {l.missedToday} wanted but gone" : ""), "drink-meta"));
+                    Add(Lbl($"{l.stock} on the shelves, costs £{rd.Cost:0.00}, sells at £{rd.Cost * (1f + l.markup):0.00}" + (G.S.offer == l.id ? $" (£{rd.Cost * (1f + l.markup) * ShopGame.OfferPrice:0.00} on offer)" : "") + (rd.Spoil > 0 ? $", {rd.Spoil * 100:0}% goes off overnight" : "") + (l.soldToday + l.missedToday > 0 ? $"  -  today: {l.soldToday} sold, {l.missedToday} wanted but gone" : ""), "drink-meta"));
                 }
             }
         }

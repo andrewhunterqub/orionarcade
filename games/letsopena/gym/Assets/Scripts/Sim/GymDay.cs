@@ -245,6 +245,12 @@ namespace Gym.Sim
         void Done(Visit v)
         {
             if (v.kit >= 0 && _use.TryGetValue(v.kit, out var places)) for (int k = 0; k < places.Length; k++) if (places[k] == v) places[k] = null;
+            // Kit wears with use (task Y4); worn kit puts people off. Repair it from the Build tab.
+            if (v.kit >= 0 && _s.Item(v.kit) is PlacedItem used)
+            {
+                used.wear = Math.Min(100, used.wear + 0.03f);
+                if (used.wear > 50) { v.sat -= (used.wear - 50) / 5f; if (used.wear > 70) Complain("worn-out kit"); }
+            }
             v.kit = -1; v.done++;
             v.sat -= Math.Max(0, v.waited - 1f) * 5f * GymContent.Crowds[v.crowd].CrowdHate;
             // Lifters and regulars often add some cardio.

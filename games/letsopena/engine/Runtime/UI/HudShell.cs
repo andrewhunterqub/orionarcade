@@ -191,6 +191,8 @@ namespace Orion.LetsOpenA.UI
                 var card = El("card", "card-sel");
                 card.Add(Lbl(d.Name, "card-title"));
                 card.Add(Lbl(d.Blurb, "card-sub"));
+                card.Add(Row(Lbl("Wear", "row-label"), Bar(sel.wear / 100f, sel.wear > 60 ? new Color(0.9f, 0.4f, 0.35f) : (Color?)null)));
+                if (sel.wear >= 5) card.Add(Row(Spacer(), Btn($"Repair ({Money(g.RepairCost(sel))})", () => { var e = g.Repair(sel.uid); if (e != null) Flash(e); else Flash($"{d.Name}: good as new.", true); MarkDirty(); }, "btn-small")));
                 card.Add(Row(Btn("Move", () => run.StartMove(sel.uid), "btn-small"), Btn("Rotate", () => { var e = g.Move(sel.uid, sel.x, sel.y, (sel.rot + 1) % 4); if (e != null) Flash(e); MarkDirty(); }, "btn-small"),
                     Btn($"Sell (+{Money(g.SellValue(sel))})", () => { var e = g.Sell(sel.uid); if (e != null) Flash(e); else run.Deselect(); MarkDirty(); }, "btn-small", "btn-bad")));
                 Add(card);

@@ -105,6 +105,22 @@ namespace Orion.LetsOpenA
         public int BuildingSpend => Base.GetFlag("building_spend");
         void Spent(float amount) => Base.SetFlag("building_spend", BuildingSpend + (int)Math.Round(amount));
 
+        /// What a repair costs: up to a third of the price, in proportion to the wear.
+        public int RepairCost(PlacedItem it) => (int)Math.Ceiling(Catalog.Item(it.id).Cost * 0.33f * it.wear / 100f);
+
+        /// Repairs an item back to as-new (between days).
+        public string Repair(int uid)
+        {
+            if (BuildBlocked != null) return BuildBlocked;
+            var it = Base.Item(uid);
+            if (it == null) return "Gone";
+            if (it.wear < 5) return "It's as good as new";
+            int cost = RepairCost(it);
+            if (Base.cash < cost) return "Not enough cash";
+            Base.cash -= cost; it.wear = 0;
+            return null;
+        }
+
         /// One of the item's kind left, so it's the last one (for CantSell).
         protected bool Last(PlacedItem it) => Base.items.FindAll(i => i.id == it.id).Count == 1;
 
