@@ -7,7 +7,8 @@ export function createSounds() {
       if (!Audio) return null;
       context = new Audio();
     }
-    if (context.state === 'suspended') context.resume().catch(() => {});
+    // 'suspended' or WebKit's 'interrupted' (after a call or switching apps).
+    if (context.state !== 'running') context.resume().catch(() => {});
     return context;
   };
   function tone({ frequency = 880, duration = 0.08, type = 'sine', volume = 0.18, slide = 0 }) {

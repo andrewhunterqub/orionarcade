@@ -20,12 +20,17 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 // ---------- Settings ----------
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
-  voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
+  voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
   cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds',
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
-if (settings.showGrid === false && settings.gridType === 'thirds') settings.gridType = 'off';
+if ('showGrid' in settings) {
+  // Older versions stored an on/off grid; it became a grid type.
+  if (settings.showGrid === false && settings.gridType === 'thirds') settings.gridType = 'off';
+  delete settings.showGrid;
+  try { localStorage.setItem('camposure.settings', JSON.stringify(settings)); } catch { /* ignore */ }
+}
 // Links and app shortcuts can pick a mode: ?mode=selfie
 {
   const requested = new URLSearchParams(location.search).get('mode');
@@ -549,7 +554,9 @@ function applyPose(assessment, subject, now, people = []) {
     return;
   }
   // Screen order (left to right as the user sees it) for naming people.
-  const ordered = [...candidates].sort((a, b) => (isFront() ? b.center.x - a.center.x : a.center.x - b.center.x));
+  // Name positions from the viewer's side: the mirrored preview, or the group's own view when they hear directions on a tripod.
+  const reverse = isFront() || settings.selfDirected;
+  const ordered = [...candidates].sort((a, b) => (reverse ? b.center.x - a.center.x : a.center.x - b.center.x));
   poseMatches = candidates.map((person) => ({ ...matchPose(pose, person.landmarks, frameAspect), anchor: anchorFor(person.landmarks), person }));
   const done = poseMatches.filter((match) => match.score >= 80).length;
   const weakest = poseMatches.reduce((a, b) => (b.score < a.score ? b : a));
@@ -770,14 +777,17 @@ function handTrigger(people, now) {
     startCountdown(Math.max(3, Number(settings.timer) || 3));
   }
 }
-let smileSince = 0;
+let smileSince = 0, smileReset = true;
 function smileShutter(people, now) {
-  const faces = people.filter((person) => person.face?.hasBlendshapes).map((person) => person.face);
-  const smiling = faces.length && faces.every((face) => face.smile > 0.6 && face.blink < 0.45);
-  if (!settings.smileShutter || !smiling || countdownTimer || capturing || now - lastCapture < 3000) { smileSince = 0; return; }
+  // Everyone the body tracker sees must have a detected, smiling face with open eyes.
+  const visible = people.filter((person) => person.head);
+  const smiling = visible.length > 0 && visible.every((person) => person.face?.hasBlendshapes && person.face.smile > 0.6 && person.face.blink < 0.45);
+  if (!smiling) smileReset = true;
+  if (!settings.smileShutter || !smiling || !smileReset || countdownTimer || capturing || now - lastCapture < 3000) { smileSince = 0; return; }
   if (!smileSince) smileSince = now;
   else if (now - smileSince > 350) {
     smileSince = 0;
+    smileReset = false; // One photo per smile: wait for the smile to drop before firing again.
     capture('smile');
   }
 }
@@ -1128,6 +1138,8 @@ function init() {
   renderTips();
   syncQuick();
   $('start').addEventListener('click', start);
+  // Taps keep audio allowed (iOS can interrupt it after switching apps).
+  for (const element of [$('shutter'), frameEl]) element.addEventListener('pointerdown', () => sounds.unlock());
   $('shutter').addEventListener('click', () => {
     if (countdownTimer) { cancelCountdown(); return; }
     const seconds = Number(settings.timer) || 0;
@@ -1238,7 +1250,7 @@ function init() {
   $('grid-select').addEventListener('change', () => { settings.gridType = $('grid-select').value; save(); syncQuick(); });
   bindToggle('show-level', 'showLevel');
   bindToggle('mirror-save', 'mirrorSave');
-  bindToggle('camera-assist', 'cameraAssist', (on) => { if (on) applyContinuousModes(); });
+  bindToggle('camera-assist', 'cameraAssist', (on) => { if (on) { if (focusLocked) unlockFocus(); else applyContinuousModes(); } });
   bindToggle('keep-photos', 'keepPhotos', (on) => { store.setPersist(on); renderGallery(); });
   bindToggle('smart-scenes', 'smartScenes', (on) => { if (on) enableSmartScenes(); });
   if (settings.smartScenes) $('smart-status').textContent = 'The photo-type model loads when you start the camera.';
@@ -1328,13 +1340,18 @@ function init() {
 // Long press: meter and focus on a point, then hold focus and exposure there.
 async function lockFocus(event) {
   if (!track) return;
+  const generation = cameraGeneration;
   vibrate(20);
+  // Moving an existing lock: let the camera meter and focus again first.
+  if (focusLocked) { focusLocked = false; $('lock-badge').hidden = true; await applyContinuousModes(); }
   await tapFocus(event);
   await wait(700);
+  if (generation !== cameraGeneration || !track) return;
   const locked = [];
   for (const name of ['focusMode', 'exposureMode', 'whiteBalanceMode']) {
     if (capabilities[name]?.includes?.('manual') && await applyConstraint({ [name]: 'manual' })) locked.push(name);
   }
+  if (generation !== cameraGeneration) return;
   if (!locked.length) { toast('This camera can’t lock focus and exposure from the browser.'); return; }
   focusLocked = true;
   $('lock-badge').hidden = false;

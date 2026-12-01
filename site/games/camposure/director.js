@@ -64,7 +64,8 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   if ((scene === 'pet' || scene === 'food') && objects) objectIssues(scene, objects, add);
   if (scene === 'scenery' && horizon) {
     if (!device.known && Math.abs(horizon.tilt) > 2) {
-      add({ id: 'horizonTilt', priority: 70, weight: 12, arrow: horizon.tilt > 0 ? 'cw' : 'ccw', text: 'Straighten the horizon' });
+      // Tilt is measured on the raw image; a mirrored preview turns the other way.
+      add({ id: 'horizonTilt', priority: 70, weight: 12, arrow: (horizon.tilt > 0) !== mirrored ? 'cw' : 'ccw', text: 'Straighten the horizon' });
     }
     if (Math.abs(horizon.y - 0.5) < 0.07) {
       add({ id: 'horizonMiddle', priority: 30, weight: 5, arrow: horizon.y >= 0.5 ? 'up' : 'down', text: 'Horizon in the middle: put it on a third line' });
@@ -174,7 +175,9 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
 
   // Posing and expression.
   // People in screen order (left to right as the user sees them) so group directions can name them.
-  const onScreen = [...people].sort((a, b) => (mirrored ? b.center.x - a.center.x : a.center.x - b.center.x));
+  // Reverse for a mirrored preview, and when a group hears directions on a tripod (their left is the camera's right).
+  const reverse = mirrored || (selfDirected && !frontCamera);
+  const onScreen = [...people].sort((a, b) => (reverse ? b.center.x - a.center.x : a.center.x - b.center.x));
   for (const person of subjects) {
     const face = person.face;
     const named = profile.group && people.length > 1 ? `The person ${positionName(onScreen.indexOf(person), onScreen.length)}` : '';
