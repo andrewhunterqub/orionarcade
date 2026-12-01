@@ -46,6 +46,12 @@ namespace Bake.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => BakeEvents.All;
+        public override IList<Scenario> Scenarios => ScenarioList;
+        static readonly List<Scenario> ScenarioList = new List<Scenario>
+        {
+            Scenario.Rescue("the bakery", 3.0f, 28),
+            Scenario.Profit(2300, 14),
+        };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("sellout", "Sold out", "Sell 300 bakes in a day.", g => ((BakeGame)g).LastDay?.sold >= 300),

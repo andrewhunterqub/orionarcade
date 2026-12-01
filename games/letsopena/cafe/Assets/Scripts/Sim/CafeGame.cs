@@ -46,6 +46,14 @@ namespace Cafe.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => CafeEvents.All;
+        public override IList<Scenario> Scenarios => ScenarioList;
+        static readonly List<Scenario> ScenarioList = new List<Scenario>
+        {
+            Scenario.Rescue("The Corner Café", 3.4f, 28),
+            Scenario.Profit(1500, 14),
+            new Scenario { Id = "rush", Name = "The new offices", Days = 21, Brief = "A huge office block has opened across the road. Hundreds of people want coffee before nine.",
+                Target = "Serve 150 customers in a day within 21 days.", Setup = g => g.State.cash = 9000, Won = g => ((CafeGame)g).S.bestDay >= 150 },
+        };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("rush", "Rush hour hero", "Serve 150 customers in a day.", g => ((CafeGame)g).S.bestDay >= 150),

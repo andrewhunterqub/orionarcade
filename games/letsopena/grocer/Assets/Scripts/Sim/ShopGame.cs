@@ -49,6 +49,12 @@ namespace Shop.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => ShopEvents.All;
+        public override IList<Scenario> Scenarios => ScenarioList;
+        static readonly List<Scenario> ScenarioList = new List<Scenario>
+        {
+            Scenario.Rescue("the shop", 2.6f, 35),
+            Scenario.Profit(4200, 14),
+        };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("busy", "Pillar of the parade", "Serve 250 customers in a day.", g => ((ShopGame)g).S.bestDay >= 250),

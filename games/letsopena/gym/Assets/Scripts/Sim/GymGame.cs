@@ -48,6 +48,14 @@ namespace Gym.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => GymEvents.All;
+        public override IList<Scenario> Scenarios => ScenarioList;
+        static readonly List<Scenario> ScenarioList = new List<Scenario>
+        {
+            Scenario.Rescue("Ironworks Gym", 3.8f, 28),
+            Scenario.Profit(1800, 42),
+            new Scenario { Id = "members", Name = "Grow the club", Days = 28, Brief = "The landlord will only renew the lease if the gym is busy.",
+                Target = "Reach 400 members within 28 days.", Won = g => ((GymGame)g).S.MembersTotal() >= 400 },
+        };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("members", "Thousand club", "Reach 1,000 members.", g => ((GymGame)g).S.bestMembers >= 1000),

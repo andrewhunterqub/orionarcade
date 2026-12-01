@@ -47,6 +47,12 @@ namespace Hotel.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => HotelEvents.All;
+        public override IList<Scenario> Scenarios => ScenarioList;
+        static readonly List<Scenario> ScenarioList = new List<Scenario>
+        {
+            Scenario.Rescue("The Albany", 2.8f, 42),
+            Scenario.Profit(3500, 21),
+        };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("full", "No vacancies", "Every room sold for the night (with at least eight rooms).", g => ((HotelGame)g).LastDay is HotelRecord r && r.rooms >= 8 && r.roomsSold >= r.rooms),

@@ -291,6 +291,7 @@ namespace Orion.LetsOpenA.UI
             if (run.HasSave) col.Add(Btn("Continue", () => { if (cont()) CloseOverlay(); else Flash("Couldn't load your save"); }, "btn-primary", "title-btn"));
             col.Add(Btn(newLabel, onNew, run.HasSave ? "btn" : "btn-primary", "title-btn"));
             if (run.HasDaily) col.Add(Btn("Daily challenge", () => ShowDailyIntro(run), "title-btn"));
+            if (run.Scenarios != null && run.Scenarios.Count > 0) col.Add(Btn("Scenarios", () => ShowScenarios(run), "title-btn"));
             col.Add(Btn("How to play", onHelp, "title-btn"));
             col.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
             col.Add(SeriesRow(GamePack.Current?.Slug));
@@ -308,6 +309,31 @@ namespace Orion.LetsOpenA.UI
                 (best != null ? $"\n\nYour best today: {Money(best.Value)}." : "") + "\n\nA new one every day. It saves separately, so your career is safe.");
             m.Add(Btn("Start", () => { run.StartDaily(); CloseOverlay(); MarkDirty(); }, "btn-primary", "option"));
             m.Add(Btn("Back", BackToTitle, "option"));
+        }
+
+        void ShowScenarios(PremisesRunner run)
+        {
+            var m = Modal("Scenarios", "Set-piece starts with a target and a deadline. They save separately, so your career is safe.", true);
+            foreach (var sc in run.Scenarios)
+            {
+                var s2 = sc;
+                bool won = run.ScenarioWon(sc.Id);
+                var card = El("card");
+                card.Add(Row(Lbl((won ? "<color=#f0c050>★</color> " : "") + sc.Name, "card-title"), Spacer(), Lbl(won ? "Won" : $"{sc.Days} days", won ? "good-text" : "card-sub")));
+                card.Add(Lbl(sc.Brief, "card-sub"));
+                card.Add(Lbl(sc.Target, "body"));
+                card.Add(Row(Spacer(), Btn("Play", () => { run.StartScenario(s2.Id); CloseOverlay(); MarkDirty(); }, "btn-small", "btn-good")));
+                m.Add(card);
+            }
+            m.Add(Btn("Back", BackToTitle, "option"));
+        }
+
+        /// A scenario has ended: won (in how many days) or out of time; try again or back to the title.
+        public void ShowScenarioResult(Scenario sc, bool won, int days, Action again)
+        {
+            var m = Modal(won ? sc.Name + ": won!" : sc.Name + ": out of time", won ? $"You did it in {days} day{(days == 1 ? "" : "s")}. {sc.Target}" : $"Not this time. {sc.Target}");
+            m.Add(Btn(won ? "Play it again" : "Try again", () => { again(); CloseOverlay(); MarkDirty(); }, "btn-primary", "option"));
+            m.Add(Btn("Back to the title", BackToTitle, "option"));
         }
 
         /// The end of the daily challenge: the score, today's best, play again or back to the title.
@@ -365,6 +391,7 @@ namespace Orion.LetsOpenA.UI
         /// The goal box: the current goal and its reward, or allDone once they're all done.
         protected void ShowGoal(PremisesGame g, string allDone)
         {
+            if (g.CurrentScenario is Scenario sc) { _goalText.text = $"{sc.Target} (day {Math.Min(g.State.day + 1, sc.Days)} of {sc.Days})"; return; }
             if (g.State.mode == 3) { _goalText.text = $"Daily challenge: day {Math.Min(g.State.day + 1, PremisesRunner.DailyDays)} of {PremisesRunner.DailyDays}. Finish with as much cash as you can."; return; }
             var goal = g.CurrentGoal;
             _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : allDone;

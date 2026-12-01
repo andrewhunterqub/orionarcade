@@ -65,6 +65,7 @@ namespace Orion.LetsOpenA
             var err = L.CanPlace(id, x, y, rot);
             if (err != null) return err;
             Base.cash -= d.Cost;
+            Spent(d.Cost);
             Base.items.Add(new PlacedItem { uid = Base.nextUid++, id = id, x = x, y = y, rot = rot });
             L.Rebuild(); L.ClearPathCache();
             return null;
@@ -94,10 +95,15 @@ namespace Orion.LetsOpenA
             var why = CantSell(it);
             if (why != null) return why;
             Base.cash += SellValue(it);
+            Spent(-SellValue(it));
             Base.items.Remove(it);
             L.Rebuild(); L.ClearPathCache();
             return null;
         }
+
+        /// Money put into building (less what selling got back): a scenario's profit leaves it out.
+        public int BuildingSpend => Base.GetFlag("building_spend");
+        void Spent(float amount) => Base.SetFlag("building_spend", BuildingSpend + (int)Math.Round(amount));
 
         /// One of the item's kind left, so it's the last one (for CantSell).
         protected bool Last(PlacedItem it) => Base.items.FindAll(i => i.id == it.id).Count == 1;
@@ -111,6 +117,7 @@ namespace Orion.LetsOpenA
             if ((floor ? Base.floor : Base.wall) == id) return null;
             if (Base.cash < st.Cost) return "Not enough cash";
             Base.cash -= st.Cost;
+            Spent(st.Cost);
             if (floor) Base.floor = id; else Base.wall = id;
             return null;
         }
@@ -287,6 +294,38 @@ namespace Orion.LetsOpenA
                 Base.goalIndex++;
                 goal = CurrentGoal;
             }
+        }
+
+        // ---- Scenarios (shared) ----
+
+        public virtual IList<Scenario> Scenarios => null;
+        public Scenario CurrentScenario
+        {
+            get
+            {
+                if (Base.mode != 2 || Scenarios == null) return null;
+                foreach (var sc in Scenarios) if (sc.Id == Base.scenario) return sc;
+                return null;
+            }
+        }
+
+        /// Turns this fresh game into scenario `id`.
+        public bool StartScenario(string id)
+        {
+            if (Scenarios == null) return false;
+            foreach (var sc in Scenarios)
+                if (sc.Id == id) { sc.Setup?.Invoke(this); Base.mode = 2; Base.scenario = id; Base.scenarioResult = 0; L.Rebuild(); return true; }
+            return false;
+        }
+
+        /// After each night: 1 won, 2 out of days, 0 still going (and sets scenarioResult).
+        public int CheckScenario()
+        {
+            var sc = CurrentScenario;
+            if (sc == null || Base.scenarioResult != 0) return Base.scenarioResult;
+            if (sc.Won(this)) Base.scenarioResult = 1;
+            else if (Base.day >= sc.Days) Base.scenarioResult = 2;
+            return Base.scenarioResult;
         }
 
         // ---- Trophies (shared): checked as each day closes ----

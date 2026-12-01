@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Orion.LetsOpenA.UI;
 using UnityEngine;
 
@@ -87,7 +88,7 @@ namespace Orion.LetsOpenA.View
             foreach (var t in trophies) Hud.Flash("Trophy: " + t.Name + "!", true);
         }
 
-        public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); DailyCheck(); }
+        public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); DailyCheck(); ScenarioCheck(); }
 
         /// Call every frame: runs the clock while open (paused under a modal).
         protected void TickClock()
@@ -115,7 +116,8 @@ namespace Orion.LetsOpenA.View
         /// The daily challenge saves apart from the career (it never overwrites your career save).
         public string DailyKey => Slug + "_daily_v1";
         public bool HasSave => PlayerPrefs.HasKey(SaveKey);
-        protected void SaveState(PremisesState s) { PlayerPrefs.SetString(s.mode == 3 ? DailyKey : SaveKey, JsonUtility.ToJson(s)); PlayerPrefs.Save(); }
+        public string ScenarioKey => Slug + "_scenario_v1";
+        protected void SaveState(PremisesState s) { PlayerPrefs.SetString(s.mode == 3 ? DailyKey : s.mode == 2 ? ScenarioKey : SaveKey, JsonUtility.ToJson(s)); PlayerPrefs.Save(); }
         protected T LoadState<T>() where T : PremisesState => LoadStateFrom<T>(SaveKey);
         protected T LoadStateFrom<T>(string key) where T : PremisesState
         {
@@ -150,6 +152,32 @@ namespace Orion.LetsOpenA.View
             if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=dailyend")) g.State.day = DailyDays - 1;
             Bind(g);
             Save();
+        }
+
+        // ---- Scenarios (shared): a set-up start, a target and a deadline ----
+
+        public IList<Scenario> Scenarios => _scenarios ??= MakeCareer(1, 1)?.Scenarios;
+        IList<Scenario> _scenarios;
+        public bool ScenarioWon(string id) => PlayerPrefs.GetInt(Slug + "_scenario_won_" + id, 0) == 1;
+
+        public void StartScenario(string id)
+        {
+            var g = MakeCareer((ulong)DateTime.Now.Ticks, 1);
+            if (!g.StartScenario(id)) return;
+            Bind(g);
+            Save();
+        }
+
+        void ScenarioCheck()
+        {
+            if (Game.State.mode != 2) return;
+            var sc = Game.CurrentScenario;
+            int r = Game.CheckScenario();
+            if (sc == null || r == 0) return;
+            Game.State.pendingCard = null;
+            if (r == 1) { PlayerPrefs.SetInt(Slug + "_scenario_won_" + sc.Id, 1); }
+            PlayerPrefs.DeleteKey(ScenarioKey); PlayerPrefs.Save();
+            Hud.ShowScenarioResult(sc, r == 1, Game.State.day, () => StartScenario(sc.Id));
         }
 
         /// Called after each night in the challenge: after the seventh, the result.

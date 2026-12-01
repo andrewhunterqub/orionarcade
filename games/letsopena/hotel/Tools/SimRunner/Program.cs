@@ -12,6 +12,7 @@ static class Program
     static int Main(string[] args)
     {
         string cmd = args.Length > 0 ? args[0] : "test";
+        if (cmd == "scenarios") return Harness.ScenarioReport(seed => HotelGame.NewCareer(seed), g => Script((HotelGame)g));
         if (cmd == "play") { Play(args.Length > 1 ? int.Parse(args[1]) : 28, args.Length > 2 ? ulong.Parse(args[2]) : 1UL, true); return 0; }
         return Tests();
     }

@@ -32,6 +32,33 @@ namespace Orion.LetsOpenA.Testing
             return g.InReport ? null : "ended but no report";
         }
 
+        /// Plays every scenario with the game's scripted player over a few seeds and prints how often it wins
+        /// and how fast (for tuning targets): dotnet run -c Release -- scenarios
+        public static int ScenarioReport(Func<ulong, PremisesGame> newCareer, Action<PremisesGame> script)
+        {
+            var g0 = newCareer(1);
+            if (g0.Scenarios == null) { Console.WriteLine("No scenarios"); return 0; }
+            foreach (var sc in g0.Scenarios)
+            {
+                int wins = 0; var days = new System.Collections.Generic.List<int>(); var reached = new System.Collections.Generic.List<string>();
+                for (ulong seed = 1; seed <= 5; seed++)
+                {
+                    var g = newCareer(seed); g.StartScenario(sc.Id);
+                    while (g.CheckScenario() == 0)
+                    {
+                        if (g.PendingEvent != null) g.ChooseEvent(0);
+                        script(g);
+                        if (RunDay(g) != null) break;
+                        g.NextDay();
+                    }
+                    if (g.State.scenarioResult == 1) { wins++; days.Add(g.State.day); }
+                    reached.Add($"{g.State.rating:0.0}★ £{Scenario.TradingProfit(g):0}");
+                }
+                Console.WriteLine($"{sc.Id,-10} {wins}/5 won" + (days.Count > 0 ? $", in {string.Join(", ", days)} days (limit {sc.Days})" : $" (limit {sc.Days})") + "  reached: " + string.Join(" | ", reached));
+            }
+            return 0;
+        }
+
         /// The series-wide checks: a new career opens and is reachable, building and selling refunds half,
         /// you can't build while open, hiring and letting go work, the clock and weeks roll on.
         public static void Common(Func<ulong, PremisesGame> newCareer)
@@ -120,6 +147,27 @@ namespace Orion.LetsOpenA.Testing
                 }
                 float a = Week(20261201UL), b = Week(20261201UL);
                 return Math.Abs(a - b) < 0.01f ? null : $"£{a:0} vs £{b:0}";
+            });
+            T("[series] scenarios set up and end", () =>
+            {
+                var g0 = newCareer(8);
+                if (g0.Scenarios == null) return null;
+                foreach (var sc in g0.Scenarios)
+                {
+                    var g = newCareer(8);
+                    if (!g.StartScenario(sc.Id)) return $"{sc.Id}: didn't start";
+                    if (g.CurrentScenario != sc) return $"{sc.Id}: not current";
+                    if (g.CheckScenario() != 0) return $"{sc.Id}: over before it started";
+                    int guard = 0;
+                    while (g.CheckScenario() == 0 && ++guard <= sc.Days + 1)
+                    {
+                        if (g.PendingEvent != null) g.ChooseEvent(0);
+                        var e = RunDay(g); if (e != null) return $"{sc.Id}: {e}";
+                        g.NextDay();
+                    }
+                    if (g.CheckScenario() == 0) return $"{sc.Id}: never ended";
+                }
+                return null;
             });
             T("[series] a fortnight without errors", () =>
             {

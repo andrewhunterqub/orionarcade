@@ -46,6 +46,14 @@ namespace Rest.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => RestEvents.All;
+        public override IList<Scenario> Scenarios => ScenarioList;
+        static readonly List<Scenario> ScenarioList = new List<Scenario>
+        {
+            Scenario.Rescue("Marlowe's", 4.0f, 28),
+            Scenario.Profit(4000, 14),
+            new Scenario { Id = "guide", Name = "Chasing a star", Days = 56, Brief = "You've been told the City Food Guide's inspectors are eating out in your part of town this season.",
+                Target = "Win a star in the City Food Guide within 56 days.", Setup = g => g.State.cash = 20000, Won = g => ((RestGame)g).S.guideStars >= 1 },
+        };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("guide", "In the guide", "Win a star in the City Food Guide.", g => ((RestGame)g).S.guideStars >= 1),
