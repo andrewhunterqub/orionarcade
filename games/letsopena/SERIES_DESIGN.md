@@ -344,6 +344,11 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 **Trophies (1 Dec, early hours):** the trophy part of C7, R6, B6, G6, Y6 and H8. Nine common (first day, week, month, year, four and five stars, a team of five, £25,000, ten crises handled) and two per game (café: 150 served in a day, five perfect latte-art pours; restaurant: a guide star, 120 covers; bakery: 300 sold, a day with no waste; shop: 250 served, a day with nothing missing; gym: 1,000 members, 60 class places; hotel: every room sold with eight or more, 300 guests). Targets checked against 12-week scripted runs. The career acts, scenarios and daily challenge in those tasks are still to do.
 
+| Goals | 100% identical | `Sim/Goals` (`Goal.Of`), `PremisesGame.CheckGoals`, `HudShell.ShowGoal` | its goal list |
+| Daily challenge | new | `PremisesRunner.StartDaily` (date seed, own save key, today's best), `HudShell` button, intro and result | two one-line hooks (`MakeCareer`, `Bind`) |
+
+**Daily challenge (1 Dec, early hours):** the daily-challenge part of C7, R6, B6, G6, Y6 and H8. Every title screen has a Daily challenge button: today's start is the same for everyone (seeded by the date: place, staff, weather, morning events), seven days, finish with as much cash as you can. It saves under `<slug>_daily_v1`, so careers are untouched; today's best is kept in the browser. A `[series]` test checks the same seed plays out the same. Online leaderboards for it would need Firestore rules (owner decision).
+
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
 **Tooling**: `tools/new-game.sh` makes a new game; `letsopena-build.yml` builds any game (race-safe when several land at once); `loab-ci.yml` runs every game's tests and compile checks on each push.
