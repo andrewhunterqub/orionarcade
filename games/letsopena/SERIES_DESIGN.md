@@ -338,11 +338,11 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 | Morning events (crises) | new | `Sim/Events` + `PremisesGame` (roll, save, choose, shared effects, today's demand), `HudShell.ShowEvent`, runner asks before opening | five events in its own `<Game>Events.cs` |
 
-**Morning events (1 Dec, early hours):** the crises in C6, R5, B5, G5, Y4 and H7 are one shared system. Some mornings (about one in three allowed mornings, with at least three days between them, never before day 3) something happens and you choose: the café's espresso machine plays up, a critic books the restaurant, the bakery's oven won't heat, the shop's fridge dies, a budget gym opens nearby, a pipe bursts in the hotel. Choices cost money, change today's demand, nudge the star rating, staff morale, word of mouth or item wear. Every game has five. The mini-games in those tasks are still to do. `qa=event` in the URL shows the first event on day one for QA.
+**Morning events (1 Dec, early hours):** the crises in C6, R5, B5, G5, Y4 and H7 are one shared system. Some mornings (about one in three allowed mornings, with at least three days between them, never before day 3) something happens and you choose: the café's espresso machine plays up, a critic books the restaurant, the bakery's oven won't heat, the shop's fridge dies, a budget gym opens nearby, a pipe bursts in the hotel. Choices cost money, change today's demand, nudge the star rating, staff morale, word of mouth or item wear. Every game has five. The mini-games in those tasks now have a first form (the shared hands-on bar, below). `qa=event` in the URL shows the first event on day one for QA.
 
 | Trophies | new | `Sim/Trophies` (nine common), `PremisesGame.CheckTrophies` at closing, toast, `HudShell.TrophyButton`/`ShowTrophies` | two of its own (`GameTrophies`) |
 
-**Trophies (1 Dec, early hours):** the trophy part of C7, R6, B6, G6, Y6 and H8. Nine common (first day, week, month, year, four and five stars, a team of five, £25,000, ten crises handled) and two per game (café: 150 served in a day, five perfect latte-art pours; restaurant: a guide star, 120 covers; bakery: 300 sold, a day with no waste; shop: 250 served, a day with nothing missing; gym: 1,000 members, 60 class places; hotel: every room sold with eight or more, 300 guests). Targets checked against 12-week scripted runs. The career acts, scenarios and daily challenge in those tasks are still to do.
+**Trophies (1 Dec, early hours):** the trophy part of C7, R6, B6, G6, Y6 and H8. Nine common (first day, week, month, year, four and five stars, a team of five, £25,000, ten crises handled) and two per game (café: 150 served in a day, five perfect latte-art pours; restaurant: a guide star, 120 covers; bakery: 300 sold, a day with no waste; shop: 250 served, a day with nothing missing; gym: 1,000 members, 60 class places; hotel: every room sold with eight or more, 300 guests). Targets checked against 12-week scripted runs. Scenarios, the daily challenge and longer careers followed (below).
 
 | Goals | 100% identical | `Sim/Goals` (`Goal.Of`), `PremisesGame.CheckGoals`, `HudShell.ShowGoal` | its goal list |
 | Daily challenge | new | `PremisesRunner.StartDaily` (date seed, own save key, today's best), `HudShell` button, intro and result | two one-line hooks (`MakeCareer`, `Bind`) |
@@ -379,6 +379,29 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
 **Tooling**: `tools/new-game.sh` makes a new game; `letsopena-build.yml` builds any game (race-safe when several land at once); `loab-ci.yml` runs every game's tests and compile checks on each push.
+
+## 6c. Handover (Tuesday 1 December, morning)
+
+*Written for the owner at the end of the overnight autonomous run (30 Nov evening to 1 Dec 12:00).*
+
+**Done, live and checked in the browser**
+- Seven games in the arcade: the bar (full) and café, restaurant, bakery, shop, gym, hotel (early access), each with a thumbnail and the "Let's Open A…" tag; `?tag=lets-open-a` filters the arcade to the series.
+- The shared engine now carries almost everything the six series games have in common (table in 6b): layout and stylesheet, aspect-ratio fitting (landscape, portrait, ultra-wide, phone), the WebGL build, the game loop and saves, the HUD tabs and screens, names, goals, morning events, trophies, the daily challenge, scenarios, the hands-on mini-game, season reviews, wear and repairs, and a headless test kit with 11 `[series]` checks every game runs.
+- Game-specific additions: menu engineering for the restaurant (R4), special offers for the shop (G4), worn kit at the gym (Y4), hotel occupancy / average rate / revenue per available room (H4).
+- Every change was compiled, tested headless, built by CI, deployed and checked with screenshots (desktop, and phone or tablet where layout changed). Fixes found that way: the open button clipping on a portrait tablet, the hotel tagline beside its button on touch screens, the hands-on panel position, the goal box covering the side panel, touch wording, unearned trophies showing filled stars, crowded shop and restaurant rows.
+
+**Gates at hand-over:** bar 69/69 tests, balance 17/18, every game's UnityCheck 0 errors, `npm run check` OK; series tests café 23, restaurant 22, bakery 22, shop 23, gym 21, hotel 22.
+
+**Not done / next**
+1. Move the bar onto the shared HUD and runner (E13 for LOAB). The biggest remaining duplication (the bar keeps a 1,200-line HUD and a 700-line runner), but it has many bar-only features (sandbox, scenarios, daily, visiting, walk mode), so it needs a careful step-by-step move with screenshot comparison. Recommended as the next big piece.
+2. Each game's own deep systems: the bakery's production chain (B2), the restaurant's bookings diary (R2), the hotel's floors (H2), the gym's classes and smoothie bar (Y3/Y5), the café's laptop and linger rules (C4).
+3. Art: each game still uses the shared furniture with recolours; per-game models (C8, R7, B7, G7, Y7, H9) and sound.
+4. Balance: the scripted players are average, so rating goals are hard for them in the café, shop and hotel; real play will tell whether the targets are right.
+
+**Owner decisions needed**
+- Online leaderboards for the daily challenge and trophies would need new Firestore collections and rules (the owner publishes `firestore.rules`).
+- When to take the early-access tag off each game (section 5 lists the criteria).
+- Whether to start the bar migration (item 1 above) next.
 
 ## 7. Risks
 
