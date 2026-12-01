@@ -34,6 +34,7 @@ namespace Shop.Sim
         public int version = 1;
         public string shopName = "Patel's Corner Shop";
         public List<StockLine> stock = new List<StockLine>();
+        public string offer = "";   // the range on special offer (task G4): a quarter off, and people come in for it
         public List<ShopRecord> history = new List<ShopRecord>();
         public float[] awareness = new float[6];
         public int customersTotal, bestDay;

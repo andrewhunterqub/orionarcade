@@ -76,11 +76,21 @@ namespace Shop.Game
             BuildPanel(G, _run, new[] { "Tills", "Displays", "Decor", "Lighting" });
         }
 
+        /// "Offer" on a range: puts it on special offer (one at a time); pressed again takes it off.
+        Button OfferButton(string id)
+        {
+            bool on = G.S.offer == id;
+            var b = Btn(on ? "On offer" : "Offer", () => { var e = G.SetOffer(on ? "" : id); if (e != null) Flash(e); MarkDirty(); }, "btn-small");
+            b.EnableInClassList("btn-on", on);
+            return b;
+        }
+
         void StockTab()
         {
             var st = G.S;
             Add(Lbl("Stock", "side-title"));
             Add(Lbl("Set tomorrow's order for each range. It arrives first thing (by 10 without a shelf stacker) and you pay for it on delivery. Fresh things go off overnight. The markup is on top of what you pay.", "hint"));
+            Add(Lbl(string.IsNullOrEmpty(G.S.offer) ? "Special offer: put one range on offer (a quarter off). It brings in more of the people who want it and fills their baskets, for less margin." : $"On offer: {ShopContent.Range(G.S.offer).Name}, a quarter off. More come in for it; you make less on each one.", "hint"));
             for (int f = 0; f < 4; f++)
             {
                 var fix = (Fixture)f;
@@ -98,7 +108,8 @@ namespace Shop.Game
                     Add(Row(Lbl(rd.Name, "drink-name"), Spacer(),
                         Btn("-", () => { ll.order = Math.Max(0, ll.order - 10); MarkDirty(); }, "btn-small"), Lbl($"{l.order,3}", "price"), Btn("+", () => { ll.order += 10; MarkDirty(); }, "btn-small"),
                         Lbl("  ", "card-sub"),
-                        Btn("-", () => { ll.markup = Mathf.Max(0f, Mathf.Round((ll.markup - 0.05f) * 20f) / 20f); MarkDirty(); }, "btn-small"), Lbl($"+{l.markup * 100:0}%", "price"), Btn("+", () => { ll.markup = Mathf.Round((ll.markup + 0.05f) * 20f) / 20f; MarkDirty(); }, "btn-small")));
+                        Btn("-", () => { ll.markup = Mathf.Max(0f, Mathf.Round((ll.markup - 0.05f) * 20f) / 20f); MarkDirty(); }, "btn-small"), Lbl($"+{l.markup * 100:0}%", "price"), Btn("+", () => { ll.markup = Mathf.Round((ll.markup + 0.05f) * 20f) / 20f; MarkDirty(); }, "btn-small"),
+                        OfferButton(ll.id)));
                     Add(Lbl($"{l.stock} on the shelves, costs £{rd.Cost:0.00}, sells at £{rd.Cost * (1f + l.markup):0.00}" + (rd.Spoil > 0 ? $", {rd.Spoil * 100:0}% goes off overnight" : "") + (l.soldToday + l.missedToday > 0 ? $"  -  today: {l.soldToday} sold, {l.missedToday} wanted but gone" : ""), "drink-meta"));
                 }
             }

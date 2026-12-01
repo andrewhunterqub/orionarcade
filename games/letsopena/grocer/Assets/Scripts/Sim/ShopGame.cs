@@ -47,6 +47,20 @@ namespace Shop.Sim
             if (S.applicants.Count == 0) Applicants();
         }
 
+        // ---- Special offer (task G4) ----
+
+        /// The offer price is three quarters of the usual price.
+        public const float OfferPrice = 0.75f;
+
+        /// Puts a range on offer (or takes it off with null/""). Only between days.
+        public string SetOffer(string id)
+        {
+            if (Phase == Phase.Open) return "Change the offer before you open";
+            if (!string.IsNullOrEmpty(id) && S.Line(id) == null) return "Unknown range";
+            S.offer = id ?? "";
+            return null;
+        }
+
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => ShopEvents.All;
         // Hands-on (shared timing bar).

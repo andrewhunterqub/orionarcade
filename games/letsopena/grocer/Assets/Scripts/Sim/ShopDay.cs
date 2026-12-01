@@ -124,7 +124,8 @@ namespace Shop.Sim
             float aware = 0.35f + 1.6f * _s.awareness[c];
             float rating = _s.reviewCount < 5 ? 1f : 0.7f + _s.rating / 10f;
             float weather = _s.weather == "Rain" ? 0.9f : 1f;
-            return 380f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * weather * _g.DemandToday;
+            float offer = !string.IsNullOrEmpty(_s.offer) && d.Wants.TryGetValue(_s.offer, out var wv) ? 1f + 0.06f * wv : 1f;
+            return 380f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * weather * _g.DemandToday * offer;
         }
         public int ExpectedTotal() { float t = 0; for (int i = 0; i < ShopContent.Crowds.Count; i++) t += Expected(i); return (int)Math.Round(t); }
 
@@ -158,7 +159,7 @@ namespace Shop.Sim
             var b = new Basket { id = Rec.customers + 1, crowd = c, x = _g.L.Outside.x, y = -1.5f };
             // Their list: ranges in the shop, weighted by what they like.
             var ids = new List<string>(); var w = new List<float>();
-            foreach (var kv in d.Wants) { var rd = ShopContent.Range(kv.Key); if (rd != null && rd.UnlockDay <= _s.day) { ids.Add(kv.Key); w.Add(kv.Value); } }
+            foreach (var kv in d.Wants) { var rd = ShopContent.Range(kv.Key); if (rd != null && rd.UnlockDay <= _s.day) { ids.Add(kv.Key); w.Add(kv.Value * (kv.Key == _s.offer ? 2f : 1f)); } }
             int n = Math.Min(ids.Count, _r.Range(d.ListMin, d.ListMax + 1));
             for (int k = 0; k < n; k++) { int i = _r.WeightedIndex(w); b.list.Add(ids[i]); w[i] = 0; }
             Rec.customers++;
@@ -196,9 +197,11 @@ namespace Shop.Sim
             var l = _s.Line(b.list[b.listAt]);
             var rd = ShopContent.Range(l.id);
             int want = _r.Range(d.UnitsMin, d.UnitsMax + 1);
-            float price = rd.Cost * (1f + l.markup);
+            bool deal = l.id == _s.offer;
+            float price = rd.Cost * (1f + l.markup) * (deal ? ShopGame.OfferPrice : 1f);
+            if (deal) { want += 1; b.sat += 2; }   // a bargain: one more in the basket
             // Dear prices: they buy less, or nothing.
-            float tooDear = Math.Max(0, l.markup - 0.75f) * 2.2f * d.PriceSense;
+            float tooDear = deal ? 0 : Math.Max(0, l.markup - 0.75f) * 2.2f * d.PriceSense;
             if (_r.Chance(Math.Min(0.8, tooDear))) { want = Math.Max(0, want - 1); b.sat -= 6; Complain("prices"); }
             int got = Math.Min(want, l.stock);
             if (want > 0 && got == 0) { b.missed++; Rec.missed++; l.missedToday++; b.sat -= 10; Complain("empty shelves"); if (Rec.gap == null) Rec.gap = rd.Name; }

@@ -85,6 +85,19 @@ static class Program
         T("four weeks without going bust", () => { var g = Play(28, 11, false); return g.S.cash < 0 ? $"cash £{g.S.cash:0}" : null; });
         T("goals progress", () => { var g = Play(21, 5, false); return g.S.goalIndex >= 2 ? null : $"goal index {g.S.goalIndex}"; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 26; sd++) Play(14, sd, false); return null; });
+        T("a special offer sells more of that range", () =>
+        {
+            int Sold(string offer)
+            {
+                var g = ShopGame.NewCareer(6); int n = 0;
+                if (offer != null) { var e = g.SetOffer(offer); if (e != null) throw new Exception(e); }
+                for (int d = 0; d < 5; d++) { g.S.Line("bread").stock = 600; g.Open(); int k = 0; while (!g.Tick(0.5f)) if (++k > 40000) break; n += g.S.Line("bread").soldToday; g.NextDay(); if (g.PendingEvent != null) g.ChooseEvent(0); }
+                return n;
+            }
+            int plain = Sold(null), deal = Sold("bread");
+            Console.WriteLine($"  bread over five days: {plain} normally, {deal} on offer");
+            return deal > plain ? null : $"{deal} on offer vs {plain}";
+        });
         return Harness.Summary();
     }
 }
