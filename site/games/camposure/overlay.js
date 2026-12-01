@@ -6,9 +6,23 @@ const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 
 const FACE_POINTS = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
   33, 160, 158, 133, 153, 144, 362, 385, 387, 263, 373, 380, 1, 4, 6, 168, 61, 291, 0, 17, 13, 14, 468, 473];
 
+function makeStripes(context) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 12;
+  const t = tile.getContext('2d');
+  t.strokeStyle = '#ff3b30cc';
+  t.lineWidth = 3;
+  t.beginPath();
+  t.moveTo(-3, 15); t.lineTo(15, -3);
+  t.moveTo(-3, 3); t.lineTo(3, -3);
+  t.moveTo(9, 15); t.lineTo(15, 9);
+  t.stroke();
+  return context.createPattern(tile, 'repeat');
+}
+
 export function createOverlay(canvas) {
   const context = canvas.getContext('2d');
-  let width = 0, height = 0, ratio = 1;
+  let width = 0, height = 0, ratio = 1, stripes = null;
   function resize() {
     ratio = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
@@ -24,7 +38,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -44,6 +58,20 @@ export function createOverlay(canvas) {
         context.moveTo(0, Y(high)); context.lineTo(width, Y(high));
         context.stroke();
         context.setLineDash([]);
+      }
+      if (zebra) {
+        // Diagonal stripes over areas bright enough to lose detail.
+        stripes ??= makeStripes(context);
+        context.fillStyle = stripes;
+        const cellW = width / zebra.width, cellH = height / zebra.height;
+        for (let y = 0; y < zebra.height; y++) {
+          for (let x = 0; x < zebra.width; x++) {
+            const i = (y * zebra.width + x) * 4;
+            if (0.2126 * zebra.data[i] + 0.7152 * zebra.data[i + 1] + 0.0722 * zebra.data[i + 2] < 248) continue;
+            const screenX = mirrored ? width - (x + 1) * cellW : x * cellW;
+            context.fillRect(screenX, y * cellH, cellW + 0.5, cellH + 0.5);
+          }
+        }
       }
       for (const { points, diffs } of guides) {
         // Pose idea outline: green where the limb matches, amber where it needs to move.
