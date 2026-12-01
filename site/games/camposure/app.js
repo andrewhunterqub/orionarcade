@@ -75,7 +75,7 @@ let classifier = null, classifierLoading = false, clipCandidate = { scene: null,
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let overlayState = null;
 // Live blur preview: renderer, worker segmenter, latest mask.
-let blurPreview = null, liveSegmenter = null, liveSegmenterLoading = null, livePreviewFailed = false, segmentBusy = false, lastSegment = 0, maskReady = false;
+let blurPreview = null, liveSegmenter = null, liveSegmenterLoading = null, livePreviewFailed = false, segmentBusy = false, lastSegment = 0, maskReady = false, maskAt = 0, segmentErrors = 0;
 // Automatic pose suggestions: which pose was suggested, which were used, and whether the user turned them off for this mode.
 let suggestedPose = null, usedSuggestions = [], suggestionsDismissed = false, framedSince = 0, suggestionsPausedUntil = 0;
 let gallery = null, lightFinder = null, finderView = null;
@@ -440,6 +440,7 @@ async function ensureVision(delegate = 'GPU', { worker = settings.trackingWorker
       vision ??= await loadVision({ quality: settings.quality, delegate, onProgress });
       visionFailed = false;
       detectErrors = 0;
+      livePreviewFailed = false; segmentErrors = 0;
       toast(delegate === 'CPU' ? 'Tracking ready (compatibility mode)' : 'Face and body tracking ready', 1600);
     } catch (error) {
       console.warn('Tracking unavailable', error);
@@ -814,6 +815,12 @@ function isOverhead() {
 }
 
 // ---------- Live blur preview ----------
+// iOS can drop the WebGL context (backgrounding, memory): rebuild the renderer on the next frame.
+document.getElementById('blur-preview').addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  blurPreview = null;
+  hideBlurPreview();
+});
 function hideBlurPreview() {
   maskReady = false;
   $('blur-preview').hidden = true;
@@ -822,8 +829,14 @@ function updateBlurPreview(now) {
   const wanted = settings.portraitBlur && profiles[scene()]?.people && vision?.worker && !livePreviewFailed && track;
   if (!wanted) { if (!$('blur-preview').hidden) hideBlurPreview(); return; }
   if (!liveSegmenter) {
-    liveSegmenterLoading ??= vision.loadSegmenter().then((model) => { liveSegmenter = model; })
-      .catch((error) => { console.warn('Live blur preview unavailable', error); livePreviewFailed = true; })
+    const owner = vision;
+    liveSegmenterLoading ??= owner.loadSegmenter().then((model) => { if (vision === owner) liveSegmenter = model; })
+      .catch((error) => {
+        // Tracking was replaced mid-load: not a failure, the next worker will try again.
+        if (vision !== owner || /closed/.test(error?.message)) return;
+        console.warn('Live blur preview unavailable', error);
+        livePreviewFailed = true;
+      })
       .finally(() => { liveSegmenterLoading = null; });
     return;
   }
@@ -832,16 +845,23 @@ function updateBlurPreview(now) {
     if (!blurPreview) { livePreviewFailed = true; return; }
   } catch (error) { console.warn(error); livePreviewFailed = true; return; }
   // A new mask about 8 times a second; the picture itself is redrawn every frame.
-  if (!segmentBusy && now - lastSegment > 120 && video.readyState >= 2) {
+  // Also respects the battery-saving slow-down when nobody is in view.
+  if (!segmentBusy && now - lastSegment > Math.max(120, trackingGap(now)) && video.readyState >= 2) {
     segmentBusy = true;
     lastSegment = now;
     const model = liveSegmenter, generation = cameraGeneration;
     model.segment(video, now).then(({ mask, width, height }) => {
-      if (liveSegmenter !== model || generation !== cameraGeneration) return;
+      if (liveSegmenter !== model || generation !== cameraGeneration || !settings.portraitBlur || !blurPreview) return;
       blurPreview.setMask(mask, width, height);
       maskReady = true;
-    }).catch((error) => console.warn(error)).finally(() => { segmentBusy = false; });
+      maskAt = performance.now();
+      segmentErrors = 0;
+    }).catch((error) => {
+      if (++segmentErrors === 5) { console.warn('Live blur preview stopped', error); livePreviewFailed = true; hideBlurPreview(); }
+    }).finally(() => { segmentBusy = false; });
   }
+  // A stale mask would blur a subject who has moved: hide the preview until a fresh one arrives.
+  if (maskReady && now - maskAt > 1000) { $('blur-preview').hidden = true; return; }
   if (maskReady) {
     blurPreview.draw(video, crop, isFront());
     $('blur-preview').hidden = false;
@@ -1182,8 +1202,12 @@ async function fullResCapture(generation) {
     const blob = await new ImageCapture(track).takePhoto();
     if (generation !== cameraGeneration) return null;
     const bitmap = await createImageBitmap(blob);
-    // Same framing as the preview: the centred crop for the chosen photo shape.
-    const area = cropRect(bitmap.width, bitmap.height, frameAspect);
+    // The video can be a centred crop of the sensor (16:9 from 4:3), and the photo may come back in sensor
+    // orientation. Match the video's view first, then the photo shape; if orientations differ, use the video.
+    const videoAspect = video.videoWidth / video.videoHeight, photoAspect = bitmap.width / bitmap.height;
+    if ((videoAspect > 1) !== (photoAspect > 1)) { bitmap.close?.(); return null; }
+    const view = cropRect(bitmap.width, bitmap.height, videoAspect);
+    const area = { x: view.x + crop.x * view.w, y: view.y + crop.y * view.h, w: crop.w * view.w, h: crop.h * view.h };
     const canvas = frameCanvases[0];
     canvas.width = Math.round(area.w * bitmap.width);
     canvas.height = Math.round(area.h * bitmap.height);
@@ -1720,12 +1744,15 @@ function init() {
     if (!wasPinch && !longPressed && pressStart && event.type === 'pointerup' && pointers.size === 0) {
       // Double tap switches cameras; a single tap focuses (or releases a focus lock).
       const now = performance.now();
-      if (lastTap && now - lastTap.at < 320 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 40 && !$('flip').disabled) {
+      if (lastTap && now - lastTap.at < 250 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 40 && !$('flip').disabled) {
         lastTap = null;
         $('flip').click();
+      } else if (focusLocked) {
+        lastTap = null; // A tap that releases the lock never starts a double-tap.
+        unlockFocus();
       } else {
         lastTap = { x: event.clientX, y: event.clientY, at: now };
-        if (focusLocked) unlockFocus(); else tapFocus(event);
+        tapFocus(event);
       }
     }
     pressStart = null;

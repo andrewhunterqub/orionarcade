@@ -55,10 +55,13 @@ export function createPhotoStore() {
       if (persist) { try { await tx('readwrite', (store) => store.put(strip(photo))); } catch { /* ignore */ } }
       return photo;
     },
-    /** Put a removed photo back (undo), at its old position. */
-    async restore(photo, index = 0) {
+    /** Put a removed photo back (undo), in time order (newest first). */
+    async restore(photo) {
+      const existing = photos.find((item) => item.id === photo.id);
+      if (existing) return existing;
       const again = withUrl(strip(photo));
-      photos.splice(Math.min(index, photos.length), 0, again);
+      const index = photos.findIndex((item) => item.time < again.time);
+      photos.splice(index < 0 ? photos.length : index, 0, again);
       notify();
       if (persist) { try { await tx('readwrite', (store) => store.put(strip(again))); } catch { /* ignore */ } }
       return again;

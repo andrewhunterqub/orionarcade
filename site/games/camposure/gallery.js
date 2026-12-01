@@ -131,7 +131,7 @@ export function createGallery({ store, settings, toast, sceneNames: SCENE_NAMES 
     if (!confirm(`Delete all ${store.photos.length} photos from this app? Saved copies elsewhere are not affected.`)) return;
     const removed = [...store.photos];
     for (const photo of removed) await store.remove(photo.id);
-    toast(`${removed.length} photos deleted`, 6000, { label: 'Undo', run: async () => { for (const [index, photo] of removed.entries()) await store.restore(photo, index); } });
+    toast(`${removed.length} photos deleted`, 6000, { label: 'Undo', run: async () => { for (const photo of removed) await store.restore(photo); } });
   });
   $('back-to-grid').addEventListener('click', showGrid);
   $('delete-photo').addEventListener('click', async () => {
@@ -141,7 +141,7 @@ export function createGallery({ store, settings, toast, sceneNames: SCENE_NAMES 
     const removed = viewing;
     await store.remove(viewing.id);
     if (next) openPhoto(next); else showGrid();
-    toast('Photo deleted', 5000, { label: 'Undo', run: async () => openPhoto(await store.restore(removed, index)) });
+    toast('Photo deleted', 5000, { label: 'Undo', run: async () => openPhoto(await store.restore(removed)) });
   });
   $('enhance-photo').addEventListener('click', () => { if (viewing) editCopy(viewing, 'Enhanced copy: auto levels and a little colour', enhanceCanvas); });
   $('reframe-photo').addEventListener('click', () => {
