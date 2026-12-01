@@ -2,142 +2,156 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101916">
-  <meta name="description" content="Private, on-device camera coaching for better everyday photos.">
-  <title>Camposure — Find your better angle</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Camposure: a live photo director. On-device face and pose tracking coaches framing, posing and light as you shoot.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Camposure">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Camposure</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <header>
-    <a class="brand" href="./">◉ camposure</a>
-    <span class="privacy">On your device. Not in the cloud.</span>
-  </header>
-  <main>
-    <section class="intro">
-      <p class="eyebrow">A LITTLE GUIDANCE. A BETTER PHOTO.</p>
-      <h1>Find your better angle.</h1>
-      <p>Choose your moment. We’ll help with the light, framing, and finishing touches.</p>
-    </section>
-    <div class="workspace">
-      <section class="camera-panel" id="camera-panel" aria-label="Camera and framing guide">
-        <div class="camera-toolbar">
-          <span class="eyebrow">YOUR PRIVATE PHOTO COACH</span>
-          <button id="fullscreen" aria-pressed="false">Full screen</button>
-        </div>
-        <div class="preview-stage" id="preview-stage">
-        <div class="viewfinder" id="viewfinder">
-          <video id="preview" autoplay muted playsinline aria-label="Live camera preview"></video>
-          <div class="grid" id="grid" aria-hidden="true"></div>
-          <div class="subject-guide" id="subject-guide" aria-hidden="true"></div>
-          <div class="guidance-arrow" id="guidance-arrow" hidden aria-hidden="true"></div>
-          <div class="camera-badge" id="camera-badge">CAMERA OFF</div>
-          <div class="welcome" id="welcome">
-            <span class="camera-icon" aria-hidden="true">◎</span>
-            <h2>Your moment, in focus.</h2>
-            <p>Allow camera access to get live, private photo guidance. No microphone needed.</p>
-            <button id="start" class="primary">Open camera</button>
-          </div>
-          <div class="live-tip" id="live-tip">Place your subject along a grid line.</div>
-        </div>
-        </div>
-        <div class="camera-tools">
-        <p id="status" role="status" aria-live="polite">Ready when you are. Camera access requires HTTPS or localhost.</p>
-        <details class="camera-settings">
-          <summary>Camera settings</summary>
-        <div class="camera-controls">
-          <label class="camera-select">Camera <select id="camera" disabled><option>Open camera to discover lenses</option></select></label>
-          <button id="stop" disabled>Stop camera</button>
-        </div>
-        <div class="zoom-row">
-          <label for="zoom">Zoom <output id="zoom-value">—</output></label>
-          <input id="zoom" type="range" min="1" max="1" step="0.1" value="1" disabled>
-          <label class="toggle"><input id="show-grid" type="checkbox" checked> Grid</label>
-          <label class="toggle"><input id="show-arrows" type="checkbox" checked> Arrows</label>
-        </div>
-        </details>
-        <div class="capture-row">
-          <span>Tap the preview to request focus, if supported.</span>
-          <button id="capture" class="shutter" disabled aria-label="Take photo"><span></span></button>
-          <a id="download" hidden>Save photo</a>
-        </div>
-        </div>
-        <div class="guidance">
-          <div class="guidance-heading">
-            <h2>Step-by-step guidance</h2>
-            <span id="guidance-progress" class="small"></span>
-          </div>
-          <progress id="guidance-progress-bar" value="0" max="1" aria-label="Suggestions reviewed"></progress>
-          <div class="current-prompt" aria-live="polite" aria-atomic="true">
-            <p id="prompt-kind" class="eyebrow"></p>
-            <p id="current-prompt"></p>
-          </div>
-          <p id="guidance-status" class="small"></p>
-          <div class="guidance-footer">
-            <div class="guidance-actions">
-              <button id="tip-done" class="primary">✓ Mark done</button>
-              <button id="tip-skip">Skip</button>
-            </div>
-            <div class="guidance-navigation">
-              <button id="tip-undo" disabled>Undo last</button>
-              <button id="tips-restart">Start again</button>
-            </div>
-          </div>
-          <details class="guidance-history">
-            <summary>Suggestion history</summary>
-            <ol id="guidance-steps"></ol>
-          </details>
-        </div>
-        <img id="photo" hidden alt="Your latest captured photo">
-      </section>
-      <aside>
-        <section class="card">
-          <p class="eyebrow">01 / THE MOMENT</p>
-          <label for="scene"><h2>What are we shooting?</h2></label>
-          <select id="scene">
-            <option value="auto">Automatic (requires model download)</option>
-            <option value="food" selected>Food &amp; drink</option>
-            <option value="scenery">Scenery &amp; travel</option>
-            <option value="portrait">Partner &amp; portrait</option>
-            <option value="outfit">Outfit &amp; full length</option>
-            <option value="selfie">Selfie</option>
-            <option value="groupSelfie">Group selfie</option>
-            <option value="group">Group at a location</option>
-            <option value="pet">Pets</option>
-            <option value="concert">Concert &amp; live music</option>
-          </select>
-          <button id="enable-detection">Enable automatic photo type</button>
-          <p id="detection-status" class="small" role="status">Manual mode. Automatic detection downloads a large model (around 150 MB or more) and runtime from third parties, then analyses frames on this device. No frames are uploaded. Choose any photo type to override it.</p>
-          <details>
-            <summary>How does detection work?</summary>
-            <p class="small">An optional CLIP machine-learning model compares the whole frame with several descriptions for each photo type. It runs on your device, not a server. Two matching estimates are needed before the guide changes. This is not pose or identity recognition; if the scene is unclear, the current guide stays active.</p>
-          </details>
-          <p id="active-scene" class="small"></p>
-          <p id="scene-tip"></p>
-          <details>
-            <summary>Photography references for this scene</summary>
-            <p class="small">Original coaching informed by accessible indexed excerpts, not full-page reviews. Unverified reading-list links are marked. External articles may use dedicated-camera settings this browser cannot control. Links open third-party sites; some articles may be unavailable.</p>
-            <ul id="scene-resources"></ul>
-          </details>
-        </section>
-        <section class="card">
-          <p class="eyebrow">02 / LIVE COACH</p>
-          <h2>Work with the light.</h2>
-          <ul id="feedback"><li>Open your camera for live lighting feedback.</li></ul>
-          <p id="face-status" class="small"></p>
-          <label class="toggle"><input id="auto" type="checkbox" checked> Automatic camera assistance</label>
-          <p id="adjustments" class="small">Uses the preferred camera direction for your scene, plus supported focus, white balance, zoom, and exposure controls.</p>
-        </section>
-        <section class="card details">
-          <p class="eyebrow">03 / YOUR KIT</p>
-          <h2>Know your camera.</h2>
-          <p id="device">Device details appear when available.</p>
-          <p id="capabilities">Browsers may hide device models, lens names, and manual camera controls.</p>
-        </section>
-      </aside>
+  <div class="app" id="app" data-state="idle">
+    <div class="stage" id="stage">
+      <div class="frame" id="frame">
+        <video id="preview" autoplay muted playsinline disablepictureinpicture aria-label="Live camera preview"></video>
+        <canvas class="overlay" id="overlay" aria-hidden="true"></canvas>
+        <div class="grid" id="grid" aria-hidden="true"></div>
+        <div class="focus-ring" id="focus-ring" hidden aria-hidden="true"></div>
+        <div class="flash" id="flash" aria-hidden="true"></div>
+      </div>
+      <div class="level" id="level" hidden aria-hidden="true"><span></span></div>
+      <div class="countdown" id="countdown" hidden aria-live="assertive"></div>
+
+      <div class="cue" id="cue" hidden aria-live="polite" aria-atomic="true">
+        <span class="cue-arrow" id="cue-arrow" aria-hidden="true"></span>
+        <span class="cue-body">
+          <span class="cue-who" id="cue-who"></span>
+          <span class="cue-text" id="cue-text"></span>
+        </span>
+      </div>
+      <div class="praise" id="praise" hidden aria-hidden="true"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+      <div class="zoom" id="zoom-pills" hidden></div>
     </div>
-    <footer>Private by design: frames are analysed locally, never uploaded. Automatic photo type is optional and downloads third-party model/runtime files; it may be wrong. Lighting guidance is heuristic, not a professional exposure meter. Face framing requires native browser face detection.</footer>
-  </main>
+
+    <header class="topbar">
+      <button class="icon" id="open-settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+      <div class="quick">
+        <button class="chip" id="toggle-guides" aria-pressed="true" title="Body and face tracking overlay">Guides</button>
+        <button class="chip" id="toggle-voice" aria-pressed="false" title="Speak directions out loud">Voice</button>
+        <button class="chip" id="toggle-timer" title="Self-timer">Timer off</button>
+        <button class="chip" id="toggle-auto" aria-pressed="false" title="Take the photo automatically when everything looks right">Auto</button>
+        <button class="chip" id="toggle-aspect" title="Photo shape">Full</button>
+      </div>
+      <div class="score" id="score" title="Shot readiness" hidden><span id="score-value">0</span></div>
+    </header>
+
+    <nav class="modes" id="modes" aria-label="What are you shooting?"></nav>
+
+    <footer class="controls">
+      <button class="thumb" id="open-gallery" aria-label="Photos" title="Photos" disabled><img id="thumb" alt="" hidden><span class="count" id="photo-count" hidden></span></button>
+      <button class="shutter" id="shutter" aria-label="Take photo" disabled><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring-bg" cx="50" cy="50" r="46"/><circle class="ring" id="ready-ring" cx="50" cy="50" r="46"/></svg><span class="shutter-core"></span></button>
+      <button class="icon flip" id="flip" aria-label="Switch camera" title="Switch camera" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-3.2l-1.6-2.2A2 2 0 0 0 13.6 4h-3.2a2 2 0 0 0-1.6.8L7.2 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M15.5 11.5 17 13l1.5-1.5M8.5 15.5 7 14l-1.5 1.5M17 13a5 5 0 0 0-8.6-2.6M7 14a5 5 0 0 0 8.6 2.6"/></svg></button>
+    </footer>
+
+    <section class="welcome" id="welcome">
+      <div class="welcome-inner">
+        <div class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="11"/><path d="M14 10H8v6M50 10h6v6M14 54H8v-6M50 54h6v-6"/></svg></div>
+        <h1>camposure</h1>
+        <p class="tagline">Your live photo director.</p>
+        <p>Point it at someone and it reads face and pose in real time, then tells you what to fix: framing, angle, posing, expression and light. Wait for the ring to fill, or let it take the shot for you.</p>
+        <button class="primary" id="start">Start camera</button>
+        <p class="fine" id="start-status">Everything runs on this device. No photos or video are uploaded. The first start downloads about 15&nbsp;MB of tracking models.</p>
+        <button class="link" id="open-about-welcome">How it works &amp; privacy</button>
+      </div>
+    </section>
+
+    <dialog class="sheet" id="gallery" aria-labelledby="gallery-title">
+      <div class="sheet-head"><h2 id="gallery-title">Photos</h2><button class="icon close" data-close aria-label="Close">✕</button></div>
+      <p class="fine">Photos stay on this device until you save or share them. <span id="gallery-storage"></span></p>
+      <div class="viewer" id="viewer" hidden>
+        <img id="viewer-image" alt="Selected photo">
+        <p class="viewer-notes" id="viewer-notes"></p>
+        <div class="viewer-actions">
+          <a class="button primary" id="save-photo" download>Save</a>
+          <button id="share-photo" hidden>Share</button>
+          <button id="delete-photo">Delete</button>
+          <button id="back-to-grid">All photos</button>
+        </div>
+      </div>
+      <div class="photos" id="photos"></div>
+    </dialog>
+
+    <dialog class="sheet" id="settings" aria-labelledby="settings-title">
+      <div class="sheet-head"><h2 id="settings-title">Settings</h2><button class="icon close" data-close aria-label="Close">✕</button></div>
+      <div class="settings-list">
+        <label>Camera <select id="camera-select"><option value="">Start the camera to list lenses</option></select></label>
+        <label>Photo shape <select id="aspect-select">
+          <option value="full">Full sensor</option>
+          <option value="3:4">3:4</option>
+          <option value="4:5">4:5 (portrait post)</option>
+          <option value="1:1">1:1 (square)</option>
+          <option value="9:16">9:16 (story)</option>
+        </select></label>
+        <label>Self-timer <select id="timer-select"><option value="0">Off</option><option value="3">3 seconds</option><option value="10">10 seconds</option></select></label>
+        <label class="switch"><input type="checkbox" id="auto-capture"> <span>Auto-capture when the shot is ready</span></label>
+        <label class="switch"><input type="checkbox" id="hand-trigger" checked> <span>Raise a hand to start the self-timer</span></label>
+        <label class="switch"><input type="checkbox" id="blink-guard" checked> <span>Blink guard: wait for open eyes when you press the shutter</span></label>
+        <label class="switch"><input type="checkbox" id="voice"> <span>Speak directions</span></label>
+        <label class="switch"><input type="checkbox" id="haptics" checked> <span>Vibrate on cues and capture</span></label>
+        <label class="switch"><input type="checkbox" id="show-skeleton" checked> <span>Show body and face tracking</span></label>
+        <label class="switch"><input type="checkbox" id="show-grid" checked> <span>Rule-of-thirds grid</span></label>
+        <label class="switch"><input type="checkbox" id="show-level" checked> <span>Level indicator</span></label>
+        <label class="switch"><input type="checkbox" id="mirror-save"> <span>Save selfies mirrored (as previewed)</span></label>
+        <label class="switch"><input type="checkbox" id="keep-photos"> <span>Keep photos on this device between visits</span></label>
+        <label class="switch"><input type="checkbox" id="camera-assist" checked> <span>Camera assist: expose and focus on faces where supported</span></label>
+        <label>Tracking quality <select id="quality-select"><option value="lite">Fast (recommended on phones)</option><option value="full">Accurate (slower)</option></select></label>
+        <label>Zoom <input type="range" id="zoom-range" min="1" max="1" step="0.1" value="1" disabled> <output id="zoom-value">—</output></label>
+        <div class="setting-block">
+          <label class="switch"><input type="checkbox" id="smart-scenes"> <span>Recognise food, pets and concerts in Auto mode</span></label>
+          <p class="fine" id="smart-status">Optional: downloads a ~150&nbsp;MB image model once. Images stay on this device.</p>
+        </div>
+        <p class="fine" id="capabilities"></p>
+        <button id="open-about">How it works &amp; privacy</button>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="tips" aria-labelledby="tips-title">
+      <div class="sheet-head"><h2 id="tips-title">Tips</h2><button class="icon close" data-close aria-label="Close">✕</button></div>
+      <p id="scene-frame"></p>
+      <h3>Right now</h3>
+      <ul id="live-issues"></ul>
+      <h3>Before you shoot</h3>
+      <ul id="scene-tips"></ul>
+      <details><summary>Further reading</summary><ul id="scene-resources"></ul></details>
+    </dialog>
+
+    <dialog class="sheet" id="about" aria-labelledby="about-title">
+      <div class="sheet-head"><h2 id="about-title">How it works</h2><button class="icon close" data-close aria-label="Close">✕</button></div>
+      <p>Camposure watches the live preview and acts like a photographer standing next to you. It tracks faces (468 points, blinks, smiles, head angle and gaze) and bodies (33 joints) with Google’s open-source MediaPipe models, running inside your browser.</p>
+      <h3>What it checks</h3>
+      <ul>
+        <li><b>Framing:</b> eyes near the upper third, headroom, people at the edges, crops through knees, elbows or wrists, feet in full-length shots.</li>
+        <li><b>Posing:</b> square-on shoulders, arms pressed to the body, weight on one leg, head tilt, chin height, face turned away.</li>
+        <li><b>Expression:</b> blinks, looking at the screen instead of the lens, a relaxed smile.</li>
+        <li><b>Light:</b> backlit or shadowed faces, harsh side light, clipped highlights.</li>
+        <li><b>The phone:</b> level horizon, camera shake and, for full-length shots, tilting down.</li>
+      </ul>
+      <p>The ring around the shutter fills as the shot comes together. Turn on <b>Auto</b> to take the photo when it is ready, or raise a hand to start the self-timer when you are in the picture.</p>
+      <h3>Privacy</h3>
+      <p>Video frames are analysed on this device and never uploaded. There are no accounts or analytics. On first use the app downloads the MediaPipe runtime from jsDelivr and the models from Google’s model storage; those services see an ordinary download request, not your camera. Photos stay in this browser until you save or share them (or, if you opt in, are kept in this browser’s storage).</p>
+      <h3>Limits</h3>
+      <p>Tracking is an estimate: poor light, distance, unusual poses or partly hidden people can confuse it. Directions are suggestions; trust your eye. Camera controls such as zoom, focus and exposure depend on the browser and device.</p>
+      <p class="fine" id="version"></p>
+    </dialog>
+  </div>
 </body>
 </html>

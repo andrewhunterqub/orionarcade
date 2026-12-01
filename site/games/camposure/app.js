@@ -1,516 +1,858 @@
-import { scenes, analyseLight, lightAdvice, desiredZoom, exposureTarget, faceAdvice, quantize, guidanceSteps, guidanceObservation } from './coaching.js';
-import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
+import { scenes, analyseLight, quantize } from './coaching.js';
+import { loadVision } from './vision.js';
+import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
+import { assess, createDirector, profiles, arrowSymbol } from './director.js';
+import { createOverlay } from './overlay.js';
+import { createSensors } from './sensors.js';
+import { createPhotoStore, fileName } from './photos.js';
 import { resources, sceneResources } from './resources.js';
+import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
+export const VERSION = '2.0.0';
 const $ = (id) => document.getElementById(id);
-const video = $('preview');
-const canvas = document.createElement('canvas');
-canvas.width = 160;
-canvas.height = 120;
-const context = canvas.getContext('2d', { willReadFrequently: true });
-let stream, track, capabilities = {}, timer, busy = false, starting = false;
-let photoUrl, lastAdjustment = 0, detector, session = 0;
-let cameraChosen = false;
-let manualZoom = false, lastZoomAdjustment = 0;
-let steps = [], stepIndex = 0, stepMatches = 0, guidanceGeneration = 0;
-const unsupportedControls = new Set();
-let currentScene = 'food', classifier, loadingClassifier = false, detectionTimer;
-let detectionGeneration = 0, detectionBusy = false, detectionCandidate = { scene: null, count: 0 };
-const detectionCanvas = document.createElement('canvas');
-detectionCanvas.width = 224;
-detectionCanvas.height = 224;
+const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('frame');
 
-try {
-  if ('FaceDetector' in window) detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 12 });
-} catch { /* Optional browser API; lighting coaching still works. */ }
+// ---------- Settings ----------
+const defaults = {
+  mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
+  voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
+  cameraAssist: true, quality: 'lite', smartScenes: false,
+};
+const settings = { ...defaults };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
+const save = () => { try { localStorage.setItem('camposure.settings', JSON.stringify(settings)); } catch { /* ignore */ } };
 
-function status(message) { $('status').textContent = message; }
-function immersiveActive() {
-  return document.fullscreenElement === $('camera-panel') || $('camera-panel').classList.contains('immersive');
+export const MODES = [
+  { id: 'auto', label: 'Auto' }, { id: 'portrait', label: 'Portrait' }, { id: 'outfit', label: 'Full body' },
+  { id: 'group', label: 'Group' }, { id: 'selfie', label: 'Selfie' }, { id: 'food', label: 'Food' },
+  { id: 'scenery', label: 'Scenery' }, { id: 'pet', label: 'Pet' }, { id: 'concert', label: 'Concert' },
+];
+const SCENE_NAMES = { portrait: 'Portrait', outfit: 'Full body', group: 'Group', groupSelfie: 'Group selfie', selfie: 'Selfie', food: 'Food', scenery: 'Scenery', pet: 'Pet', concert: 'Concert' };
+
+// ---------- Runtime state ----------
+let stream = null, track = null, capabilities = {}, cameraStarting = false, wakeLock = null, resumeOnVisible = false;
+let vision = null, visionLoading = null, visionFailed = false;
+let crop = { x: 0, y: 0, w: 1, h: 1 }, frameAspect = 0.75;
+let lastAnalysis = null, lastView = null, lastRun = 0, interval = 80, loopHandle = 0, running = false;
+let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
+let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
+let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
+let lastAssist = 0, exposureBias = 0;
+const director = createDirector();
+const overlay = createOverlay($('overlay'));
+const sensors = createSensors();
+const store = createPhotoStore();
+const lightCanvas = document.createElement('canvas');
+lightCanvas.width = 64; lightCanvas.height = 64;
+const lightContext = lightCanvas.getContext('2d', { willReadFrequently: true });
+let lightData = null, lastLight = 0, frameLight = null;
+
+const isFront = () => (track?.getSettings?.().facingMode || settings.facing) === 'user';
+
+function scene() {
+  let mode = settings.mode === 'auto' ? autoScene : settings.mode;
+  if (isFront()) mode = mode === 'portrait' || mode === 'outfit' ? 'selfie' : mode === 'group' ? 'groupSelfie' : mode;
+  else mode = mode === 'selfie' ? 'portrait' : mode === 'groupSelfie' ? 'group' : mode;
+  return mode;
 }
-function updateFullscreenControl() {
-  const active = immersiveActive();
-  $('fullscreen').textContent = active ? 'Exit full screen' : 'Full screen';
-  $('fullscreen').setAttribute('aria-pressed', String(active));
-  document.body.classList.toggle('immersive-active', active && document.fullscreenElement !== $('camera-panel'));
+
+// ---------- Small UI helpers ----------
+let toastTimer;
+function toast(message, ms = 2600) {
+  const element = $('toast');
+  element.textContent = message;
+  element.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { element.hidden = true; }, ms);
 }
-function useImmersiveFallback() {
-  $('camera-panel').classList.add('immersive');
-  updateFullscreenControl();
-  status('Immersive camera view is active. Tap Exit full screen or press Escape to return.');
+function vibrate(pattern) { if (settings.haptics) navigator.vibrate?.(pattern); }
+function speak(text, { force = false } = {}) {
+  if (!settings.voice || !('speechSynthesis' in window)) return;
+  if (!force && speechSynthesis.speaking) return;
+  const utterance = new SpeechSynthesisUtterance(text.replace(/\s*\(.*?\)/g, ''));
+  utterance.rate = 1.05;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
 }
-function list(id, items) {
-  $(id).replaceChildren(...items.map((text) => {
-    const item = document.createElement('li');
-    item.textContent = text;
-    return item;
+function setPressed(id, value) { $(id).setAttribute('aria-pressed', String(Boolean(value))); }
+
+// ---------- Layout ----------
+function parseAspect(value, landscape) {
+  if (value === 'full' || !value) return null;
+  const [a, b] = value.split(':').map(Number);
+  return landscape ? b / a : a / b;
+}
+function layout() {
+  const width = stage.clientWidth, height = stage.clientHeight;
+  const landscape = width > height;
+  const vw = video.videoWidth || (landscape ? 4 : 3), vh = video.videoHeight || (landscape ? 3 : 4);
+  const ratio = parseAspect(settings.aspect, vw > vh);
+  crop = cropRect(vw, vh, ratio);
+  frameAspect = (crop.w * vw) / (crop.h * vh);
+  const style = getComputedStyle(document.documentElement);
+  const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
+  const compact = landscape && height <= 560;
+  // Prefer the area between the bars; overlap them only if the frame would otherwise be tiny.
+  const reserved = compact ? { top: 0, bottom: 0, left: 64, right: 232 } : { top: px('--bar') + 8, bottom: px('--controls') + px('--modes'), left: 0, right: 0 };
+  const fit = (w, h) => (w / h > frameAspect ? { w: h * frameAspect, h } : { w, h: w / frameAspect });
+  const inner = fit(width - reserved.left - reserved.right, height - reserved.top - reserved.bottom - 20);
+  const full = fit(width, height);
+  const useInner = inner.w * inner.h > full.w * full.h * 0.72;
+  const size = useInner ? inner : full;
+  frameEl.style.width = `${size.w}px`;
+  frameEl.style.height = `${size.h}px`;
+  frameEl.style.position = 'absolute';
+  const left = useInner ? reserved.left + (width - reserved.left - reserved.right - size.w) / 2 : (width - size.w) / 2;
+  const top = useInner ? reserved.top + (height - reserved.top - reserved.bottom - size.h) / 2 : (height - size.h) / 2;
+  frameEl.style.left = `${left}px`;
+  frameEl.style.top = `${top}px`;
+  overlay.resize();
+  $('toggle-aspect').textContent = settings.aspect === 'full' ? 'Full' : settings.aspect;
+}
+
+// ---------- Modes ----------
+function renderModes() {
+  $('modes').replaceChildren(...MODES.map(({ id, label }) => {
+    const button = document.createElement('button');
+    button.dataset.mode = id;
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(settings.mode === id));
+    if (id === 'auto') {
+      const sub = document.createElement('span');
+      sub.className = 'auto-label';
+      sub.id = 'auto-label';
+      button.append(sub);
+    }
+    button.addEventListener('click', () => selectMode(id));
+    return button;
   }));
+  updateAutoLabel();
+  requestAnimationFrame(() => $('modes').querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'center', behavior: 'smooth' }));
 }
-function supportsRange(name) {
-  const range = capabilities[name];
-  return range && Number.isFinite(range.min) && Number.isFinite(range.max) && range.max > range.min;
+function updateAutoLabel() {
+  const label = $('auto-label');
+  if (label) label.textContent = settings.mode === 'auto' && track ? SCENE_NAMES[scene()] : '';
 }
-function updateZoom() {
+async function selectMode(id) {
+  if (settings.mode === id) return;
+  settings.mode = id;
+  save();
+  director.reset();
+  renderModes();
+  renderTips();
+  // Selfie needs the front camera; object and full-length modes need the rear one. Others keep the current camera.
+  const wantFacing = id === 'selfie' ? 'user' : ['outfit', 'food', 'scenery', 'pet', 'concert'].includes(id) ? 'environment' : null;
+  if (wantFacing && wantFacing !== settings.facing && track) {
+    settings.facing = wantFacing;
+    save();
+    await startCamera();
+  }
+  toast(id === 'auto' ? 'Auto: picks the photo type from what it sees' : `${MODES.find((mode) => mode.id === id).label}: ${scenes[scene()]?.frame || ''}`, 2200);
+}
+
+// ---------- Camera ----------
+function stopCamera() {
+  stream?.getTracks().forEach((item) => item.stop());
+  stream = track = null;
+  video.srcObject = null;
+  capabilities = {};
+  running = false;
+  cancelLoop();
+  wakeLock?.release?.().catch(() => {});
+  wakeLock = null;
+  $('shutter').disabled = $('flip').disabled = true;
+  overlay.clear();
+  $('cue').hidden = true;
+}
+async function startCamera(deviceId) {
+  if (cameraStarting) return false;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    $('start-status').textContent = 'The camera needs a secure (https) page in a current browser.';
+    return false;
+  }
+  cameraStarting = true;
+  stopCamera();
+  try {
+    const constraints = {
+      audio: false,
+      video: {
+        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: settings.facing } }),
+        width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 },
+      },
+    };
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    track = stream.getVideoTracks()[0];
+    capabilities = track.getCapabilities?.() || {};
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    if (!video.videoWidth) await new Promise((resolve) => video.addEventListener('loadedmetadata', resolve, { once: true }));
+    const actual = track.getSettings();
+    if (actual.facingMode) settings.facing = actual.facingMode;
+    video.classList.toggle('mirror', isFront());
+    app.dataset.state = 'live';
+    $('welcome').hidden = true;
+    $('shutter').disabled = false;
+    layout();
+    setupZoom();
+    await listCameras();
+    track.addEventListener('ended', () => { toast('The camera stopped. Tap the screen to restart.'); stopCamera(); app.dataset.state = 'stopped'; });
+    describeCapabilities();
+    requestWakeLock();
+    director.reset();
+    running = true;
+    scheduleLoop();
+    if (settings.cameraAssist) applyContinuousModes();
+    updateAutoLabel();
+    renderTips();
+    return true;
+  } catch (error) {
+    stopCamera();
+    const messages = {
+      NotAllowedError: 'Camera permission was refused. Allow camera access for this site in your browser settings, then try again.',
+      NotFoundError: 'No camera was found on this device.',
+      NotReadableError: 'The camera is in use by another app. Close it and try again.',
+      OverconstrainedError: 'That camera is not available. Try again.',
+    };
+    const message = messages[error?.name] || 'The camera could not start. Try reloading the page.';
+    $('start-status').textContent = message;
+    $('welcome').hidden = false;
+    app.dataset.state = 'idle';
+    return false;
+  } finally {
+    cameraStarting = false;
+  }
+}
+async function listCameras() {
+  try {
+    const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput');
+    const select = $('camera-select');
+    select.replaceChildren(...cameras.map((device, index) => {
+      const option = document.createElement('option');
+      option.value = device.deviceId;
+      option.textContent = device.label || `Camera ${index + 1}`;
+      return option;
+    }));
+    select.value = track?.getSettings().deviceId || '';
+    $('flip').disabled = cameras.length < 2 && !('facingMode' in capabilities);
+  } catch { /* listing is optional */ }
+}
+function describeCapabilities() {
+  const s = track.getSettings();
+  const controls = ['zoom', 'focusMode', 'exposureMode', 'exposureCompensation', 'pointsOfInterest', 'whiteBalanceMode', 'torch'].filter((name) => name in capabilities);
+  $('capabilities').textContent = `${track.label || 'Camera'}: ${s.width || video.videoWidth}×${s.height || video.videoHeight}. Browser camera controls: ${controls.join(', ') || 'none (the camera manages itself)'}.`;
+}
+async function applyConstraint(values) {
+  if (!track) return false;
+  try { await track.applyConstraints({ advanced: [values] }); return true; } catch { return false; }
+}
+async function applyContinuousModes() {
+  for (const name of ['focusMode', 'exposureMode', 'whiteBalanceMode']) {
+    if (capabilities[name]?.includes?.('continuous')) await applyConstraint({ [name]: 'continuous' });
+  }
+}
+async function requestWakeLock() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* optional */ }
+}
+
+// ---------- Zoom ----------
+function zoomRange() {
+  const range = capabilities.zoom;
+  return range && Number.isFinite(range.min) && Number.isFinite(range.max) && range.max > range.min ? range : null;
+}
+function setupZoom() {
+  const range = zoomRange();
+  const pills = $('zoom-pills');
+  const slider = $('zoom-range');
+  slider.disabled = !range;
+  if (!range) { pills.hidden = true; $('zoom-value').textContent = '—'; return; }
+  Object.assign(slider, { min: range.min, max: range.max, step: range.step || 0.1 });
+  const stops = [...new Set([range.min, 1, 2, 3, 5].filter((value) => value >= range.min && value <= range.max).map((value) => Math.round(value * 10) / 10))].slice(0, 5);
+  pills.replaceChildren(...stops.map((value) => {
+    const button = document.createElement('button');
+    button.textContent = `${value < 1 ? value.toFixed(1).replace(/^0/, '') : value}×`;
+    button.dataset.zoom = value;
+    button.addEventListener('click', () => setZoom(value));
+    return button;
+  }));
+  pills.hidden = stops.length < 2;
+  showZoom();
+}
+function showZoom() {
   const value = track?.getSettings().zoom;
-  if (Number.isFinite(value)) {
-    $('zoom').value = value;
-    $('zoom-value').textContent = `${Number(value.toFixed(1))}×`;
-  } else $('zoom-value').textContent = '—';
+  if (!Number.isFinite(value)) return;
+  $('zoom-range').value = value;
+  $('zoom-value').textContent = `${value.toFixed(1)}×`;
+  for (const button of $('zoom-pills').children) button.setAttribute('aria-pressed', String(Math.abs(Number(button.dataset.zoom) - value) < 0.05));
 }
-function showArrow(direction) {
-  const arrow = $('guidance-arrow');
-  const symbols = { left: '←', right: '→', up: '↑', down: '↓' };
-  arrow.textContent = symbols[direction] || '';
-  arrow.hidden = !direction || !$('show-arrows').checked;
+let zoomPending = false;
+async function setZoom(value) {
+  const range = zoomRange();
+  if (!range || zoomPending) return;
+  zoomPending = true;
+  await applyConstraint({ zoom: quantize(value, range) });
+  zoomPending = false;
+  showZoom();
 }
-function renderGuidance() {
-  $('guidance-steps').replaceChildren(...steps.slice(0, stepIndex + 1).map((step) => {
-    const item = document.createElement('li');
-    item.className = step.result || '';
-    item.textContent = `${step.result === 'complete' ? '✓' : step.result === 'skipped' ? '–' : '○'} ${step.text}${step.result === 'skipped' ? ' (skipped)' : ''}`;
-    return item;
+
+// ---------- Tracking ----------
+async function ensureVision() {
+  if (vision || visionLoading) return visionLoading;
+  visionLoading = (async () => {
+    try {
+      $('start-status').textContent = 'Loading face and body tracking…';
+      vision = await loadVision({ quality: settings.quality });
+      visionFailed = false;
+      toast('Face and body tracking ready', 1600);
+    } catch (error) {
+      console.warn('Tracking unavailable', error);
+      visionFailed = true;
+      toast('Tracking could not load (offline or unsupported). Light and level guidance still work.', 4200);
+    } finally {
+      visionLoading = null;
+    }
+  })();
+  return visionLoading;
+}
+
+function cancelLoop() {
+  if (loopHandle && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(loopHandle);
+  cancelAnimationFrame(loopHandle);
+  loopHandle = 0;
+}
+function scheduleLoop() {
+  if (!running) return;
+  loopHandle = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
+}
+function mapLandmarks(list) { return list.map((point) => toFrame(point, crop)); }
+
+function tick() {
+  if (!running) return;
+  const now = performance.now();
+  try {
+    if (now - lastRun >= interval && video.readyState >= 2) {
+      lastRun = now;
+      analyse(now);
+      interval = Math.max(66, Math.min(250, (performance.now() - now) * 1.6));
+    }
+    drawLevel();
+  } catch (error) {
+    console.warn(error);
+  }
+  scheduleLoop();
+}
+
+function measureLight(now, subject) {
+  if (now - lastLight < 250 && lightData) return;
+  lastLight = now;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const w = 64, h = Math.max(16, Math.round(64 / frameAspect));
+  if (lightCanvas.height !== h) lightCanvas.height = h;
+  lightContext.drawImage(video, crop.x * vw, crop.y * vh, crop.w * vw, crop.h * vh, 0, 0, w, h);
+  lightData = lightContext.getImageData(0, 0, w, h).data;
+  frameLight = analyseLight(lightData);
+}
+
+function analyse(now) {
+  const raw = vision ? vision.detect(video, now) : { faces: [], poses: [] };
+  const faces = (raw.faces || []).map((face) => ({ ...face, landmarks: mapLandmarks(face.landmarks) }));
+  const poses = (raw.poses || []).map((pose) => ({ ...pose, landmarks: mapLandmarks(pose.landmarks) }));
+  let people = vision ? buildPeople({ faces, poses }, frameAspect) : [];
+  // Ignore people almost entirely outside the frame (possible with a cropped photo shape).
+  people = people.filter((person) => person.center.x > -0.05 && person.center.x < 1.05);
+  measureLight(now);
+  const subject = mainSubject(people);
+  const faceBox = subject?.face?.box || (subject?.head ? { x: subject.head.x - subject.head.size / 3, y: subject.head.top, w: subject.head.size * 0.66, h: subject.head.size } : null);
+  const light = { frame: frameLight, face: faceBox && lightData ? faceLight(lightData, lightCanvas.width, lightCanvas.height, faceBox) : null };
+  if (settings.mode === 'auto') updateAutoScene(people, now);
+  const currentScene = scene();
+  const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake });
+  if (!vision && profiles[currentScene]?.people) {
+    assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
+    if (visionFailed) assessment.score = Math.min(assessment.score, 70);
+  }
+  const view = director.update(assessment, now);
+  lastAnalysis = { people, subject, assessment, now };
+  lastView = view;
+  render(view, people, assessment, currentScene, now);
+  cameraAssist(assessment, subject, now);
+  handTrigger(people, now);
+  autoCapture(view, now);
+}
+
+function updateAutoScene(people, now) {
+  const front = isFront();
+  const relevant = people.filter((person) => person.head && person.head.size > 0.03);
+  let candidate;
+  if (relevant.length >= 2) candidate = 'group';
+  else if (relevant.length === 1) candidate = !front && relevant[0].extent === 'full' ? 'outfit' : 'portrait';
+  else candidate = (settings.smartScenes && clipScene) || 'scenery';
+  if (!relevant.length && settings.smartScenes) runClip(now);
+  if (candidate === autoScene) { autoCandidate = { scene: null, since: 0 }; return; }
+  if (autoCandidate.scene !== candidate) autoCandidate = { scene: candidate, since: now };
+  else if (now - autoCandidate.since > (relevant.length ? 700 : 1500)) {
+    autoScene = candidate;
+    autoCandidate = { scene: null, since: 0 };
+    director.reset();
+    updateAutoLabel();
+    renderTips();
+  }
+}
+
+// ---------- Rendering ----------
+const WHO = { camera: () => (isFront() ? 'You' : 'Camera'), subject: () => (isFront() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
+function render(view, people, assessment, currentScene, now) {
+  const profile = profiles[currentScene];
+  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject });
+  const cue = $('cue');
+  let who, text, arrow = '';
+  if (view.current) {
+    who = view.current.who;
+    text = view.current.text;
+    arrow = arrowSymbol(view.current.arrow);
+  } else if (view.ready && view.score >= 80) {
+    who = 'ready';
+    text = profile?.people ? 'Looks great. Take the shot!' : 'Looks good. Take the shot.';
+  } else {
+    who = 'tip';
+    text = scenes[currentScene]?.frame || 'Compose your shot';
+  }
+  if (cue.dataset.text !== text) {
+    cue.dataset.text = text;
+    cue.dataset.who = who;
+    $('cue-text').textContent = text;
+    $('cue-who').textContent = WHO[who]?.() || '';
+    $('cue-arrow').textContent = arrow;
+    cue.style.animation = 'none';
+    void cue.offsetWidth;
+    cue.style.animation = '';
+  }
+  cue.hidden = false;
+  // Voice: say a new direction once it has settled, and celebrate when ready.
+  if (view.current && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
+    lastSpoken = { id: view.current.id, at: now };
+    speak(view.current.text);
+    vibrate(12);
+  }
+  const ready = view.ready && view.score >= 80;
+  if (ready && !lastReady && now - lastSpoken.at > 1500) {
+    lastSpoken = { id: 'ready', at: now };
+    speak(profile?.people ? 'Looks great. Hold it.' : 'Looks good.');
+    vibrate([10, 40, 10]);
+  }
+  lastReady = ready;
+  if (view.fixed && now - lastPraise > 1800 && !view.current) {
+    lastPraise = now;
+    const praise = $('praise');
+    praise.textContent = ['Nice', 'Better', 'That’s it', 'Good'][Math.floor(now / 1000) % 4];
+    praise.hidden = false;
+    praise.style.animation = 'none';
+    void praise.offsetWidth;
+    praise.style.animation = '';
+    setTimeout(() => { praise.hidden = true; }, 1000);
+  }
+  const ring = $('ready-ring');
+  ring.style.strokeDashoffset = String(289 * (1 - view.score / 100));
+  ring.style.stroke = view.score >= 80 ? '#9be37a' : view.score >= 55 ? '#ffcf70' : '#ff8a7a';
+  $('shutter').classList.toggle('ready', ready);
+  const score = $('score');
+  score.hidden = false;
+  $('score-value').textContent = view.score;
+  score.className = `score ${view.score >= 80 ? 'good' : view.score >= 55 ? 'ok' : ''}`;
+  if (!$('tips').open) return;
+  renderLiveIssues(assessment);
+}
+
+function drawLevel() {
+  const level = $('level');
+  const state = sensors.state;
+  const show = settings.showLevel && state.known && Math.abs(state.roll) < 30 && track;
+  level.hidden = !show;
+  if (!show) return;
+  level.style.setProperty('--roll', `${-state.roll}deg`);
+  level.classList.toggle('flat', Math.abs(state.roll) <= 1.5);
+}
+
+// ---------- Camera assist ----------
+async function cameraAssist(assessment, subject, now) {
+  if (!settings.cameraAssist || !track || now - lastAssist < 1500) return;
+  lastAssist = now;
+  const face = subject?.face?.box;
+  if (face && capabilities.pointsOfInterest) {
+    // Meter and focus on the main face. Points are in sensor coordinates (unmirrored).
+    const x = crop.x + (face.x + face.w / 2) * crop.w, y = crop.y + (face.y + face.h / 2) * crop.h;
+    await applyConstraint({ pointsOfInterest: [{ x, y }] });
+  }
+  const range = capabilities.exposureCompensation;
+  if (range && Number.isFinite(range.min) && range.max > range.min) {
+    const ids = new Set(assessment.issues.map((issue) => issue.id));
+    const target = ids.has('backlit') || ids.has('faceDark') ? 1 : ids.has('faceBright') || ids.has('bright') || ids.has('stageBright') ? -0.7 : 0;
+    const next = exposureBias + Math.sign(target - exposureBias) * Math.min(0.35, Math.abs(target - exposureBias));
+    if (Math.abs(next - exposureBias) > 0.01) {
+      exposureBias = next;
+      await applyConstraint({ exposureCompensation: quantize(next, range) });
+    }
+  }
+}
+
+// ---------- Capture ----------
+function handTrigger(people, now) {
+  if (!settings.handTrigger || countdownTimer || now - lastCapture < 3000) { handSince = 0; return; }
+  const raised = people.some((person) => person.landmarks && person.head && [15, 16].some((index) => {
+    const wrist = person.landmarks[index];
+    return (wrist.visibility ?? 1) > 0.6 && wrist.y < person.head.top && wrist.y > -0.05;
   }));
-  const finished = stepIndex >= steps.length;
-  $('tip-done').disabled = $('tip-skip').disabled = finished;
-  $('tip-undo').disabled = stepIndex === 0;
-  $('guidance-progress').textContent = finished ? `${steps.length} of ${steps.length} reviewed` : `Step ${stepIndex + 1} of ${steps.length}`;
-  $('guidance-progress-bar').max = steps.length;
-  $('guidance-progress-bar').value = stepIndex;
-  $('prompt-kind').textContent = finished ? 'READY WHEN YOU ARE' :
-    steps[stepIndex].id === 'manual' ? 'TRY THIS' : 'LIVE CHECK';
-  $('current-prompt').textContent = finished ? 'Suggestions reviewed. Take your photo whenever you are ready.' : steps[stepIndex].text;
-  updateGuidanceStatus();
+  if (!raised) { handSince = 0; return; }
+  if (!handSince) handSince = now;
+  else if (now - handSince > 800) {
+    handSince = 0;
+    toast('Hand raised: self-timer started. Put your hand down and pose!', 2500);
+    startCountdown(Math.max(3, Number(settings.timer) || 3));
+  }
 }
-function updateGuidanceStatus() {
-  const finished = stepIndex >= steps.length;
-  $('guidance-status').textContent = finished ? 'All suggestions reviewed.' :
-    steps[stepIndex].id === 'faces' && !detector ?
-      'Face detection is unavailable. You can check this yourself or skip it.' :
-      steps[stepIndex].id === 'manual' ? 'Check this suggestion yourself, or skip it.' :
-        'Live checks are estimates; you can also mark this done or skip it.';
+function autoCapture(view, now) {
+  if (!settings.autoCapture || countdownTimer || now - lastCapture < 3500) { readySince = 0; return; }
+  const ready = view.ready && view.score >= 85;
+  if (!ready) { readySince = 0; return; }
+  if (!readySince) readySince = now;
+  else if (now - readySince > 900) {
+    readySince = 0;
+    capture('auto');
+  }
 }
-function resetGuidance() {
-  guidanceGeneration++;
-  steps = [...guidanceSteps(currentScene), ...scenes[currentScene].tips.map((text) => ({ id: 'manual', text }))];
-  stepIndex = stepMatches = 0;
-  showArrow();
-  renderGuidance();
+function startCountdown(seconds) {
+  if (countdownTimer) { cancelCountdown(); return; }
+  let remaining = seconds;
+  const element = $('countdown');
+  $('shutter').classList.add('timing');
+  const step = () => {
+    if (remaining <= 0) {
+      cancelCountdown();
+      capture('timer');
+      return;
+    }
+    element.textContent = remaining;
+    element.hidden = false;
+    if (remaining <= 3) { speak(String(remaining), { force: true }); vibrate(8); }
+    remaining--;
+    countdownTimer = setTimeout(step, 1000);
+  };
+  step();
 }
-function advanceGuidance(result) {
-  if (stepIndex >= steps.length) return;
-  guidanceGeneration++;
-  steps[stepIndex++].result = result;
-  stepMatches = 0;
-  showArrow();
-  renderGuidance();
+function cancelCountdown() {
+  clearTimeout(countdownTimer);
+  countdownTimer = null;
+  $('countdown').hidden = true;
+  $('shutter').classList.remove('timing');
 }
-function showScene() {
-  const scene = scenes[currentScene];
-  $('active-scene').textContent = `${$('scene').value === 'auto' ? 'Current guide' : 'Manual guide'}: ${$('scene').querySelector(`option[value="${currentScene}"]`).textContent}`;
-  $('scene-tip').textContent = scene.frame;
-  $('live-tip').textContent = scene.frame;
-  $('subject-guide').className = `subject-guide ${scene.guide}`;
-  $('subject-guide').hidden = scene.guide === 'none';
-  manualZoom = false;
-  resetGuidance();
-  $('scene-resources').replaceChildren(...sceneResources[currentScene].map((key) => {
+function someoneBlinking() {
+  const people = lastAnalysis?.people || [];
+  return people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
+}
+async function capture(reason = 'manual') {
+  if (!track || video.readyState < 2) return;
+  lastCapture = performance.now();
+  if (settings.blinkGuard && someoneBlinking()) {
+    const started = performance.now();
+    while (someoneBlinking() && performance.now() - started < 900) await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(crop.w * vw);
+  canvas.height = Math.round(crop.h * vh);
+  const context = canvas.getContext('2d');
+  if (isFront() && settings.mirrorSave) { context.translate(canvas.width, 0); context.scale(-1, 1); }
+  context.drawImage(video, crop.x * vw, crop.y * vh, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  const flash = $('flash');
+  flash.classList.remove('on');
+  void flash.offsetWidth;
+  flash.classList.add('on');
+  vibrate(30);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  if (!blob) { toast('Could not capture that frame. Try again.'); return; }
+  const view = lastView;
+  const notes = view?.current ? [view.current.text, ...view.others.slice(0, 2).map((issue) => issue.text)] : [];
+  await store.add(blob, { scene: scene(), score: view?.score ?? null, notes, reason, width: canvas.width, height: canvas.height });
+  if (reason === 'auto') toast('Auto-captured', 1200);
+}
+
+// ---------- Gallery ----------
+let viewing = null;
+function renderGallery() {
+  const photos = store.photos;
+  const latest = photos[0];
+  $('thumb').hidden = !latest;
+  if (latest) $('thumb').src = latest.url;
+  $('open-gallery').disabled = !photos.length;
+  $('photo-count').hidden = photos.length < 2;
+  $('photo-count').textContent = photos.length;
+  $('photos').replaceChildren(...photos.map((photo) => {
+    const button = document.createElement('button');
+    const image = document.createElement('img');
+    image.src = photo.url;
+    image.alt = `Photo taken ${new Date(photo.time).toLocaleTimeString()}`;
+    image.loading = 'lazy';
+    button.append(image);
+    if (Number.isFinite(photo.score)) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = photo.score;
+      button.append(badge);
+    }
+    button.addEventListener('click', () => openPhoto(photo));
+    return button;
+  }));
+  $('gallery-storage').textContent = settings.keepPhotos ? 'They are also kept in this browser’s storage.' : 'Unsaved photos are lost when you close the page.';
+  if (viewing && !photos.includes(viewing)) { viewing = null; $('viewer').hidden = true; $('photos').hidden = false; }
+}
+function openPhoto(photo) {
+  viewing = photo;
+  $('viewer').hidden = false;
+  $('photos').hidden = true;
+  $('viewer-image').src = photo.url;
+  $('save-photo').href = photo.url;
+  $('save-photo').download = fileName(photo.time);
+  const name = SCENE_NAMES[photo.scene] || photo.scene;
+  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+  const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
+  $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
+}
+
+// ---------- Tips sheet ----------
+function renderTips() {
+  const current = scene();
+  const info = scenes[current];
+  if (!info) return;
+  $('tips-title').textContent = `${SCENE_NAMES[current]} tips`;
+  $('scene-frame').textContent = info.frame;
+  $('scene-tips').replaceChildren(...info.tips.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+  $('scene-resources').replaceChildren(...(sceneResources[current] || []).map((key) => {
     const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.textContent = `${resources[key].label} (${resources[key].unverified ? 'reading-list only; unverified' : 'indexed excerpts reviewed'})`;
-    link.href = resources[key].url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
+    const link = Object.assign(document.createElement('a'), { href: resources[key].url, target: '_blank', rel: 'noopener noreferrer', textContent: resources[key].label });
     item.append(link);
     return item;
   }));
+  renderLiveIssues(lastAnalysis?.assessment);
 }
-function releaseCamera() {
-  session++;
-  resetDetection();
-  clearTimeout(timer);
-  stream?.getTracks().forEach((item) => item.stop());
-  stream = track = undefined;
-  video.srcObject = null;
-  capabilities = {};
-  $('capture').disabled = $('stop').disabled = $('zoom').disabled = $('camera').disabled = true;
-  $('welcome').hidden = false;
-  $('camera-badge').textContent = 'CAMERA OFF';
-  $('zoom-value').textContent = '—';
-  $('face-status').textContent = '';
-  resetGuidance();
-  list('feedback', ['Open your camera for live lighting feedback.']);
+function renderLiveIssues(assessment) {
+  const issues = assessment?.issues || [];
+  $('live-issues').replaceChildren(...(issues.length ? issues.map((issue) => Object.assign(document.createElement('li'), { textContent: issue.text })) :
+    [Object.assign(document.createElement('li'), { textContent: track ? 'Nothing to fix right now.' : 'Start the camera for live checks.' })]));
 }
-async function applyControl(name, value, activeTrack = track) {
-  if (!activeTrack || unsupportedControls.has(name)) return false;
+
+// ---------- Optional photo-type model (food, pets, concerts) ----------
+async function enableSmartScenes() {
+  if (classifier || classifierLoading) return;
+  classifierLoading = true;
+  $('smart-status').textContent = 'Downloading the photo-type model… You can keep shooting.';
   try {
-    await activeTrack.applyConstraints({ advanced: [{ [name]: value }] });
-    return true;
-  } catch {
-    if (activeTrack === track) {
-      unsupportedControls.add(name);
-      $('adjustments').textContent = `This browser rejected ${name}. Other supported controls remain available.`;
-    }
-    return false;
-  }
-}
-async function configureCamera() {
-  const activeTrack = track;
-  if (!$('auto').checked || !activeTrack) return;
-  for (const name of ['focusMode', 'whiteBalanceMode', 'exposureMode']) {
-    if (capabilities[name]?.includes('continuous')) await applyControl(name, 'continuous', activeTrack);
-    if (activeTrack !== track || !$('auto').checked) return;
-  }
-  if (supportsRange('zoom')) {
-    await applyControl('zoom', desiredZoom(currentScene, capabilities.zoom), activeTrack);
-    if (activeTrack === track) updateZoom();
-  }
-}
-async function discoverCameras() {
-  const devices = await navigator.mediaDevices.enumerateDevices();
-  const cameras = devices.filter((device) => device.kind === 'videoinput');
-  $('camera').replaceChildren(...cameras.map((device, index) => {
-    const option = document.createElement('option');
-    option.value = device.deviceId;
-    option.textContent = device.label || `Camera ${index + 1}`;
-    return option;
-  }));
-  $('camera').value = track?.getSettings().deviceId || '';
-  $('camera').disabled = !track || !cameras.length;
-}
-async function startCamera(deviceId) {
-  if (starting) return;
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    status('Camera access is unavailable. Open this site in a supported browser over HTTPS (or localhost).');
-    return;
-  }
-  starting = true;
-  releaseCamera();
-  const request = session;
-  $('start').disabled = true;
-  $('scene').disabled = true;
-  status('Requesting camera access…');
-  try {
-    const nextStream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: scenes[currentScene].facing } }),
-        width: { ideal: 1920 }, height: { ideal: 1440 },
-      },
+    classifier = await loadSceneClassifier((progress) => {
+      if (progress.status === 'progress') $('smart-status').textContent = `Downloading photo-type model: ${Math.round(progress.progress || 0)}%`;
     });
-    if (request !== session) {
-      nextStream.getTracks().forEach((item) => item.stop());
-      return;
-    }
-    stream = nextStream;
-    track = stream.getVideoTracks()[0];
-    const activeTrack = track;
-    capabilities = track.getCapabilities?.() || {};
-    unsupportedControls.clear();
-    video.srcObject = stream;
-    await video.play();
-    if (request !== session) return;
-    const settings = track.getSettings();
-    video.classList.toggle('mirror', settings.facingMode === 'user');
-    $('viewfinder').style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-    $('preview-stage').style.setProperty('--preview-ratio', video.videoWidth / video.videoHeight);
-    $('welcome').hidden = true;
-    $('capture').disabled = $('stop').disabled = false;
-    $('camera-badge').textContent = 'LIVE · ON DEVICE';
-    const controls = ['zoom', 'exposureCompensation', 'focusMode', 'whiteBalanceMode', 'pointsOfInterest']
-      .filter((name) => name in capabilities);
-    $('capabilities').textContent = `${track.label || 'Camera'} · ${settings.width || video.videoWidth} × ${settings.height || video.videoHeight}. Exposed controls: ${controls.join(', ') || 'browser-managed only'}.`;
-    $('adjustments').textContent = 'Automatic assistance uses exposed controls only. Camera labels identify lenses; zoom may be digital. Manual camera and zoom choices override scene defaults until you change the scene.';
-    $('zoom').disabled = !supportsRange('zoom');
-    if (supportsRange('zoom')) {
-      Object.assign($('zoom'), { min: capabilities.zoom.min, max: capabilities.zoom.max, step: capabilities.zoom.step || .1 });
-    }
-    updateZoom();
-    await configureCamera();
-    if (request !== session) return;
-    try { await discoverCameras(); } catch { status('Camera is active; camera listing is unavailable.'); }
-    if (request !== session) return;
-    activeTrack.addEventListener('ended', () => {
-      if (track === activeTrack) { releaseCamera(); status('Camera disconnected. Open the camera to reconnect.'); }
-    });
-    status('Camera ready. Choose a scene, follow the guide, and take your photo.');
-    lastAdjustment = 0;
-    analyseFrame(request);
-    scheduleDetection();
-  } catch (error) {
-    if (request !== session) return;
-    releaseCamera();
-    const messages = {
-      NotAllowedError: 'Camera permission was denied. Allow camera access in your browser’s site settings, then try again.',
-      NotFoundError: 'No camera was found. Connect a camera or try another device.',
-      NotReadableError: 'The camera is busy or unavailable. Close other camera apps and try again.',
-      OverconstrainedError: 'That camera is no longer available. Open the camera again or choose another device.',
-    };
-    status(messages[error.name] || 'Unable to start the camera. Try reopening this page in your device’s main browser.');
+    $('smart-status').textContent = 'Photo-type model ready. In Auto, scenes without people are recognised as food, pets, concerts or scenery.';
+  } catch {
+    settings.smartScenes = false;
+    save();
+    $('smart-scenes').checked = false;
+    $('smart-status').textContent = 'The photo-type model could not load on this device or connection.';
   } finally {
-    starting = false;
-    $('start').disabled = false;
-    $('scene').disabled = false;
+    classifierLoading = false;
   }
 }
-async function analyseFrame(request) {
-  if (request !== session || !track) return;
-  if (busy) { timer = setTimeout(() => analyseFrame(request), 750); return; }
-  busy = true;
-  const activeTrack = track;
-  const scene = currentScene, generation = guidanceGeneration;
+async function runClip(now) {
+  if (!classifier || clipBusy || now - lastClip < 2500 || !track) return;
+  clipBusy = true;
+  lastClip = now;
   try {
-    if (video.readyState >= 2 && context) {
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const light = analyseLight(context.getImageData(0, 0, canvas.width, canvas.height).data);
-      list('feedback', lightAdvice(light, scene));
-      let faces;
-      if (detector && scenes[scene].faceFraming !== false) {
-        try {
-          faces = await detector.detect(canvas);
-          if (request !== session || generation !== guidanceGeneration) return;
-          $('live-tip').textContent = faceAdvice(faces, canvas.width, canvas.height, scene);
-          $('face-status').textContent = 'Native face framing active. No identity recognition or image uploads.';
-        } catch {
-          if (request !== session || generation !== guidanceGeneration) return;
-          detector = undefined;
-          $('face-status').textContent = 'Face detection unavailable; use the scene guide.';
-          updateGuidanceStatus();
-        }
-      } else {
-        $('face-status').textContent = scenes[scene].faceFraming === false ?
-          'Use the scene guide; human face framing is disabled for this photo type.' :
-          'Face detection unavailable; framing and pose tips are scene guides, not detected poses.';
-      }
-      if (generation !== guidanceGeneration) return;
-      const step = steps[stepIndex];
-      if (step && step.id !== 'manual') {
-        const observation = guidanceObservation(step.id, light, faces, canvas.width, canvas.height, scene, video.classList.contains('mirror'));
-        showArrow(observation.arrow);
-        if (observation.arrow) $('guidance-status').textContent = `Move the detected face ${observation.arrow} in the preview, or step back.`;
-        else updateGuidanceStatus();
-        stepMatches = observation.complete ? stepMatches + 1 : 0;
-        if (stepMatches >= 2) advanceGuidance('complete');
-        if (step.id === 'faces' && observation.arrow && $('auto').checked && !manualZoom &&
-            supportsRange('zoom') && Date.now() - lastZoomAdjustment > 4000) {
-          const zoom = activeTrack.getSettings().zoom;
-          if (Number.isFinite(zoom) && zoom > capabilities.zoom.min) {
-            lastZoomAdjustment = Date.now();
-            await applyControl('zoom', quantize(zoom - (capabilities.zoom.step || .1), capabilities.zoom), activeTrack);
-            if (request !== session || generation !== guidanceGeneration) return;
-            updateZoom();
-          }
-        }
-      }
-      if ($('auto').checked && light && supportsRange('exposureCompensation') && Date.now() - lastAdjustment > 4000) {
-        lastAdjustment = Date.now();
-        await applyControl('exposureCompensation', exposureTarget(light, capabilities.exposureCompensation, currentScene), activeTrack);
-      }
-    }
-  } catch {
-    if (request === session) list('feedback', ['Live analysis is unavailable. Scene guidance and photo capture are still available.']);
-  } finally {
-    busy = false;
-    if (request === session) timer = setTimeout(() => analyseFrame(request), 1000);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 224;
+    const context = canvas.getContext('2d');
+    const bounds = frameBounds(video.videoWidth, video.videoHeight);
+    context.fillStyle = '#808080';
+    context.fillRect(0, 0, 224, 224);
+    context.drawImage(video, bounds.x, bounds.y, bounds.width, bounds.height);
+    const result = chooseScene(await classifier(canvas), isFront() ? 'user' : 'environment');
+    const people = ['portrait', 'outfit', 'group', 'selfie', 'groupSelfie'];
+    clipCandidate = stabilizeScene(clipCandidate, result && !people.includes(result) ? result : null);
+    if (clipCandidate.count >= 2) clipScene = clipCandidate.scene;
+  } catch { /* keep the previous estimate */ } finally {
+    clipBusy = false;
   }
 }
 
-function resetDetection() {
-  detectionGeneration++;
-  clearTimeout(detectionTimer);
-  detectionCandidate = { scene: null, count: 0 };
+// ---------- Events ----------
+function bindToggle(id, key, onChange) {
+  const input = $(id);
+  input.checked = Boolean(settings[key]);
+  input.addEventListener('change', () => { settings[key] = input.checked; save(); syncQuick(); onChange?.(input.checked); });
 }
-function scheduleDetection() {
-  clearTimeout(detectionTimer);
-  if (classifier && track && $('scene').value === 'auto') {
-    const generation = detectionGeneration;
-    detectionTimer = setTimeout(() => detectScene(generation), 1500);
+function syncQuick() {
+  setPressed('toggle-guides', settings.showSkeleton);
+  setPressed('toggle-voice', settings.voice);
+  setPressed('toggle-auto', settings.autoCapture);
+  $('toggle-timer').textContent = Number(settings.timer) ? `Timer ${settings.timer}s` : 'Timer off';
+  setPressed('toggle-timer', Number(settings.timer) > 0);
+  $('grid').hidden = !settings.showGrid;
+  $('show-skeleton').checked = settings.showSkeleton;
+  $('voice').checked = settings.voice;
+  $('auto-capture').checked = settings.autoCapture;
+  $('timer-select').value = String(settings.timer);
+  $('aspect-select').value = settings.aspect;
+  $('quality-select').value = settings.quality;
+}
+
+async function start() {
+  $('start').disabled = true;
+  $('start-status').textContent = 'Starting the camera…';
+  sensors.start();
+  const ok = await startCamera();
+  $('start').disabled = false;
+  if (!ok) return;
+  ensureVision();
+}
+
+function init() {
+  $('version').textContent = `Version ${VERSION}. Tracking by MediaPipe (Apache 2.0).`;
+  renderModes();
+  renderTips();
+  syncQuick();
+  $('start').addEventListener('click', start);
+  $('shutter').addEventListener('click', () => {
+    if (countdownTimer) { cancelCountdown(); return; }
+    const seconds = Number(settings.timer) || 0;
+    if (seconds) startCountdown(seconds); else capture('manual');
+  });
+  $('flip').addEventListener('click', async () => {
+    settings.facing = isFront() ? 'environment' : 'user';
+    save();
+    if (settings.mode === 'selfie' && settings.facing === 'environment') settings.mode = 'portrait';
+    renderModes();
+    await startCamera();
+  });
+  $('camera-select').addEventListener('change', () => startCamera($('camera-select').value));
+  $('open-gallery').addEventListener('click', () => { viewing = null; $('viewer').hidden = true; $('photos').hidden = false; $('gallery').showModal(); });
+  $('open-settings').addEventListener('click', () => $('settings').showModal());
+  $('cue').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
+  for (const id of ['open-about', 'open-about-welcome']) $(id).addEventListener('click', () => { $('settings').close(); $('about').showModal(); });
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('click', (event) => { if (event.target === dialog || event.target.closest('[data-close]')) dialog.close(); });
   }
-}
-async function detectScene(generation) {
-  if (generation !== detectionGeneration || !track || $('scene').value !== 'auto') return;
-  if (detectionBusy || video.readyState < 2) { scheduleDetection(); return; }
-  detectionBusy = true;
-  try {
-    const detectionContext = detectionCanvas.getContext('2d');
-    const bounds = frameBounds(video.videoWidth, video.videoHeight);
-    detectionContext.fillStyle = '#808080';
-    detectionContext.fillRect(0, 0, 224, 224);
-    detectionContext.drawImage(video, bounds.x, bounds.y, bounds.width, bounds.height);
-    const results = await classifier(detectionCanvas);
-    if (generation !== detectionGeneration || !track || $('scene').value !== 'auto') return;
-    const scene = chooseScene(results, track.getSettings().facingMode);
-    detectionCandidate = stabilizeScene(detectionCandidate, scene);
-    if (detectionCandidate.count >= 2) {
-      if (currentScene !== scene) {
-        currentScene = scene;
-        lastAdjustment = 0;
-        showScene();
-        await configureCamera();
-      }
-      if (generation !== detectionGeneration || $('scene').value !== 'auto') return;
-      $('detection-status').textContent = 'Automatic photo type active. Estimates can be wrong; choose a photo type above to override. Automatic detection never switches cameras.';
-    } else {
-      $('detection-status').textContent = scene ?
-        'Confirming photo type across frames… The current guide stays active until confirmed.' :
-        'Photo type uncertain. Keeping the current guide; choose a type manually if needed.';
+  $('back-to-grid').addEventListener('click', () => { viewing = null; $('viewer').hidden = true; $('photos').hidden = false; });
+  $('delete-photo').addEventListener('click', () => { if (viewing) store.remove(viewing.id); });
+  $('share-photo').addEventListener('click', async () => {
+    if (!viewing) return;
+    try { await navigator.share({ files: [new File([viewing.blob], fileName(viewing.time), { type: 'image/jpeg' })] }); } catch { /* cancelled */ }
+  });
+  store.onChange(renderGallery);
+  if (settings.keepPhotos) store.load();
+
+  $('toggle-guides').addEventListener('click', () => { settings.showSkeleton = !settings.showSkeleton; save(); syncQuick(); });
+  $('toggle-voice').addEventListener('click', () => {
+    settings.voice = !settings.voice; save(); syncQuick();
+    if (settings.voice) speak('Voice directions on.', { force: true }); else speechSynthesis?.cancel();
+  });
+  $('toggle-auto').addEventListener('click', () => {
+    settings.autoCapture = !settings.autoCapture; save(); syncQuick();
+    toast(settings.autoCapture ? 'Auto-capture on: the photo is taken when the ring is full' : 'Auto-capture off', 2000);
+  });
+  $('toggle-timer').addEventListener('click', () => {
+    settings.timer = { 0: 3, 3: 10, 10: 0 }[Number(settings.timer)] ?? 0; save(); syncQuick();
+  });
+  $('toggle-aspect').addEventListener('click', () => {
+    const order = ['full', '3:4', '4:5', '1:1', '9:16'];
+    settings.aspect = order[(order.indexOf(settings.aspect) + 1) % order.length]; save(); syncQuick(); layout(); director.reset();
+  });
+  $('aspect-select').addEventListener('change', () => { settings.aspect = $('aspect-select').value; save(); syncQuick(); layout(); director.reset(); });
+  $('timer-select').addEventListener('change', () => { settings.timer = Number($('timer-select').value); save(); syncQuick(); });
+  $('quality-select').addEventListener('change', async () => {
+    settings.quality = $('quality-select').value; save();
+    if (vision) { const old = vision; vision = null; old.close(); await ensureVision(); }
+  });
+  bindToggle('auto-capture', 'autoCapture');
+  bindToggle('hand-trigger', 'handTrigger');
+  bindToggle('blink-guard', 'blinkGuard');
+  bindToggle('voice', 'voice');
+  bindToggle('haptics', 'haptics');
+  bindToggle('show-skeleton', 'showSkeleton');
+  bindToggle('show-grid', 'showGrid');
+  bindToggle('show-level', 'showLevel');
+  bindToggle('mirror-save', 'mirrorSave');
+  bindToggle('camera-assist', 'cameraAssist', (on) => { if (on) applyContinuousModes(); });
+  bindToggle('keep-photos', 'keepPhotos', (on) => { store.setPersist(on); renderGallery(); });
+  bindToggle('smart-scenes', 'smartScenes', (on) => { if (on) enableSmartScenes(); });
+  if (settings.smartScenes) $('smart-status').textContent = 'The photo-type model loads when you start the camera.';
+  $('zoom-range').addEventListener('input', () => setZoom(Number($('zoom-range').value)));
+
+  // Tap to focus, pinch to zoom.
+  const pointers = new Map();
+  let pinchStart = null;
+  frameEl.addEventListener('pointerdown', (event) => {
+    pointers.set(event.pointerId, event);
+    if (pointers.size === 2 && zoomRange()) {
+      const [a, b] = [...pointers.values()];
+      pinchStart = { distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), zoom: track.getSettings().zoom || 1 };
     }
-  } catch {
-    if (generation === detectionGeneration) {
-      $('detection-status').textContent = 'Automatic detection failed on this device. Select a photo type manually or enable automatic detection to retry.';
-      return;
+  });
+  frameEl.addEventListener('pointermove', (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, event);
+    if (pinchStart && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      setZoom(pinchStart.zoom * distance / pinchStart.distance);
     }
-  } finally {
-    detectionBusy = false;
-  }
-  if (generation === detectionGeneration && track && $('scene').value === 'auto') {
-    detectionTimer = setTimeout(() => detectScene(generation), detectionCandidate.count === 1 ? 1500 : 8000);
-  }
-}
-async function enableDetection() {
-  if (loadingClassifier) return;
-  resetDetection();
-  $('scene').value = 'auto';
-  showScene();
-  if (!classifier) {
-    loadingClassifier = true;
-    $('enable-detection').disabled = true;
-    $('detection-status').textContent = 'Downloading the on-device model and runtime. This may take several minutes; manual photo types remain available.';
-    try {
-      classifier = await loadSceneClassifier((progress) => {
-        if ($('scene').value === 'auto' && progress.status === 'progress') {
-          $('detection-status').textContent = `Downloading model files: ${Math.round(progress.progress || 0)}% of current file. Images stay on-device.`;
-        }
-      });
-    } catch {
-      if ($('scene').value === 'auto') $('detection-status').textContent = 'Model download failed or this device cannot run it. Choose a manual photo type, or retry on a suitable connection.';
-      return;
-    } finally {
-      loadingClassifier = false;
-      $('enable-detection').disabled = false;
+  });
+  const release = (event) => {
+    const wasPinch = Boolean(pinchStart);
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinchStart = null;
+    if (!wasPinch && event.type === 'pointerup' && pointers.size === 0) tapFocus(event);
+  };
+  frameEl.addEventListener('pointerup', release);
+  frameEl.addEventListener('pointercancel', release);
+  stage.addEventListener('click', (event) => { if (app.dataset.state === 'stopped' && event.target !== $('cue')) start(); });
+
+  document.addEventListener('keydown', (event) => {
+    if (document.querySelector('dialog[open]') || app.dataset.state === 'idle') return;
+    if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); $('shutter').click(); }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      const index = MODES.findIndex((mode) => mode.id === settings.mode) + (event.key === 'ArrowRight' ? 1 : -1);
+      selectMode(MODES[(index + MODES.length) % MODES.length].id);
     }
-  }
-  if ($('scene').value !== 'auto') return;
-  $('detection-status').textContent = track ? 'Model ready. Checking photo type…' : 'Model ready. Open the camera to detect the photo type.';
-  scheduleDetection();
+  });
+  window.addEventListener('resize', layout);
+  screen.orientation?.addEventListener?.('change', () => setTimeout(layout, 200));
+  video.addEventListener('resize', layout);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) {
+      if (track) { resumeOnVisible = true; stopCamera(); }
+    } else if (resumeOnVisible) {
+      resumeOnVisible = false;
+      await startCamera();
+    }
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+  layout();
 }
-$('enable-detection').addEventListener('click', enableDetection);
-$('start').addEventListener('click', () => { cameraChosen = false; startCamera(); });
-$('stop').addEventListener('click', () => { releaseCamera(); status('Camera stopped. Your photos stay on this device.'); });
-$('camera').addEventListener('change', () => { cameraChosen = true; startCamera($('camera').value); });
-$('scene').addEventListener('change', async () => {
-  resetDetection();
-  if ($('scene').value === 'auto') { await enableDetection(); return; }
-  currentScene = $('scene').value;
-  $('detection-status').textContent = 'Manual override active. Automatic photo-type detection is paused.';
-  showScene();
-  if (!track || !$('auto').checked) return;
-  const facing = track.getSettings().facingMode;
-  if (!cameraChosen && facing !== scenes[currentScene].facing) await startCamera();
-  else await configureCamera();
-});
-$('auto').addEventListener('change', () => {
-  if ($('auto').checked) configureCamera();
-  else $('adjustments').textContent = 'Automatic assistance off. The last settings are retained; your camera may still use its own autofocus and auto-exposure.';
-});
-$('show-grid').addEventListener('change', () => { $('grid').hidden = !$('show-grid').checked; });
-$('show-arrows').addEventListener('change', () => {
-  $('guidance-arrow').hidden = !$('show-arrows').checked || !$('guidance-arrow').textContent;
-});
-$('tip-done').addEventListener('click', () => advanceGuidance('complete'));
-$('tip-skip').addEventListener('click', () => advanceGuidance('skipped'));
-$('tip-undo').addEventListener('click', () => {
-  if (!stepIndex) return;
-  guidanceGeneration++;
-  delete steps[--stepIndex].result;
-  stepMatches = 0;
-  showArrow();
-  renderGuidance();
-});
-$('tips-restart').addEventListener('click', resetGuidance);
-$('fullscreen').addEventListener('click', async () => {
-  const panel = $('camera-panel');
-  try {
-    if (panel.classList.contains('immersive')) {
-      panel.classList.remove('immersive');
-      updateFullscreenControl();
-      status('Camera view returned to the page.');
-    } else if (document.fullscreenElement === panel) {
-      await document.exitFullscreen();
-    } else if (panel.requestFullscreen) {
-      await panel.requestFullscreen();
-      if (document.fullscreenElement !== panel) useImmersiveFallback();
-    } else useImmersiveFallback();
-  } catch {
-    useImmersiveFallback();
-  }
-});
-document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement !== $('camera-panel')) $('camera-panel').classList.remove('immersive');
-  updateFullscreenControl();
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && $('camera-panel').classList.contains('immersive')) {
-    $('camera-panel').classList.remove('immersive');
-    updateFullscreenControl();
-    status('Camera view returned to the page.');
-  }
-});
-$('zoom').addEventListener('change', async () => {
-  manualZoom = true;
-  if (await applyControl('zoom', Number($('zoom').value))) updateZoom();
-});
-video.addEventListener('click', async (event) => {
+
+async function tapFocus(event) {
   if (!track) return;
-  if (!capabilities.pointsOfInterest) {
-    status('Tap-to-focus is not exposed by this browser. The camera manages focus automatically.');
-    return;
-  }
-  const rect = video.getBoundingClientRect();
+  const rect = frameEl.getBoundingClientRect();
   let x = (event.clientX - rect.left) / rect.width;
   const y = (event.clientY - rect.top) / rect.height;
-  if (video.classList.contains('mirror')) x = 1 - x;
-  const ok = await applyControl('pointsOfInterest', [{ x, y }]);
-  status(ok ? 'Focus point requested. Your device decides how to apply it.' : 'This camera did not accept a focus point.');
-});
-$('capture').addEventListener('click', () => {
-  if (!track || video.readyState < 2) return;
-  const capture = document.createElement('canvas');
-  capture.width = video.videoWidth;
-  capture.height = video.videoHeight;
-  capture.getContext('2d').drawImage(video, 0, 0);
-  capture.toBlob((blob) => {
-    if (!blob) { status('Unable to capture this frame. Please try again.'); return; }
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
-    photoUrl = URL.createObjectURL(blob);
-    $('photo').src = $('download').href = photoUrl;
-    $('download').download = `camposure-${new Date().toISOString().replaceAll(':', '-')}.jpg`;
-    $('photo').hidden = $('download').hidden = false;
-    status('Photo ready. Tap Save photo to keep it (or open it and use Save Image on mobile). Selfies are saved unmirrored, without guides.');
-  }, 'image/jpeg', .95);
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (stream || starting)) {
-    releaseCamera();
-    status('Camera paused for privacy. Tap Open camera to resume.');
+  const ring = $('focus-ring');
+  ring.style.left = `${x * 100}%`;
+  ring.style.top = `${y * 100}%`;
+  ring.hidden = false;
+  ring.style.animation = 'none';
+  void ring.offsetWidth;
+  ring.style.animation = '';
+  setTimeout(() => { ring.hidden = true; }, 800);
+  if (isFront()) x = 1 - x;
+  if (capabilities.pointsOfInterest) {
+    lastAssist = performance.now() + 4000; // Hold the user's point for a few seconds.
+    await applyConstraint({ pointsOfInterest: [{ x: crop.x + x * crop.w, y: crop.y + y * crop.h }] });
   }
-});
-window.addEventListener('pagehide', (event) => {
-  releaseCamera();
-  if (photoUrl && !event.persisted) URL.revokeObjectURL(photoUrl);
-});
-navigator.mediaDevices?.addEventListener?.('devicechange', () => {
-  if (track) discoverCameras().catch(() => status('Camera list could not be refreshed.'));
-});
-async function showDevice() {
-  let model = '';
-  try {
-    const details = await navigator.userAgentData?.getHighEntropyValues(['model']);
-    model = details?.model || '';
-  } catch { /* Device model is optional and may be restricted for privacy. */ }
-  const ua = navigator.userAgent;
-  const family = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' :
-    /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android device' : 'Browser device';
-  $('device').textContent = `${model || family} · ${model ? 'reported model' : 'exact model not exposed by this browser'}.`;
 }
-showScene();
-showDevice();
+
+init();

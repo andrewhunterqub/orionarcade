@@ -1,0 +1,114 @@
+// Draws tracking and composition guides over the preview. Coordinates come in frame space
+// (0..1, unmirrored); the canvas covers the frame exactly, so mapping is a scale plus an optional flip.
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32]];
+// A sparse face outline (jaw, brows, eyes, nose, lips) from the 478-point mesh, enough to show tracking without clutter.
+const FACE_POINTS = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
+  33, 160, 158, 133, 153, 144, 362, 385, 387, 263, 373, 380, 1, 4, 6, 168, 61, 291, 0, 17, 13, 14, 468, 473];
+
+export function createOverlay(canvas) {
+  const context = canvas.getContext('2d');
+  let width = 0, height = 0, ratio = 1;
+  function resize() {
+    ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    if (Math.round(rect.width * ratio) !== canvas.width || Math.round(rect.height * ratio) !== canvas.height) {
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+    }
+    width = rect.width; height = rect.height;
+  }
+  return {
+    resize,
+    clear() { context.clearRect(0, 0, canvas.width, canvas.height); },
+    /**
+     * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
+     */
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null }) {
+      resize();
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      const X = (x) => (mirrored ? 1 - x : x) * width, Y = (y) => y * height;
+      const accent = ready ? '#9be37a' : '#d3ef9b';
+      // Target band for the eyes (portrait-style profiles).
+      if (profile?.eyeLine && subject?.head && !profile.group && !profile.feet) {
+        const [low, high] = profile.eyeLine;
+        const inBand = subject.head.eyeY >= low - 0.03 && subject.head.eyeY <= high + 0.04;
+        context.fillStyle = inBand ? '#9be37a18' : '#ffcf7018';
+        context.fillRect(0, Y(low), width, Y(high) - Y(low));
+        context.setLineDash([6, 6]);
+        context.strokeStyle = inBand ? '#9be37a88' : '#ffcf7088';
+        context.lineWidth = 1;
+        context.beginPath();
+        context.moveTo(0, Y(low)); context.lineTo(width, Y(low));
+        context.moveTo(0, Y(high)); context.lineTo(width, Y(high));
+        context.stroke();
+        context.setLineDash([]);
+      }
+      if (!showTracking) return;
+      for (const person of people) {
+        const main = person === subject;
+        const alpha = main ? 'dd' : '88';
+        if (person.landmarks) {
+          const points = person.landmarks;
+          context.lineWidth = main ? 3 : 2;
+          context.lineCap = 'round';
+          context.strokeStyle = `${accent}${alpha}`;
+          context.beginPath();
+          for (const [a, b] of BONES) {
+            const p = points[a], q = points[b];
+            if ((p.visibility ?? 1) < 0.5 || (q.visibility ?? 1) < 0.5) continue;
+            context.moveTo(X(p.x), Y(p.y));
+            context.lineTo(X(q.x), Y(q.y));
+          }
+          context.stroke();
+          context.fillStyle = `#ffffff${alpha}`;
+          for (let index = 11; index < 33; index++) {
+            const p = points[index];
+            if ((p.visibility ?? 1) < 0.5 || (index > 16 && index < 23)) continue;
+            context.beginPath();
+            context.arc(X(p.x), Y(p.y), main ? 3.5 : 2.5, 0, Math.PI * 2);
+            context.fill();
+          }
+          // Flag joints that a frame edge cuts through.
+          for (const cut of person.pose?.cuts || []) {
+            const indices = { knee: [25, 26], ankle: [27, 28], elbow: [13, 14], wrist: [15, 16], hip: [23, 24] }[cut.joint];
+            for (const index of indices) {
+              const p = points[index];
+              if (Math.abs((cut.edge === 'bottom' ? p.y - 1 : cut.edge === 'left' ? p.x : p.x - 1)) > 0.04) continue;
+              context.strokeStyle = '#ff8a7a';
+              context.lineWidth = 2.5;
+              context.beginPath();
+              context.arc(X(p.x), Y(Math.min(p.y, 0.985)), 10, 0, Math.PI * 2);
+              context.stroke();
+            }
+          }
+        }
+        if (person.faceLandmarks) {
+          context.fillStyle = `${accent}${main ? 'cc' : '77'}`;
+          for (const index of FACE_POINTS) {
+            const p = person.faceLandmarks[index];
+            if (!p) continue;
+            context.fillRect(X(p.x) - 1.2, Y(p.y) - 1.2, 2.4, 2.4);
+          }
+        }
+        if (person.face?.hasBlendshapes && person.face.blink > 0.55 && person.faceLandmarks) {
+          const eye = person.faceLandmarks[168];
+          context.fillStyle = '#ff8a7a';
+          context.font = '600 13px system-ui, sans-serif';
+          context.textAlign = 'center';
+          context.fillText('blink', X(eye.x), Y(person.face.box.y) - 6);
+        }
+      }
+      if (highlight === 'headroom' && subject?.head) {
+        context.strokeStyle = '#ffcf70';
+        context.lineWidth = 2;
+        context.setLineDash([4, 4]);
+        context.beginPath();
+        context.moveTo(0, Y(Math.max(0, subject.head.top)));
+        context.lineTo(width, Y(Math.max(0, subject.head.top)));
+        context.stroke();
+        context.setLineDash([]);
+      }
+    },
+  };
+}

@@ -1,0 +1,235 @@
+// Live directing: turns measurements of people, light and the phone into short, ranked directions.
+// Directions are phrased for the person holding the camera ("Step back", "Ask them to …") on the
+// rear camera, and for yourself on the front camera ("Hold the phone …").
+import { mainSubject } from './analysis.js';
+
+// How each photo type wants people framed. Values are frame fractions.
+export const profiles = {
+  portrait: { people: true, eyeLine: [0.26, 0.42], minHead: 0.09, maxHead: 0.55, headroom: [0.02, 0.2], extents: ['closeup', 'headShoulders', 'waist', 'threeQuarter', 'full'], pose: true, turn: true, smile: true },
+  outfit: { people: true, eyeLine: [0.06, 0.25], minHead: 0.04, maxHead: 0.14, headroom: [0.02, 0.12], extents: ['full'], pose: true, turn: true, feet: true, tallCamera: true },
+  selfie: { people: true, eyeLine: [0.28, 0.45], minHead: 0.2, maxHead: 0.62, headroom: [0.01, 0.2], extents: ['closeup', 'headShoulders', 'waist'], pose: false, gaze: true, smile: true },
+  groupSelfie: { people: true, group: true, eyeLine: [0.25, 0.5], minHead: 0.1, maxHead: 0.45, headroom: [0.02, 0.22], extents: ['closeup', 'headShoulders', 'waist'], gaze: true },
+  group: { people: true, group: true, eyeLine: [0.2, 0.45], minHead: 0.04, maxHead: 0.3, headroom: [0.03, 0.25], extents: ['headShoulders', 'waist', 'threeQuarter', 'full'] },
+  food: { people: false }, scenery: { people: false }, pet: { people: false }, concert: { people: false },
+};
+
+const ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
+
+/**
+ * Build the list of things to fix for this frame.
+ * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
+ * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
+ */
+export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0 }) {
+  const profile = profiles[scene] || profiles.portrait;
+  const issues = [];
+  const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
+  // Screen arrow for "the subject should move this way in the picture". Mirrored previews flip left/right.
+  const screen = (direction) => (mirrored && (direction === 'left' || direction === 'right') ? (direction === 'left' ? 'right' : 'left') : direction);
+  const you = frontCamera;
+
+  if (device.known && Math.abs(device.roll) > 2.5 && Math.abs(device.roll) < 30 && scene !== 'concert') {
+    add({ id: 'level', priority: profile.people ? 45 : 70, weight: Math.min(15, Math.abs(device.roll) * 2), text: `Level the phone (${Math.round(Math.abs(device.roll))}° tilt)`, arrow: device.roll > 0 ? 'ccw' : 'cw' });
+  }
+  if (motion > 1.2) add({ id: 'steady', priority: 85, weight: 15, text: 'Hold still', blocking: true });
+
+  if (!profile.people) return finish(issues, light, scene, null);
+
+  if (!people.length) {
+    add({ id: 'find', priority: 100, weight: 60, who: 'camera', blocking: true,
+      text: you ? 'Bring your face into view' : profile.group ? 'Point the camera at the group' : 'Point the camera at your subject' });
+    return finish(issues, light, scene, null);
+  }
+  const subject = mainSubject(people);
+  const head = subject.head;
+  const subjects = profile.group ? people : [subject];
+
+  // Group: everyone in frame, close together, staggered.
+  if (profile.group) {
+    if (people.length === 1) add({ id: 'groupOne', priority: 30, weight: 5, text: you ? 'Waiting for everyone to squeeze in' : 'Only one person found: bring the group into frame' });
+    const hidden = people.filter((person) => person.pose && !person.face && !person.pose.noseVisible);
+    if (hidden.length) add({ id: 'hiddenFace', priority: 75, weight: 20, who: 'subject', text: 'Someone’s face is hidden: make sure everyone can see the camera' });
+    if (people.length >= 2) {
+      const sorted = [...people].sort((a, b) => a.box.x - b.box.x);
+      const widths = sorted.map((person) => person.box.w || 0.1);
+      const gaps = sorted.slice(1).map((person, index) => person.box.x - (sorted[index].box.x + sorted[index].box.w));
+      if (gaps.some((gap, index) => gap > Math.max(widths[index], widths[index + 1]) * 0.6)) {
+        add({ id: 'closer', priority: 55, weight: 12, who: 'subject', text: you ? 'Squeeze in closer together' : 'Ask everyone to move closer together' });
+      }
+    }
+    const heads = people.filter((person) => person.head).map((person) => person.head);
+    if (heads.length >= 3 && !you) {
+      const sizes = heads.map((h) => h.size), ys = heads.map((h) => h.eyeY);
+      const spread = Math.max(...ys) - Math.min(...ys), size = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+      if (spread < size * 0.25) add({ id: 'stagger', priority: 20, weight: 4, who: 'subject', text: 'Stagger heights: some people slightly forward or lower' });
+    }
+  }
+
+  // Edges and size. Uses the whole group for group shots.
+  const union = subjects.reduce((box, person) => {
+    const top = person.head ? Math.min(person.box.y, person.head.top) : person.box.y;
+    return { x0: Math.min(box.x0, person.box.x), x1: Math.max(box.x1, person.box.x + person.box.w), y0: Math.min(box.y0, top), y1: Math.max(box.y1, person.box.y + person.box.h) };
+  }, { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
+  const headCut = head && head.top < -0.01 && (profile.extents.includes('closeup') ? head.eyeY < 0.2 || head.top < -head.size * 0.35 : true);
+  const sideCut = subjects.some((person) => person.head && (person.head.x < 0.04 || person.head.x > 0.96));
+  const tooBig = head && head.size > profile.maxHead;
+  if (headCut || tooBig || sideCut) {
+    add({ id: 'back', priority: 90, weight: 25, blocking: headCut || sideCut,
+      text: headCut ? (you ? 'Hold the phone further away: your head is cut off' : 'Step back: the head is cut off') :
+        sideCut ? (profile.group ? (you ? 'Someone is cut off: hold the phone further away' : 'Someone is cut off at the edge: step back') : (you ? 'Move into the middle' : 'Step back or re-centre: the face is at the edge')) :
+          you ? 'Hold the phone a little further away' : 'Step back a little, or zoom out' });
+  } else if (head && head.size < profile.minHead && !(profile.group && people.length > 3)) {
+    add({ id: 'closer-camera', priority: 60, weight: 12, text: you ? 'Bring the phone a little closer' : profile.feet ? 'Move a little closer: keep head to toe in frame' : 'Move closer, or zoom in a little' });
+  }
+
+  if (subject.landmarks) {
+    const pose = subject.pose;
+    if (profile.feet && !pose.feetVisible) {
+      add({ id: 'feet', priority: 88, weight: 25, text: 'Include the feet: step back or tilt down slightly', arrow: 'down' });
+    }
+    const cut = pose.cuts.find(({ edge, joint }) => edge === 'bottom' && ['knee', 'ankle'].includes(joint)) ||
+      pose.cuts.find(({ joint }) => ['elbow', 'wrist'].includes(joint));
+    if (cut && !(profile.feet && cut.joint === 'ankle')) {
+      const advice = cut.joint === 'knee' ? 'crop mid-thigh or include the feet' : cut.joint === 'ankle' ? 'show the feet with some space below' : 'include the whole hand or crop above the elbow';
+      add({ id: 'jointCut', priority: 40, weight: 8, text: `Frame edge cuts at the ${cut.joint}: ${advice}` });
+    }
+  }
+
+  // Vertical placement: eyes on the upper third line, sensible headroom.
+  if (profile.feet && head && subject.landmarks && subject.pose.feetVisible && !headCut) {
+    // Full length: fill most of the frame height, balanced top and bottom.
+    const feetY = Math.max(...[27, 28, 29, 30].map((index) => subject.landmarks[index].y));
+    const top = head.top, bottom = 1 - feetY;
+    if (feetY - top < 0.68) add({ id: 'fill', priority: 47, weight: 10, text: you ? 'Come a little closer' : 'Move closer: let head to toe fill the frame' });
+    else if (top > bottom + 0.12) add({ id: 'bodyLow', priority: 46, weight: 8, arrow: 'down', text: 'Tilt down slightly: less space above the head' });
+    else if (bottom > top + 0.12) add({ id: 'bodyHigh', priority: 46, weight: 8, arrow: 'up', text: 'Tilt up slightly: less space below the feet' });
+  } else if (head && !headCut && !profile.group && !profile.feet) {
+    const [low, high] = profile.eyeLine;
+    if (head.eyeY > high + 0.04 && head.top > profile.headroom[1]) {
+      add({ id: 'eyesHigh', priority: 50, weight: 12, arrow: 'down', text: you ? 'Tilt the phone down a little: too much space above your head' : 'Tilt down a little: eyes on the upper third line' });
+    } else if (head.eyeY < low - 0.03 && head.top < profile.headroom[0]) {
+      add({ id: 'eyesLow', priority: 50, weight: 10, arrow: 'up', text: you ? 'Tilt the phone up a little to give your head some space' : 'Tilt up a little: leave some space above the head' });
+    }
+  } else if (profile.group && union.y0 < 0.01 && !headCut) {
+    add({ id: 'groupHeadroom', priority: 50, weight: 8, arrow: 'up', text: 'Tilt up a little: leave space above the heads' });
+  }
+
+  // Horizontal: keep the subject away from the edges, with space in the direction they face.
+  if (!profile.group && head && !sideCut) {
+    const yaw = subject.face?.yaw ?? subject.pose?.head?.yawHint ?? 0;
+    const x = head.x;
+    if (x < 0.2 || x > 0.8) {
+      const toward = x < 0.5 ? 'right' : 'left';
+      add({ id: 'centre', priority: 48, weight: 10, arrow: screen(toward), text: you ? `Move ${screen(toward) === 'left' ? 'left' : 'right'} a little on screen` : `Pan ${toward === 'right' ? 'left' : 'right'} a little to bring them in from the edge` });
+    } else if (Math.abs(yaw) > 22 && ((yaw > 0 && x > 0.6) || (yaw < 0 && x < 0.4))) {
+      const toward = yaw > 0 ? 'left' : 'right';
+      add({ id: 'leadRoom', priority: 30, weight: 6, arrow: screen(toward), text: 'Leave space on the side they are looking towards' });
+    }
+  }
+
+  // Posing and expression.
+  for (const person of subjects) {
+    const face = person.face;
+    const prefix = profile.group && people.length > 1 ? 'Someone ' : '';
+    if (face) {
+      if (face.hasBlendshapes && face.blink > 0.55 && face.blinkMax > 0.6) {
+        add({ id: 'blink', priority: 70, weight: 18, who: 'subject', blocking: true, text: prefix ? 'Someone blinked: wait a moment' : you ? 'Eyes open' : 'Eyes closed: wait a moment' });
+      }
+      if (Math.abs(face.roll) > 14 && !profile.group) {
+        add({ id: 'roll', priority: 35, weight: 6, who: 'subject', text: you ? 'Straighten your head a little' : 'Ask them to straighten their head a little' });
+      }
+      if (face.pitch > 16) add({ id: 'chinUp', priority: 42, weight: 8, who: 'subject', text: you ? 'Lower your chin a touch' : `${prefix ? 'Someone: chin' : 'Chin'} down a touch` });
+      else if (face.pitch < -18) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : `${prefix ? 'Someone: lift' : 'Lift'} the chin a little` });
+      if (Math.abs(face.yaw) > 40 && !profile.group) add({ id: 'faceAway', priority: 38, weight: 8, who: 'subject', text: you ? 'Turn your face towards the camera' : 'Ask them to turn their face towards the camera' });
+      if (profile.gaze && face.hasBlendshapes && face.lookDown > 0.45) {
+        add({ id: 'lens', priority: 46, weight: 8, who: 'subject', text: 'Look at the lens, not the screen' });
+      }
+    }
+  }
+
+  if (profile.pose && subject.landmarks) {
+    const pose = subject.pose;
+    if (profile.turn && pose.shouldersVisible && Number.isFinite(pose.shoulderTurn) && pose.shoulderTurn < 12 && subject.extent !== 'closeup') {
+      add({ id: 'square', priority: 32, weight: 7, who: 'subject', text: 'Turn the body slightly to one side, face to the camera' });
+    }
+    if (pose.arms && pose.arms.some((arm) => arm.pressed) && ['waist', 'threeQuarter', 'full'].includes(subject.extent)) {
+      add({ id: 'arms', priority: 31, weight: 6, who: 'subject', text: 'Give the arms some space: a hand on the hip or in a pocket' });
+    }
+    if (Number.isFinite(pose.shoulderTilt) && Math.abs(pose.shoulderTilt) > 12) {
+      add({ id: 'shoulders', priority: 28, weight: 5, who: 'subject', text: 'Relax and level the shoulders' });
+    }
+    if (profile.feet && Number.isFinite(pose.stance) && pose.stance < 0.8 && Math.abs(pose.hipTilt || 0) < 3 &&
+        Math.max(pose.kneeBend.left ?? 0, pose.kneeBend.right ?? 0) < 8) {
+      add({ id: 'weight', priority: 26, weight: 5, who: 'subject', text: 'Shift the weight onto the back leg; bend the front knee slightly' });
+    }
+  }
+  if (profile.tallCamera && device.known && device.pitch < -12) {
+    add({ id: 'pitchDown', priority: 44, weight: 7, text: 'Hold the phone upright at waist height: tilting down shortens legs' });
+  }
+  if (profile.smile && subject.face?.hasBlendshapes && subject.face.smile < 0.15 && !issues.some((issue) => issue.who === 'subject')) {
+    add({ id: 'smile', priority: 10, weight: 2, who: 'subject', soft: true, text: you ? 'Relax your face: think of something fun' : 'Relax: a soft, natural smile' });
+  }
+  return finish(issues, light, scene, subject);
+}
+
+function finish(issues, light, scene, subject) {
+  const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'light', ...issue });
+  const frame = light.frame, face = light.face;
+  if (face && subject?.head) {
+    if (face.face < 55 && face.background > face.face + 45) add({ id: 'backlit', priority: 65, weight: 15, text: 'Backlit: turn them towards the light, or tap the face to expose for it' });
+    else if (face.face < 50) add({ id: 'faceDark', priority: 60, weight: 12, text: 'The face is in shadow: find more light on the face' });
+    else if (face.clipped > 0.12) add({ id: 'faceBright', priority: 58, weight: 10, text: 'The face is too bright: move into softer light or shade' });
+    else if (Math.abs(face.balance) > 0.45) add({ id: 'sideLight', priority: 34, weight: 6, text: 'Harsh side light: turn the face towards the light' });
+  } else if (frame && scene !== 'concert') {
+    if (frame.mean < 55) add({ id: 'dark', priority: 60, weight: 12, text: 'Too dark: move towards the light and hold steady' });
+    else if (frame.bright > 0.18) add({ id: 'bright', priority: 55, weight: 10, text: 'Bright areas are blowing out: change your angle' });
+  } else if (frame && scene === 'concert' && frame.bright > 0.08) {
+    add({ id: 'stageBright', priority: 55, weight: 8, text: 'Stage highlights are clipping: lower the exposure' });
+  }
+  issues.sort((a, b) => b.priority - a.priority);
+  const score = Math.max(0, Math.round(100 - issues.reduce((sum, issue) => sum + issue.weight, 0)));
+  return { issues, score, ready: !issues.some((issue) => issue.blocking) && !issues.some((issue) => issue.weight >= 12), subject };
+}
+
+/**
+ * Smooths directions over time so the on-screen cue does not flicker.
+ * An issue must be seen in most recent frames before it is shown, and a shown cue stays for a minimum time.
+ */
+export function createDirector({ showAfter = 0.55, hideBelow = 0.25, minShowMs = 1400, rate = 0.35 } = {}) {
+  const presence = new Map();
+  let current = null, shownAt = 0, score = 0;
+  const resolved = [];
+  return {
+    update(assessment, now) {
+      const seen = new Map(assessment.issues.map((issue) => [issue.id, issue]));
+      for (const id of new Set([...presence.keys(), ...seen.keys()])) {
+        const value = (presence.get(id)?.value || 0) * (1 - rate) + (seen.has(id) ? rate : 0);
+        if (value < 0.02 && !seen.has(id)) presence.delete(id);
+        else presence.set(id, { value, issue: seen.get(id) || presence.get(id).issue });
+      }
+      score = score ? score * 0.7 + assessment.score * 0.3 : assessment.score;
+      const candidates = [...presence.values()].filter(({ value }) => value >= showAfter).map(({ issue }) => issue).sort((a, b) => b.priority - a.priority);
+      const currentState = current && presence.get(current.id);
+      const keep = currentState && (currentState.value >= hideBelow) && (now - shownAt < minShowMs || currentState.value >= showAfter);
+      let fixed = null;
+      if (current && (!currentState || currentState.value < hideBelow)) { fixed = current; resolved.push({ id: current.id, at: now }); }
+      const top = candidates[0];
+      if (!keep || (top && top.priority >= (current?.priority ?? 0) + 25 && now - shownAt > 500)) {
+        const next = top || null;
+        if (next?.id !== current?.id) { current = next; shownAt = now; }
+      } else if (currentState) current = currentState.issue;
+      return {
+        current,
+        fixed,
+        others: candidates.filter((issue) => issue.id !== current?.id),
+        score: Math.round(score),
+        ready: assessment.ready,
+      };
+    },
+    reset() { presence.clear(); current = null; score = 0; },
+  };
+}
+
+export function arrowSymbol(direction) {
+  return ({ ...ARROWS, cw: '↻', ccw: '↺' })[direction] || '';
+}
