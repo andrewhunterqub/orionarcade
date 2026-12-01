@@ -811,14 +811,16 @@ function autoCapture(view, now) {
 // After a countdown: one photo, or a short series so at least one has everyone's eyes open.
 async function timerSeries(generation) {
   const shots = settings.timerSeries ? 3 : 1;
+  const token = seriesToken = {};
   for (let index = 0; index < shots; index++) {
     if (index) {
       await wait(1100);
-      if (countdownTimer || generation !== cameraGeneration || document.querySelector('dialog[open]')) return;
+      if (seriesToken !== token || countdownTimer || generation !== cameraGeneration || document.querySelector('dialog[open]')) return;
     }
     while (capturing) await wait(50);
     await capture('timer');
   }
+  if (seriesToken === token) seriesToken = null;
   if (shots > 1) toast(`Took ${shots} shots: pick the best in Photos`, 2200);
 }
 function startCountdown(seconds) {
@@ -843,7 +845,9 @@ function startCountdown(seconds) {
   };
   step();
 }
+let seriesToken = null;
 function cancelCountdown() {
+  seriesToken = null;
   clearTimeout(countdownTimer);
   countdownTimer = null;
   $('countdown').hidden = true;
@@ -945,10 +949,13 @@ async function capture(reason = 'manual') {
     vibrate(30);
     if (settings.sounds) sounds.shutter();
     // Dark and steady: stack frames to cut noise. Otherwise best of burst, keeping only the best frame so far.
-    const night = settings.nightMode && frameLight && frameLight.mean < 55 && sensors.state.shake < 0.35;
+    const night = settings.nightMode && sceneAtCapture !== 'concert' && frameLight && frameLight.mean < 55 && sensors.state.shake < 0.35;
     const frames = night ? 0 : settings.burst ? 4 : 1;
     let best = night ? await nightCapture(generation) : null, kept = best?.stacked || 0;
-    for (let index = 0; index < frames; index++) {
+    // Too much movement to stack: fall back to a normal burst at full size.
+    if (best && best.stacked < 3) { best = null; kept = 0; }
+    const burstFrames = night && !best ? (settings.burst ? 4 : 1) : frames;
+    for (let index = 0; index < burstFrames; index++) {
       if (index) await wait(170);
       // Stop if the camera changed (flip, lens, tab hidden): never mix frames from two cameras.
       if (!track || generation !== cameraGeneration) break;
@@ -973,7 +980,7 @@ async function capture(reason = 'manual') {
       output = level;
     }
     const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/jpeg', 0.92));
-    if (!blob) { toast('Could not capture that frame. Try again.'); return; }
+    if (!blob) { if (output !== best.canvas) output.width = output.height = 0; toast('Could not capture that frame. Try again.'); return; }
     const view = best.view;
     const notes = view?.current ? [view.current.text, ...view.others.slice(0, 2).map((issue) => issue.text)] : [];
     const blinked = best.people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
@@ -1086,7 +1093,9 @@ async function runClip(now) {
 }
 
 // ---------- Events ----------
+const bound = {}; // setting key -> checkbox id
 function bindToggle(id, key, onChange) {
+  bound[key] = id;
   const input = $(id);
   input.checked = Boolean(settings[key]);
   input.addEventListener('change', () => { settings[key] = input.checked; save(); syncQuick(); onChange?.(input.checked); });
@@ -1162,7 +1171,8 @@ function init() {
   // Taps keep audio allowed (iOS can interrupt it after switching apps).
   for (const element of [$('shutter'), frameEl]) element.addEventListener('pointerdown', () => sounds.unlock());
   $('shutter').addEventListener('click', () => {
-    if (countdownTimer) { cancelCountdown(); return; }
+    // The shutter stops a running countdown or timer series rather than starting another.
+    if (countdownTimer || seriesToken) { cancelCountdown(); toast('Self-timer cancelled', 1200); return; }
     const seconds = Number(settings.timer) || 0;
     if (seconds) startCountdown(seconds); else capture('manual');
   });
@@ -1180,8 +1190,18 @@ function init() {
   $('cue').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
   $('reset-settings').addEventListener('click', () => {
     if (!confirm('Reset all settings to their defaults? Your photos are not affected.')) return;
-    try { localStorage.removeItem('camposure.settings'); } catch { /* ignore */ }
-    location.reload();
+    // Reset in place (no reload, so unsaved photos stay) and keep the photo-storage choice.
+    const { keepPhotos, mode, facing } = settings;
+    Object.assign(settings, defaults, { keepPhotos, mode, facing });
+    save();
+    for (const input of document.querySelectorAll('#settings input[type=checkbox]')) {
+      const key = Object.keys(bound).find((name) => bound[name] === input.id);
+      if (key) input.checked = Boolean(settings[key]);
+    }
+    syncQuick();
+    layout();
+    director.reset();
+    toast('Settings reset', 1500);
   });
   $('reset-shots').addEventListener('click', () => { shotsDone.delete(scene()); renderTips(); });
   $('score').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
@@ -1320,6 +1340,8 @@ function init() {
 
   document.addEventListener('keydown', (event) => {
     if (document.querySelector('dialog[open]') || app.dataset.state === 'idle') return;
+    // Let focused controls handle their own keys; shortcuts only apply to the camera view itself.
+    if (event.target.closest?.('button, a, select, input, summary') || event.repeat) return;
     if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); $('shutter').click(); }
     // Single-letter shortcuts for keyboards: Poses, Timer, Auto, Voice, Guides, Help (tips).
     const shortcut = { s: 'show-prompt', p: 'toggle-poses', t: 'toggle-timer', a: 'toggle-auto', v: 'toggle-voice', g: 'toggle-guides', h: 'cue' }[event.key.toLowerCase()];

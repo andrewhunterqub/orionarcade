@@ -80,7 +80,7 @@ export function createGallery({ store, settings, toast, sceneNames: SCENE_NAMES 
       canvas.width = canvas.height = 0;
       if (!blob) throw new Error('encode failed');
       const { id, url, blob: _, time, ...details } = photo;
-      const copy = await store.add(blob, { ...details, notes: [label], reason: 'edit' });
+      const copy = await store.add(blob, { ...details, burst: 1, notes: [label], reason: 'edit' });
       openPhoto(copy);
     } catch (error) {
       console.warn(error);

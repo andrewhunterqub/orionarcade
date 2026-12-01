@@ -29,7 +29,7 @@ export const SHOT_LISTS = {
     { id: 'wide', label: 'With their surroundings', test: (s) => s.objectSize > 0 && s.objectSize < 0.12 },
   ],
   food: [
-    { id: 'overhead', label: 'Straight overhead', test: (s) => s.pitch === null || s.pitch < -70 },
+    { id: 'overhead', label: 'Straight overhead', test: (s) => s.flatDown },
     { id: 'angle', label: 'At a low angle', test: (s) => s.pitch !== null && s.pitch > -45 },
     { id: 'close', label: 'Close-up detail', test: (s) => s.objectSize > 0.45 },
   ],
@@ -63,6 +63,8 @@ export function summariseShot({ subject = null, people = [], device = {}, object
     blinked: faces.some((person) => person.face.blink > 0.55),
     allSmiling: faces.length >= 2 && faces.every((person) => person.face.smile > 0.6),
     pitch: device.known ? device.pitch : null,
+    // Phone held flat, camera facing down (the level is undefined then, so `known` is false).
+    flatDown: Boolean(device.flat && device.pitch < -60),
     objectSize: Math.max(0, ...objects.map(({ box }) => box.w * box.h)),
     horizonY: horizon ? horizon.y : null,
     poseMatched,
