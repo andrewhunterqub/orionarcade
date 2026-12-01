@@ -63,7 +63,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   if (scene === 'food' && device.known && device.pitch < -15 && device.pitch > -65) {
     add({ id: 'foodAngle', priority: 20, weight: 2, soft: true, text: 'Try straight overhead for flat dishes, or lower for tall ones' });
   }
-  if ((scene === 'pet' || scene === 'food') && objects) objectIssues(scene, objects, add);
+  if ((scene === 'pet' || scene === 'food') && objects) objectIssues(scene, objects, add, device);
   if (scene === 'scenery' && horizon) {
     if (!device.known && Math.abs(horizon.tilt) > 2) {
       // Tilt is measured on the raw image; a mirrored preview turns the other way.
@@ -287,7 +287,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
 }
 
 /** Framing for pets and dishes from object detection boxes ({ kind: 'pet' | 'food', box } in frame space). */
-export function objectIssues(scene, objects, add) {
+export function objectIssues(scene, objects, add, device = {}) {
   const kind = scene === 'pet' ? 'pet' : 'food';
   const found = objects.filter((object) => object.kind === kind);
   if (!found.length) {
@@ -305,6 +305,13 @@ export function objectIssues(scene, objects, add) {
     if ((edges.left || edges.right || edges.top) && size < 0.75) add({ id: 'petCut', priority: 70, weight: 14, text: edges.top ? 'Leave room above the ears: step back or tilt up' : 'Your pet is cut off at the edge: step back a little' });
     else if (size < 0.05) add({ id: 'petSmall', priority: 55, weight: 10, text: 'Get closer to your pet, or zoom in' });
   } else {
+    // Angle for the dish: flat food from overhead, tall food and drinks from the side or 45°.
+    const FLAT = ['pizza', 'bowl', 'donut', 'broccoli'], TALL = ['cup', 'wine glass', 'bottle', 'cake', 'sandwich', 'hot dog'];
+    if (device?.flat && device.pitch < -60 && TALL.includes(main.label)) {
+      add({ id: 'foodTallOverhead', priority: 35, weight: 5, text: `A ${main.label} shows its shape from the side: lower the phone to about 45°` });
+    } else if (device?.known && device.pitch > -40 && FLAT.includes(main.label)) {
+      add({ id: 'foodFlatSide', priority: 35, weight: 5, text: `A ${main.label} looks best from straight above: raise the phone overhead` });
+    }
     if (size < 0.08) add({ id: 'foodSmall', priority: 55, weight: 10, text: 'Move closer: let the dish fill more of the frame' });
     else if (cut && size < 0.45) add({ id: 'foodCut', priority: 40, weight: 6, text: 'Show the whole dish, or go in close on purpose' });
     const centre = box.x + box.w / 2;
@@ -448,6 +455,8 @@ export const WHY = {
   threeQuarter: 'A face turned slightly (a three-quarter view) shows its shape; dead-on can look flat and wide.',
   edgeStretch: 'Wide-angle front cameras stretch whatever sits near the edges; faces look wider there.',
   performerAway: 'Faces and expressions make concert photos; wait for the moment the performer turns your way.',
+  foodTallOverhead: 'From above, a drink or a tall dish becomes a circle; from the side you see its layers and shape.',
+  foodFlatSide: 'Flat dishes like pizza show their toppings best from straight above.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
