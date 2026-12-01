@@ -110,10 +110,19 @@ function scene() {
 
 // ---------- Small UI helpers ----------
 let toastTimer;
-function toast(message, ms = 2600) {
+function toast(message, ms = 2600, action = null) {
   const element = $('toast');
   element.textContent = message;
+  if (action) {
+    // An optional action button, e.g. Undo.
+    const button = Object.assign(document.createElement('button'), { className: 'toast-action', textContent: action.label });
+    button.addEventListener('click', () => { action.run(); clearTimeout(toastTimer); element.hidden = true; try { element.hidePopover?.(); } catch { /* ignore */ } app.classList.remove('toasting'); });
+    element.append(' ', button);
+  }
   element.hidden = false;
+  // An open sheet makes everything outside it inert, so the toast moves inside it (to stay tappable).
+  const host = document.querySelector('dialog[open]') || app;
+  if (element.parentElement !== host) host.append(element);
   // Show above open sheets too: a popover joins the top layer after (so above) any open dialog.
   if (element.showPopover) { try { if (element.matches(':popover-open')) element.hidePopover(); element.showPopover(); } catch { /* not supported */ } }
   app.classList.add('toasting'); // The pose badge steps aside while a toast shows.
