@@ -20,7 +20,7 @@ const ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
  * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
  * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
  */
-export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null }) {
+export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -40,6 +40,14 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
     add({ id: 'foodAngle', priority: 20, weight: 2, soft: true, text: 'Try straight overhead for flat dishes, or lower for tall ones' });
   }
   if ((scene === 'pet' || scene === 'food') && objects) objectIssues(scene, objects, add);
+  if (scene === 'scenery' && horizon) {
+    if (!device.known && Math.abs(horizon.tilt) > 2) {
+      add({ id: 'horizonTilt', priority: 70, weight: 12, arrow: horizon.tilt > 0 ? 'cw' : 'ccw', text: 'Straighten the horizon' });
+    }
+    if (Math.abs(horizon.y - 0.5) < 0.07) {
+      add({ id: 'horizonMiddle', priority: 30, weight: 5, arrow: horizon.y >= 0.5 ? 'up' : 'down', text: 'Horizon in the middle: put it on a third line' });
+    }
+  }
   if (!profile.people) return finish(issues, light, scene, null);
 
   if (!people.length) {

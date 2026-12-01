@@ -24,7 +24,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guide = null, objects = [] }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guide = null, objects = [], horizon = null }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -66,6 +66,19 @@ export function createOverlay(canvas) {
         context.beginPath();
         context.arc(X(points.head.x), Y(points.head.y), radius, 0, Math.PI * 2);
         context.stroke();
+      }
+      if (horizon) {
+        // Detected horizon: green on a third line, amber elsewhere.
+        const onThird = Math.abs(horizon.y - 1 / 3) < 0.05 || Math.abs(horizon.y - 2 / 3) < 0.05;
+        const slope = Math.tan(horizon.tilt * Math.PI / 180) * (mirrored ? -1 : 1);
+        context.strokeStyle = onThird && Math.abs(horizon.tilt) <= 2 ? '#9be37acc' : '#ffcf70cc';
+        context.lineWidth = 2;
+        context.setLineDash([10, 6]);
+        context.beginPath();
+        context.moveTo(0, Y(horizon.y) - width / 2 * slope);
+        context.lineTo(width, Y(horizon.y) + width / 2 * slope);
+        context.stroke();
+        context.setLineDash([]);
       }
       if (!showTracking) return;
       for (const { box, label } of objects) {

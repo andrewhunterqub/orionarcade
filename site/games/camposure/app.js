@@ -1,5 +1,6 @@
 import { scenes, analyseLight, quantize } from './coaching.js';
 import { blurBackground } from './bokeh.js';
+import { findHorizon } from './horizon.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol } from './director.js';
@@ -53,7 +54,7 @@ const store = createPhotoStore();
 const lightCanvas = document.createElement('canvas');
 lightCanvas.width = 64; lightCanvas.height = 64;
 const lightContext = lightCanvas.getContext('2d', { willReadFrequently: true });
-let lightData = null, lastLight = 0, frameLight = null;
+let lightData = null, lastLight = 0, frameLight = null, horizon = null, horizonSeen = 0;
 
 // Laptop and desktop webcams report no facing mode but face the user.
 const coarse = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent);
@@ -394,6 +395,15 @@ function measureLight(now, subject) {
   lightContext.drawImage(video, crop.x * vw, crop.y * vh, crop.w * vw, crop.h * vh, 0, 0, w, h);
   lightData = lightContext.getImageData(0, 0, w, h).data;
   frameLight = analyseLight(lightData);
+  // Horizon: smoothed, and only trusted after a few consistent readings.
+  const found = findHorizon(lightData, w, h);
+  if (found && (!horizon || Math.abs(found.y - horizon.y) < 0.08)) {
+    horizonSeen++;
+    horizon = horizon ? { y: horizon.y * 0.6 + found.y * 0.4, tilt: horizon.tilt * 0.6 + found.tilt * 0.4, strength: found.strength } : found;
+  } else {
+    horizonSeen = 0;
+    horizon = found;
+  }
 }
 
 function analyse(now) {
@@ -440,7 +450,7 @@ function analyse(now) {
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, objects: objectModel ? objects : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
@@ -588,7 +598,7 @@ function updateAutoScene(people, now) {
 const WHO = { camera: () => (isFront() ? 'You' : 'Camera'), subject: () => (isFront() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
-  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [] });
+  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null });
   const cue = $('cue');
   let who, text, arrow = '';
   if (view.current) {
