@@ -25,6 +25,7 @@ namespace Cafe.Sim
         public CafeDay Day;
         public DayRecord LastDay;
         public const float Rent = 110f;
+        public const float WifiPerDay = 6f;
 
         public static readonly List<Goal> GoalList = new List<Goal>
         {
@@ -156,7 +157,7 @@ namespace Cafe.Sim
         {
             var rec = Day.Finish();
             rec.wages = WagesPerDay();
-            rec.rent = Rent;
+            rec.rent = Rent + (S.wifi ? WifiPerDay : 0);   // the Wi-Fi bill goes in with the rent
             rec.profit = rec.takings - rec.cogs - rec.wages - rec.rent;
             S.cash += rec.takings - rec.cogs - rec.wages - rec.rent;
             AddReviews(rec.reviews);

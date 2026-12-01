@@ -374,6 +374,8 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 **Menu engineering (R4) and smaller things (1 Dec, early hours):** the restaurant's Money tab classes each dish against the rest of its course from a running average of sales: stars (popular and profitable), plough horses (popular, low margin: raise the price), puzzles (profitable, rarely ordered: push it), dogs (drop it). Every game's How to play gains a shared section on the series features, and Enter on the end-of-day report goes on to the next morning.
 
+**Café Wi-Fi (C4) (1 Dec, morning):** the Café tab has free Wi-Fi (£6 a day, booked with the rent): 30% more remote workers hear about you and anyone on a laptop stays 30% longer, which fills a quiet morning but holds tables at the busy times; it works with the laptop policy (no laptops 12 till 2, or a minimum spend).
+
 **Wear and repairs (Y4, shared), shop offers (G4) (1 Dec, morning):** the Build tab's selected-item card shows wear and a Repair button (up to a third of the price, in proportion to the wear) in every game. The gym's kit also wears with every use, and kit past half-worn puts members off ("worn-out kit" complaints). The shop's Stock tab has a special offer: one range a quarter off, more shoppers come in for it, it's twice as likely to be on their list and they buy one more; bread sold more than twice as much on offer in a five-day test.
 
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).

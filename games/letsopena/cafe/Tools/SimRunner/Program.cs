@@ -92,6 +92,11 @@ static class Program
             if (g.Day.PerfectPours != 1) return "perfect pour not counted";
             return g.Day.DrinksWaiting == before - 1 ? null : "drink still waiting";
         });
+        T("free Wi-Fi brings in more remote workers", () =>
+        {
+            float Remote(bool wifi) { var g = CafeGame.NewCareer(4); g.S.wifi = wifi; return new CafeDay(g, new Rng(1)).Expected(CafeContent.Segments.FindIndex(x => x.Id == "remote")); }
+            return Remote(true) > Remote(false) * 1.2f ? null : $"{Remote(true):0.0} with, {Remote(false):0.0} without";
+        });
         return Harness.Summary();
     }
 

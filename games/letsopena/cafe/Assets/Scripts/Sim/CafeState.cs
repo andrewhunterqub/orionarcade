@@ -38,6 +38,7 @@ namespace Cafe.Sim
         public int laptopPolicy;                   // 0 laptops welcome, 1 no laptops 12-2, 2 minimum spend for laptops
         public float cleanliness = 80;
         public int music;                          // 0 none, 1 acoustic, 2 upbeat
+        public bool wifi;                          // free Wi-Fi (task C4): more remote workers, and laptops stay longer
         public bool loyalty;                       // stamp cards: every tenth coffee free, people come back more
         public int customersTotal, bestDay;
         public float takingsTotal;

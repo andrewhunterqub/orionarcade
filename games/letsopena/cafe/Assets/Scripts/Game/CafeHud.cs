@@ -134,6 +134,11 @@ namespace Cafe.Game
             var lr = El("row", "wrap");
             for (int i = 0; i < 3; i++) { int ii = i; var b = Btn(lp[i], () => { s.laptopPolicy = ii; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", s.laptopPolicy == i); lr.Add(b); }
             Add(lr);
+            Add(Lbl("WI-FI", "section"));
+            Add(Lbl($"Free Wi-Fi ({Money(CafeGame.WifiPerDay)} a day, with the rent) brings in more remote workers, and anyone on a laptop stays longer. Good for a quiet morning; a problem when every table's taken.", "hint"));
+            var wb = Btn(s.wifi ? "Free Wi-Fi: on" : "Free Wi-Fi: off", () => { s.wifi = !s.wifi; MarkDirty(); }, "btn-small");
+            wb.EnableInClassList("btn-on", s.wifi);
+            Add(Row(wb));
             Add(Lbl("LOYALTY CARDS", "section"));
             Add(Lbl("Stamp cards: every tenth coffee is free, but people come back more often and tell their friends.", "hint"));
             var lc = Btn(s.loyalty ? "Stamp cards: on" : "Stamp cards: off", () => { s.loyalty = !s.loyalty; MarkDirty(); }, "btn-small", s.loyalty ? "toggle-on" : "toggle-off");

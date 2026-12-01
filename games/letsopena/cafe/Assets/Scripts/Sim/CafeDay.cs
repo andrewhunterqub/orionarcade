@@ -175,6 +175,7 @@ namespace Cafe.Sim
             float aware = 0.35f + 1.6f * _s.awareness[seg];
             float rating = _s.reviewCount < 5 ? 1f : 0.7f + _s.rating / 10f;
             if (_s.loyalty) aware *= 1.12f; // stamp cards bring them back
+            if (_s.wifi && d.Id == "remote") aware *= 1.3f; // free Wi-Fi: word gets round the freelancers
             return 140f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * WeatherFoot * _g.DemandToday;
         }
 
@@ -409,6 +410,7 @@ namespace Cafe.Sim
             WalkTo(g, target, GState.ToSeat);
             g.timer = _r.Range(d.DwellMin, d.DwellMax);
             bool lunch = Minute >= 11.5f * 60 && Minute <= 14.5f * 60;
+            if (g.laptop && _s.wifi) g.timer *= 1.3f;   // good Wi-Fi: they settle in for longer
             if (g.laptop && _s.laptopPolicy == 1 && lunch) { g.timer *= 0.35f; g.sat -= 15; g.note = "No laptops at lunch? I'll work elsewhere."; }
         }
 
