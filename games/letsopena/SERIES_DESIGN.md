@@ -233,7 +233,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | R1 🟡 | Pack set-up, products (courses, wine, tasting menus, allergens), roles, segments, items | M | C9 |
 | R2 | Bookings diary: walk-ins and bookings, no-shows, deposits, table turns | L | R1 |
 | R3 🟡 | Table service: hosts, waiters, course timing between kitchen and floor; generalise LOAB's `Dining` into the engine | L | R1 |
-| R4 | Menu engineering on the money screen (which dishes make money vs which are popular) | S | R3 |
+| R4 ✅ | Menu engineering on the money screen (which dishes make money vs which are popular) | S | R3 |
 | R5 🟡 | Running-the-pass mini-game; crises (critic, allergy, no-shows, extractor fan) | M | R3 |
 | R6 🟡 | Career with a fictional food guide and stars, scenarios, daily challenge, trophies, awards | M | R2–R5 |
 | R7 | Models (about 40), table settings, kitchen line, sound | L | R1 |
@@ -371,6 +371,8 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Season review | new | `PremisesGame.MarkSeasonStart/LastSeason`, `HudShell.ShowSeasonReview`, runner shows it on the first morning of a season | nothing |
 
 **Season review and the arcade (1 Dec, early hours):** every 28 days a career shows the season in review (trading profit, rating and its change, reviews, trophies) and a placing in the town's (fictional) Small Business Awards: highly commended from 3.3★, bronze 3.7★, silver 4.1★, gold 4.5★, bronze and up needing a profit. On the arcade, tags have friendly names ("Let's Open A…", "Early access"), `?tag=lets-open-a` opens the library filtered to the series, and every series title screen has an "All of them" button that goes there.
+
+**Menu engineering (R4) and smaller things (1 Dec, early hours):** the restaurant's Money tab classes each dish against the rest of its course from a running average of sales: stars (popular and profitable), plough horses (popular, low margin: raise the price), puzzles (profitable, rarely ordered: push it), dogs (drop it). Every game's How to play gains a shared section on the series features, and Enter on the end-of-day report goes on to the next morning.
 
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
