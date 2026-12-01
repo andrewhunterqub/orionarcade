@@ -817,7 +817,10 @@ function renderDiagnostics() {
 }
 setInterval(renderDiagnostics, 1000);
 document.getElementById('copy-diagnostics').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('diagnostics-text').textContent); toast('Diagnostics copied', 1500); } catch { toast('Copy not available: select the text instead.', 2000); }
+  // Feedback on the button itself: a toast would sit behind the open settings sheet.
+  const button = $('copy-diagnostics');
+  try { await navigator.clipboard.writeText($('diagnostics-text').textContent); button.textContent = 'Copied'; } catch { button.textContent = 'Select the text to copy'; }
+  setTimeout(() => { button.textContent = 'Copy'; }, 2000);
 });
 
 // ---------- Movement arrows ----------
