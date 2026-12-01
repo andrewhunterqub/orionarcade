@@ -341,7 +341,9 @@ function finish(issues, light, scene, subject, { you = false, frontCamera = fals
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'light', ...issue });
   const frame = light.frame, face = light.face;
   if (face && subject?.head) {
-    if (face.face < 55 && face.background > face.face + 45) add({ id: 'backlit', priority: 65, weight: 15, text: 'Backlit: turn them towards the light, or tap the face to expose for it' });
+    if (face.face < 55 && face.background > face.face + 45) {
+      add({ id: 'backlit', priority: 65, weight: 15, text: you ? 'Backlit: turn round so the bright light is in front of you, behind the phone' : 'Backlit: swap places so the bright light is behind you, the photographer' });
+    }
     else if (face.face < 50) add({ id: 'faceDark', priority: 60, weight: 12, text: 'The face is in shadow: find more light on the face' });
     else if (face.clipped > 0.12) add({ id: 'faceBright', priority: 58, weight: 10, text: 'The face is too bright: move into softer light or shade' });
     else if (Math.abs(face.balance) > 0.45) {
