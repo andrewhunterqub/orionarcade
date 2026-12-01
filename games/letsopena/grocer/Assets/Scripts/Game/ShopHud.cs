@@ -170,6 +170,7 @@ namespace Shop.Game
                 "Customers walk the aisles with a list, take what's on the shelves and queue at the till. Order stock each evening on the Stock tab; it's paid for on delivery and has to fit on your fixtures. Fruit, veg, bread and chilled food go off overnight.\n\n" +
                 "Set your markups: corner shops can charge a bit more, but go too far and baskets shrink. Without security, a little stock walks out every day.\n\n" +
                 "Stock, wages and rent are paid every day: watch the Money tab.");
+            m.Add(SeriesHelp());
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 

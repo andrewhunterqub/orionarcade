@@ -188,6 +188,7 @@ namespace Bake.Game
                 "Each morning your bakers bake the plan from the Bake tab, as far as the ovens and their hands allow. At 7 the shop opens: customers queue at the counter for what they want, and if it's sold out they pick something similar or leave without.\n\n" +
                 "More ovens and bakers bake more; a proving cabinet makes better bread; a mixer saves time; bread shelves sell more loaves. Whatever's left at closing is wasted, unless you mark it down after 1pm.\n\n" +
                 "Ingredients, wages and rent are paid every day: watch the Money tab.");
+            m.Add(SeriesHelp());
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 

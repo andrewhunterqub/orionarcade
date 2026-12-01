@@ -171,6 +171,7 @@ namespace Gym.Game
                 "Members visit through the day: regulars, lifters, class-goers, older members, students and (in January) New Year joiners. Each wants cardio, weights or a class. Put in enough kit for the peaks, run classes when they want them, and keep the place clean.\n\n" +
                 "The monthly fee is your income: a dear fee puts off joiners and drives members away; a cheap one fills the gym. Every few weeks, check who's happy on the Members tab.\n\n" +
                 "Wages, rent and kit upkeep are paid every day: watch the Money tab.");
+            m.Add(SeriesHelp());
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 

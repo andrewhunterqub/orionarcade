@@ -182,6 +182,7 @@ namespace Rest.Game
                 "Each day has a lunch and a dinner service. Bigger parties need bigger tables; if nothing fits, they wait at the door, and if they wait too long they leave.\n\n" +
                 "More chefs and ranges cook faster; more waiters take orders and run plates faster; a porter keeps the kitchen clean and quick. Better produce and skilled chefs make better food, and the City Food Guide visits unannounced.\n\n" +
                 "Rent, wages and the cost of every cover are paid each day: watch the Money tab.");
+            m.Add(SeriesHelp());
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 

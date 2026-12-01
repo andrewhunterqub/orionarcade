@@ -171,6 +171,7 @@ namespace Hotel.Game
                 "Business travellers come midweek for singles, couples at weekends for doubles and suites, families in the holidays for family rooms, tourists in summer, and luxury guests for the suite. Set the rates on the Rooms tab.\n\n" +
                 "Housekeepers must turn a room round between guests; if it's not ready at check-in, guests wait in the lobby. Breakfast needs a cook and tables. A porter helps with the bags.\n\n" +
                 "Wages, rent, laundry and energy are paid every day: watch the Money tab.");
+            m.Add(SeriesHelp());
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 

@@ -204,6 +204,7 @@ namespace Cafe.Game
                 "Each day runs from 7am to 5pm. Customers queue at the counter, order, wait for their drinks and either take them away or find a seat. If the queue is too long they walk out.\n\n" +
                 "More baristas and espresso machines make drinks faster. A pastry cabinet sells bakes; a kitchen corner (from day 4) does toasties and soup. Comfy seats, decor, music and a clean room make people happy, and happy customers bring their friends.\n\n" +
                 "Watch the Money tab: rent and wages are paid every day.");
+            m.Add(SeriesHelp());
             m.Add(Btn("Back", () => ShowTitle(), "option"));
         }
 

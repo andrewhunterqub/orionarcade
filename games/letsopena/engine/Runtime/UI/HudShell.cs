@@ -370,6 +370,18 @@ namespace Orion.LetsOpenA.UI
             m.Add(Btn("Back to the title", BackToTitle, "option"));
         }
 
+        /// The part of "How to play" every game in the series shares.
+        protected static VisualElement SeriesHelp()
+        {
+            var box = El("col");
+            box.Add(Lbl("ALSO IN EVERY LET'S OPEN A... GAME", "section"));
+            box.Add(Lbl("Lend a hand: when a queue builds up, a bar appears at the bottom. Press P (or the button) when the marker is over the green to do a job yourself.\n\n" +
+                "Mornings: now and then something happens before you open (a breakdown, a critic, a festival) and you choose what to do.\n\n" +
+                "Goals and trophies: the goal box shows what to aim for next; trophies are on the Money tab. Every 28 days the season ends with a review and the town's Small Business Awards.\n\n" +
+                "Daily challenge and scenarios (on the title screen): the same start for everyone today, or set pieces with a target and a deadline. They save separately from your career.", "body"));
+            return box;
+        }
+
         /// "A new ..." with the three difficulties; start(difficulty) begins the career.
         protected void NewGameModal(string title, string body, Action<int> start, Action back)
         {
