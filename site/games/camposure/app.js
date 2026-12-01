@@ -22,7 +22,7 @@ import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES, suggestP
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
-export const VERSION = '2.1.0';
+export const VERSION = '2.2.0';
 const $ = (id) => document.getElementById(id);
 const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('frame');
 
@@ -77,7 +77,9 @@ let trayTimer = 0, lastChime = 0, focusLocked = false;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
-let workerBusy = false;
+let workerBusy = false, lastPeopleAt = 0;
+// Battery: track at ~15 fps while people are in view, ~5 fps after 5 s without anyone.
+const trackingGap = (now) => (now - lastPeopleAt > 5000 ? 200 : 66);
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
@@ -439,7 +441,7 @@ function tick() {
   try {
     if (vision?.worker) {
       // Worker: send the next frame when the previous result is back; analyse when it arrives.
-      if (!workerBusy && now - lastRun >= 66 && video.readyState >= 2) {
+      if (!workerBusy && now - lastRun >= trackingGap(now) && video.readyState >= 2) {
         lastRun = now;
         workerBusy = true;
         const which = detectCost > 60 ? { faces: tickCount % 2 === 0, poses: tickCount % 2 === 1 } : { faces: true, poses: true };
@@ -454,7 +456,7 @@ function tick() {
           analyse(performance.now(), cachedRaw);
         }).catch((error) => trackingError(error, active)).finally(() => { workerBusy = false; });
       }
-    } else if (now - lastRun >= interval && video.readyState >= 2) {
+    } else if (now - lastRun >= Math.max(interval, trackingGap(now)) && video.readyState >= 2) {
       lastRun = now;
       analyse(now, detectNow(now));
       interval = Math.max(66, Math.min(250, (performance.now() - now) * 1.6));
@@ -535,6 +537,7 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   // Ignore people almost entirely outside the frame (possible with a cropped photo shape).
   people = people.filter((person) => person.center.x > -0.05 && person.center.x < 1.05);
   measureLight(now);
+  if (people.length) lastPeopleAt = now;
   const subject = mainSubject(people);
   const faceBox = subject?.face?.box || (subject?.head ? { x: subject.head.x - subject.head.size / 3, y: subject.head.top, w: subject.head.size * 0.66, h: subject.head.size } : null);
   const light = { frame: frameLight, face: faceBox && lightData ? faceLight(lightData, lightCanvas.width, lightCanvas.height, faceBox) : null };
