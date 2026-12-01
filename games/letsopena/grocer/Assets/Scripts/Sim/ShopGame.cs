@@ -72,8 +72,8 @@ namespace Shop.Sim
         public override IList<Scenario> Scenarios => ScenarioList;
         static readonly List<Scenario> ScenarioList = new List<Scenario>
         {
-            Scenario.Rescue("the shop", 2.6f, 35),
-            Scenario.Profit(4200, 14),
+            Scenario.Rescue("the shop", 2.7f, 35),
+            Scenario.Profit(5000, 14),
         };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
@@ -114,6 +114,15 @@ namespace Shop.Sim
             Put("shelf", 7, 4, 0); Put("shelf", 7, 6, 2);
             Put("fridge", 3, 9, 0); Put("fridge", 7, 9, 0);
             Put("rug", 5, 1, 0);
+            // Opening stock and the first order fit the fixtures you start with (the first delivery used to overflow the
+            // produce stand and bread rack): each range gets its share of the room, a little under half on display and half ordered.
+            for (int f = 0; f < 4; f++)
+            {
+                var lines = s.stock.FindAll(l => ShopContent.Range(l.id).Fixture == (Fixture)f && ShopContent.Range(l.id).UnlockDay == 0);
+                if (lines.Count == 0) continue;
+                int share = Capacity(s, (Fixture)f) / lines.Count;
+                foreach (var l in lines) { l.stock = Math.Min(l.stock, (int)(share * 0.45f)); l.order = Math.Min(l.order, (int)(share * 0.5f)); }
+            }
             var g = new ShopGame(s);
             var till = g.MakeStaff(Roles.Till, 10); till.name = "Asha"; s.staff.Add(till);
             g.NewWeather();

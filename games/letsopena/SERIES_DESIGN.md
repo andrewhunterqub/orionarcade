@@ -358,7 +358,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Café | 3.4★ in 28 days | £1,500 in 14 |
 | Restaurant | 4.0★ in 28 | £4,000 in 14 |
 | Bakery | 3.0★ in 28 | £2,300 in 14 |
-| Shop | 2.6★ in 35 | £4,200 in 14 |
+| Shop | 2.7★ in 35 | £5,000 in 14 |
 | Gym | 3.8★ in 28 | £1,800 in 42 |
 | Hotel | 2.8★ in 42 | £3,500 in 21 |
 
