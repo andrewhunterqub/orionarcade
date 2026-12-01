@@ -183,14 +183,14 @@
     {
       "slug": "camposure",
       "title": "Camposure",
-      "description": "A live photo director in your browser. On-device face and pose tracking coaches posing, framing and light, then helps you take the shot.",
+      "description": "A live photo director. On-device face, pose, pet and food tracking tells you what to fix (framing, posing, expression, light) and helps you take the shot.",
       "tags": [
         "camera",
         "photography",
         "tools"
       ],
       "added": "2026-12-01",
-      "controls": "Allow camera access. Follow the on-screen directions, tap the shutter, or let auto-capture take the shot.",
+      "controls": "Allow camera access, pick a mode, and follow the direction card. The shutter ring fills when the shot is ready. Try Poses for an outline to match, or Auto to shoot hands-free.",
       "thumbnail": "thumbnail.jpg",
       "type": "html",
       "entry": "index.html",
