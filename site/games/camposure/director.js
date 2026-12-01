@@ -15,11 +15,6 @@ export const profiles = {
 
 const ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
 
-/**
- * Build the list of things to fix for this frame.
- * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
- * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
- */
 // With the phone on a tripod, "hold the phone…" directions become things you can do yourself.
 const TRIPOD = [
   [/^Hold the phone further away/, 'Step back from the camera'],
@@ -41,6 +36,11 @@ export function assess(input) {
   return result;
 }
 
+/**
+ * Build the list of things to fix for this frame.
+ * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
+ * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
+ */
 function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1, overhead = null, autoStraighten = false }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
@@ -118,7 +118,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       }
     }
     const heads = people.filter((person) => person.head).map((person) => person.head);
-    if (heads.length === 2) {
+    if (heads.length === 2 && !issues.some((issue) => issue.id === 'closer')) {
       // Couples: heads close together reads as connection; a big gap reads as two separate people.
       const [a, b] = heads, size = (a.size + b.size) / 2;
       if (Math.abs(a.x - b.x) * aspect > size * 2.2 && Math.abs(a.eyeY - b.eyeY) < size) {
