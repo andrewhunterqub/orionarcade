@@ -105,11 +105,12 @@ namespace Shop.Game
                     if (rd.Fixture != fix) continue;
                     var ll = l;
                     if (rd.UnlockDay > st.day) { Add(Row(Lbl(rd.Name, "drink-name"), Spacer(), Lbl($"from day {rd.UnlockDay + 1}", "card-sub"))); continue; }
-                    Add(Row(Lbl(rd.Name, "drink-name"), Spacer(),
+                    Add(Lbl(rd.Name, "drink-name"));
+                    Add(Row(Lbl("Order", "card-sub"),
                         Btn("-", () => { ll.order = Math.Max(0, ll.order - 10); MarkDirty(); }, "btn-small"), Lbl($"{l.order,3}", "price"), Btn("+", () => { ll.order += 10; MarkDirty(); }, "btn-small"),
-                        Lbl("  ", "card-sub"),
+                        Spacer(), Lbl("Markup", "card-sub"),
                         Btn("-", () => { ll.markup = Mathf.Max(0f, Mathf.Round((ll.markup - 0.05f) * 20f) / 20f); MarkDirty(); }, "btn-small"), Lbl($"+{l.markup * 100:0}%", "price"), Btn("+", () => { ll.markup = Mathf.Round((ll.markup + 0.05f) * 20f) / 20f; MarkDirty(); }, "btn-small"),
-                        OfferButton(ll.id)));
+                        Spacer(), OfferButton(ll.id)));
                     Add(Lbl($"{l.stock} on the shelves, costs £{rd.Cost:0.00}, sells at £{rd.Cost * (1f + l.markup):0.00}" + (rd.Spoil > 0 ? $", {rd.Spoil * 100:0}% goes off overnight" : "") + (l.soldToday + l.missedToday > 0 ? $"  -  today: {l.soldToday} sold, {l.missedToday} wanted but gone" : ""), "drink-meta"));
                 }
             }
@@ -159,7 +160,7 @@ namespace Shop.Game
 
         public void ShowTitle()
         {
-            TitleScreen("Let's Open A Shop!", "Stock the shelves, fill the fridges, get the queue through the till.\nBe the corner shop everyone relies on.", _run, _run.Continue, "New shop", ShowNew, ShowHelp);
+            TitleScreen("Let's Open A Shop!", "Stock the shelves, fill the fridges and keep the queue moving.\nBe the corner shop everyone relies on.", _run, _run.Continue, "New shop", ShowNew, ShowHelp);
         }
 
         void ShowNew()
