@@ -26,6 +26,15 @@ const defaults = {
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
 if (settings.showGrid === false && settings.gridType === 'thirds') settings.gridType = 'off';
+// Links and app shortcuts can pick a mode: ?mode=selfie
+{
+  const requested = new URLSearchParams(location.search).get('mode');
+  if (['auto', 'portrait', 'outfit', 'group', 'selfie', 'food', 'scenery', 'pet', 'concert'].includes(requested)) {
+    settings.mode = requested;
+    if (requested === 'selfie') settings.facing = 'user';
+    else if (['outfit', 'food', 'scenery', 'pet', 'concert'].includes(requested)) settings.facing = 'environment';
+  }
+}
 const save = () => { try { localStorage.setItem('camposure.settings', JSON.stringify(settings)); } catch { /* ignore */ } };
 
 export const MODES = [
