@@ -173,19 +173,21 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   }
 
   // Posing and expression.
+  // People in screen order (left to right as the user sees them) so group directions can name them.
+  const onScreen = [...people].sort((a, b) => (mirrored ? b.center.x - a.center.x : a.center.x - b.center.x));
   for (const person of subjects) {
     const face = person.face;
-    const prefix = profile.group && people.length > 1 ? 'Someone ' : '';
+    const named = profile.group && people.length > 1 ? `The person ${positionName(onScreen.indexOf(person), onScreen.length)}` : '';
     if (face) {
       if (face.hasBlendshapes && face.blink > 0.55 && face.blinkMax > 0.6) {
-        add({ id: 'blink', priority: 70, weight: 18, who: 'subject', blocking: true, text: prefix ? 'Someone blinked: wait a moment' : you ? 'Eyes open' : 'Eyes closed: wait a moment' });
+        add({ id: 'blink', priority: 70, weight: 18, who: 'subject', blocking: true, text: named ? `${named} blinked: wait a moment` : you ? 'Eyes open' : 'Eyes closed: wait a moment' });
       }
       if (Math.abs(face.roll) > 14 && !profile.group) {
         add({ id: 'roll', priority: 35, weight: 6, who: 'subject', text: you ? 'Straighten your head a little' : 'Ask them to straighten their head a little' });
       }
-      if (face.pitch > 16) add({ id: 'chinUp', priority: 42, weight: 8, who: 'subject', text: you ? 'Lower your chin a touch' : `${prefix ? 'Someone: chin' : 'Chin'} down a touch` });
-      else if (face.pitch < -18) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : `${prefix ? 'Someone: lift' : 'Lift'} the chin a little` });
-      if (Math.abs(face.yaw) > 35 && profile.group && people.length > 1) add({ id: 'lookAway', priority: 62, weight: 10, who: 'subject', text: you ? 'Everyone look at the lens' : 'Someone is looking away: everyone look at the camera' });
+      if (face.pitch > 16) add({ id: 'chinUp', priority: 42, weight: 8, who: 'subject', text: you ? 'Lower your chin a touch' : named ? `${named}: chin down a touch` : 'Chin down a touch' });
+      else if (face.pitch < -18) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : named ? `${named}: lift the chin a little` : 'Lift the chin a little' });
+      if (Math.abs(face.yaw) > 35 && profile.group && people.length > 1) add({ id: 'lookAway', priority: 62, weight: 10, who: 'subject', text: you ? 'Everyone look at the lens' : `${named} is looking away: everyone look at the camera` });
       if (Math.abs(face.yaw) > 40 && !profile.group) add({ id: 'faceAway', priority: 38, weight: 8, who: 'subject', text: you ? 'Turn your face towards the camera' : 'Ask them to turn their face towards the camera' });
       if (face.hasBlendshapes && face.mouthOpen > 0.45 && face.smile < 0.3 && !profile.group) {
         add({ id: 'talking', priority: 25, weight: 4, who: 'subject', soft: true, text: you ? 'Close your mouth gently between words' : 'Wait for a pause: they are mid-word' });
@@ -327,6 +329,13 @@ export function arrowSymbol(direction) {
 }
 
 /** One-line reasons, shown in the tips sheet so the directions teach as well as direct. */
+/** Where someone stands as seen on screen: "on the left", "in the middle", "2nd from the left". */
+export function positionName(index, count) {
+  if (count === 2) return index === 0 ? 'on the left' : 'on the right';
+  if (count === 3) return ['on the left', 'in the middle', 'on the right'][index];
+  return `${['1st', '2nd', '3rd'][index] || `${index + 1}th`} from the left`;
+}
+
 export const WHY = {
   arms: 'A gap between arm and waist shows the shape of the body; arms pressed flat make it look wider.',
   back: 'Cropping the top of the head or a face at the edge looks accidental.',

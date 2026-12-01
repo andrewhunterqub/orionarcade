@@ -4,7 +4,7 @@ import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
-import { assess, createDirector, profiles, arrowSymbol, WHY } from './director.js';
+import { assess, createDirector, profiles, arrowSymbol, WHY, positionName } from './director.js';
 import { createOverlay } from './overlay.js';
 import { createSensors } from './sensors.js';
 import { createPhotoStore, fileName } from './photos.js';
@@ -525,13 +525,6 @@ function detectObjects(now) {
 }
 
 // ---------- Pose ideas ----------
-/** Where someone stands, as seen on screen: "on the left", "in the middle", "2nd from the left". */
-function positionName(index, count) {
-  if (count === 2) return index === 0 ? 'on the left' : 'on the right';
-  if (count === 3) return ['on the left', 'in the middle', 'on the right'][index];
-  const ordinal = ['1st', '2nd', '3rd'][index] || `${index + 1}th`;
-  return `${ordinal} from the left`;
-}
 function applyPose(assessment, subject, now, people = []) {
   poseMatches = [];
   const pose = activePose && posesFor(scene()).find((item) => item.id === activePose);
