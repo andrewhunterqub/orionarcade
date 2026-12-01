@@ -138,9 +138,9 @@ namespace Loab.Sim
         public static TraitDef Trait(string id) => Catalog.Trait(id);
         public static ThemeDef Theme(string id) => Catalog.Theme(id);
 
-        public static readonly string[] DayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+        public static readonly string[] DayNames = Names.DayNames;   // shared with the series (engine Names)
         public static readonly string[] DayShort = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
-        public static readonly string[] Seasons = { "Autumn", "Winter", "Spring", "Summer" };
+        public static readonly string[] Seasons = Names.Seasons;
 
         static float[] V(float e, float p, float r, float i, float q) => new[] { e, p, r, i, q };
         static string[] T(params string[] t) => t;
