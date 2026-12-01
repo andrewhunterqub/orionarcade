@@ -98,6 +98,24 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .modes button[aria-pressed="true"] { color: var(--accent); }
 .modes button .auto-label { display: block; font-size: 10px; letter-spacing: .04em; color: var(--muted); text-transform: none; font-weight: 600; }
 
+/* Pose ideas */
+.pose-tray { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-bottom) + var(--controls)); padding: 8px calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left)); background: #000c; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid #ffffff1a; }
+.pose-tray-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.pose-tray-head .icon { width: 34px; height: 34px; font-size: 14px; }
+.pose-list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 6px 0 2px; }
+.pose-list::-webkit-scrollbar { display: none; }
+.pose-list button { flex: 0 0 auto; width: 78px; padding: 4px 4px 6px; border-radius: 14px; border: 1px solid #ffffff22; background: #ffffff0d; font-size: 11px; font-weight: 650; line-height: 1.2; }
+.pose-list button svg { display: block; width: 56px; height: 56px; margin: 0 auto 2px; stroke-width: 6; color: #fff; }
+.pose-list button[aria-pressed="true"] { border-color: var(--accent); background: #d3ef9b22; color: var(--accent); }
+.pose-list button[aria-pressed="true"] svg { color: var(--accent); }
+.pose-list .none { font-size: 13px; color: var(--muted); padding: 10px 0; }
+.pose-steps { margin: 4px 0 0; font-size: 13px; color: var(--text); line-height: 1.4; min-height: 0; }
+.pose-steps:empty { display: none; }
+.app.posing .modes { visibility: hidden; }
+.app.posing .cue { bottom: calc(var(--safe-bottom) + var(--controls) + var(--tray, 150px) + 10px); }
+.pose-badge { position: absolute; right: calc(12px + var(--safe-right)); top: calc(var(--safe-top) + var(--bar) + 6px); padding: 6px 10px; border-radius: 999px; background: #000b; border: 1px solid #ffffff2a; font-size: 13px; font-weight: 700; }
+.pose-badge.matched { border-color: var(--good); color: var(--good); }
+
 /* Bottom controls */
 .controls { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--safe-bottom) + var(--controls)); padding: 0 calc(28px + var(--safe-right)) var(--safe-bottom) calc(28px + var(--safe-left)); display: flex; align-items: center; justify-content: space-between; background: linear-gradient(#0000, #000b 40%); }
 .shutter { position: relative; width: 82px; height: 82px; padding: 0; border: 0; border-radius: 50%; background: transparent; }
@@ -170,6 +188,9 @@ dialog::backdrop { background: #000a; }
   @keyframes cue-in { from { opacity: 0; transform: translate(-50%, -6px); } }
   .zoom { bottom: 12px; left: calc(50% - 84px); }
   .toast { top: auto; bottom: 64px; left: calc(50% - 84px); }
+  .pose-tray { left: calc(var(--safe-left) + 64px); right: calc(var(--safe-right) + 112px); bottom: 0; border-radius: 16px 16px 0 0; }
+  .app.posing .cue { bottom: auto; }
+  .pose-badge { top: auto; bottom: 12px; right: calc(var(--safe-right) + 124px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

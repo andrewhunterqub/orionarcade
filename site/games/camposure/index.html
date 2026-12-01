@@ -45,6 +45,7 @@
     <header class="topbar">
       <button class="icon" id="open-settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
       <div class="quick">
+        <button class="chip" id="toggle-poses" aria-pressed="false" title="Pose ideas with a live guide">Poses</button>
         <button class="chip" id="toggle-guides" aria-pressed="true" title="Body and face tracking overlay">Guides</button>
         <button class="chip" id="toggle-voice" aria-pressed="false" title="Speak directions out loud">Voice</button>
         <button class="chip" id="toggle-timer" title="Self-timer">Timer off</button>
@@ -55,6 +56,13 @@
     </header>
 
     <nav class="modes" id="modes" aria-label="What are you shooting?"></nav>
+
+    <section class="pose-tray" id="pose-tray" hidden aria-label="Pose ideas">
+      <div class="pose-tray-head"><span id="pose-tray-title">Pose ideas</span><button class="icon close" id="close-poses" aria-label="Close pose ideas">✕</button></div>
+      <div class="pose-list" id="pose-list"></div>
+      <p class="pose-steps" id="pose-steps"></p>
+    </section>
+    <div class="pose-badge" id="pose-badge" hidden></div>
 
     <footer class="controls">
       <button class="thumb" id="open-gallery" aria-label="Photos" title="Photos" disabled><img id="thumb" alt="" hidden><span class="count" id="photo-count" hidden></span></button>

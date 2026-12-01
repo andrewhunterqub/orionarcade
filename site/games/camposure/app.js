@@ -5,6 +5,7 @@ import { assess, createDirector, profiles, arrowSymbol } from './director.js';
 import { createOverlay } from './overlay.js';
 import { createSensors } from './sensors.js';
 import { createPhotoStore, fileName } from './photos.js';
+import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES } from './poses.js';
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
@@ -38,6 +39,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0;
+let activePose = null, poseMatch = null, poseMatchedAt = 0;
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
 const sensors = createSensors();
@@ -139,6 +141,7 @@ async function selectMode(id) {
   director.reset();
   renderModes();
   renderTips();
+  renderPoseTray();
   // Selfie needs the front camera; object and full-length modes need the rear one. Others keep the current camera.
   const wantFacing = id === 'selfie' ? 'user' : ['outfit', 'food', 'scenery', 'pet', 'concert'].includes(id) ? 'environment' : null;
   if (wantFacing && wantFacing !== settings.facing && track) {
@@ -203,6 +206,7 @@ async function startCamera(deviceId) {
     if (settings.cameraAssist) applyContinuousModes();
     updateAutoLabel();
     renderTips();
+    renderPoseTray();
     return true;
   } catch (error) {
     stopCamera();
@@ -372,6 +376,7 @@ function analyse(now) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
   }
+  applyPose(assessment, subject, now);
   const view = director.update(assessment, now);
   lastAnalysis = { people, subject, assessment, now };
   lastView = view;
@@ -379,6 +384,76 @@ function analyse(now) {
   cameraAssist(assessment, subject, now);
   handTrigger(people, now);
   autoCapture(view, now);
+}
+
+// ---------- Pose ideas ----------
+function applyPose(assessment, subject, now) {
+  poseMatch = null;
+  const pose = activePose && POSES.find((item) => item.id === activePose);
+  const badge = $('pose-badge');
+  if (!pose) { badge.hidden = true; return; }
+  if (!subject?.landmarks || !anchorFor(subject.landmarks)) {
+    badge.hidden = false;
+    badge.textContent = `${pose.name} · waiting`;
+    badge.classList.remove('matched');
+    return;
+  }
+  poseMatch = { ...matchPose(pose, subject.landmarks, frameAspect), anchor: anchorFor(subject.landmarks) };
+  const { score, worst } = poseMatch;
+  badge.hidden = false;
+  badge.textContent = `${pose.name} · ${score}%`;
+  const matched = score >= 80;
+  badge.classList.toggle('matched', matched);
+  if (matched && !poseMatchedAt) { poseMatchedAt = now; vibrate([8, 30, 8]); }
+  if (!matched) poseMatchedAt = 0;
+  if (!matched) {
+    const side = worst?.group?.startsWith('left') ? 'left' : 'right';
+    const whose = isFront() ? 'your' : 'their';
+    const generic = `Match the outline: move ${whose} ${side} ${worst?.group?.endsWith('Leg') ? 'leg' : 'arm'}`;
+    const weight = Math.min(30, Math.round((80 - score) / 2));
+    assessment.issues.push({ id: 'pose', priority: 52, weight, who: 'subject', blocking: score < 60, text: worst?.hint ? `${worst.hint} (${whose} ${side})` : generic });
+    assessment.issues.sort((a, b) => b.priority - a.priority);
+    assessment.score = Math.max(0, assessment.score - weight);
+    assessment.ready = assessment.ready && score >= 60;
+  }
+}
+function poseGuide() {
+  if (!poseMatch) return null;
+  const points = poseSkeleton(poseMatch.pose, poseMatch.anchor.anchor, poseMatch.anchor.torso, frameAspect);
+  return { points, limbs: poseMatch.pose.limbs, diffs: poseMatch.angles && Object.fromEntries(Object.entries(poseMatch.pose.limbs).map(([limb, target]) => [limb, limb in poseMatch.angles ? Math.abs(((poseMatch.angles[limb] - target + 540) % 360) - 180) : null])), score: poseMatch.score };
+}
+function renderPoseTray() {
+  const tray = $('pose-tray');
+  const list = posesFor(scene());
+  if (activePose && !list.some((pose) => pose.id === activePose)) selectPose(null);
+  $('pose-tray-title').textContent = `Pose ideas · ${SCENE_NAMES[scene()]}`;
+  $('pose-list').replaceChildren(...(list.length ? list.map((pose) => {
+    const button = document.createElement('button');
+    button.innerHTML = poseIcon(pose);
+    button.append(pose.name);
+    button.setAttribute('aria-pressed', String(activePose === pose.id));
+    button.addEventListener('click', () => selectPose(activePose === pose.id ? null : pose.id));
+    return button;
+  }) : [Object.assign(document.createElement('p'), { className: 'none', textContent: 'Pose ideas are for people. Switch to Portrait, Full body, Group or Selfie.' })]));
+  const pose = POSES.find((item) => item.id === activePose);
+  $('pose-steps').textContent = pose ? pose.steps.map((step, index) => `${index + 1}. ${step}`).join('  ') : 'Pick a pose: an outline appears on your subject and the director coaches each limb.';
+  if (!tray.hidden) document.documentElement.style.setProperty('--tray', `${tray.offsetHeight}px`);
+}
+function selectPose(id) {
+  activePose = id;
+  poseMatchedAt = 0;
+  director.reset();
+  setPressed('toggle-poses', Boolean(id) || !$('pose-tray').hidden);
+  renderPoseTray();
+  const pose = POSES.find((item) => item.id === id);
+  if (pose) speak(`${pose.name}. ${pose.steps.join('. ')}.`, { force: true });
+  if (!pose) $('pose-badge').hidden = true;
+}
+function togglePoseTray(open = $('pose-tray').hidden) {
+  $('pose-tray').hidden = !open;
+  app.classList.toggle('posing', open);
+  setPressed('toggle-poses', open || Boolean(activePose));
+  renderPoseTray();
 }
 
 function updateAutoScene(people, now) {
@@ -397,6 +472,7 @@ function updateAutoScene(people, now) {
     director.reset();
     updateAutoLabel();
     renderTips();
+    renderPoseTray();
   }
 }
 
@@ -404,7 +480,7 @@ function updateAutoScene(people, now) {
 const WHO = { camera: () => (isFront() ? 'You' : 'Camera'), subject: () => (isFront() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
-  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject });
+  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide() });
   const cue = $('cue');
   let who, text, arrow = '';
   if (view.current) {
@@ -747,6 +823,8 @@ function init() {
   store.onChange(renderGallery);
   if (settings.keepPhotos) store.load();
 
+  $('toggle-poses').addEventListener('click', () => togglePoseTray());
+  $('close-poses').addEventListener('click', () => togglePoseTray(false));
   $('toggle-guides').addEventListener('click', () => { settings.showSkeleton = !settings.showSkeleton; save(); syncQuick(); });
   $('toggle-voice').addEventListener('click', () => {
     settings.voice = !settings.voice; save(); syncQuick();

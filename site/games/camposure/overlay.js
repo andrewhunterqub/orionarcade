@@ -1,3 +1,4 @@
+import { SKELETON_BONES, BONE_LIMB } from './poses.js';
 // Draws tracking and composition guides over the preview. Coordinates come in frame space
 // (0..1, unmirrored); the canvas covers the frame exactly, so mapping is a scale plus an optional flip.
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32]];
@@ -23,7 +24,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guide = null }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -43,6 +44,28 @@ export function createOverlay(canvas) {
         context.moveTo(0, Y(high)); context.lineTo(width, Y(high));
         context.stroke();
         context.setLineDash([]);
+      }
+      if (guide) {
+        // Pose idea outline: green where the limb matches, amber where it needs to move.
+        const { points, diffs } = guide;
+        context.lineCap = 'round';
+        context.lineWidth = 10;
+        for (const [a, b] of SKELETON_BONES) {
+          const limb = BONE_LIMB[`${a}-${b}`];
+          const diff = limb ? diffs?.[limb] : 0;
+          context.strokeStyle = diff == null ? '#ffffff40' : diff <= 25 ? '#9be37a80' : '#ffb15c99';
+          context.beginPath();
+          context.moveTo(X(points[a].x), Y(points[a].y));
+          context.lineTo(X(points[b].x), Y(points[b].y));
+          context.stroke();
+        }
+        const neck = { x: (points.leftShoulder.x + points.rightShoulder.x) / 2, y: points.leftShoulder.y };
+        const radius = Math.abs(neck.y - points.head.y) * height * 0.62;
+        context.lineWidth = 6;
+        context.strokeStyle = '#ffffff40';
+        context.beginPath();
+        context.arc(X(points.head.x), Y(points.head.y), radius, 0, Math.PI * 2);
+        context.stroke();
       }
       if (!showTracking) return;
       for (const person of people) {
