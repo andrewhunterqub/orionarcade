@@ -15,12 +15,6 @@ namespace Rest.Sim
         public static void Ensure() => Install(new RestPack());
     }
 
-    public sealed class Goal
-    {
-        public string Text; public int Reward;
-        public Func<RestGame, bool> Done;
-    }
-
     /// The restaurant game: the morning's prep (build, menu, staff), lunch and dinner, and the books (series tasks R1-R3).
     public sealed class RestGame : PremisesGame
     {
@@ -32,16 +26,16 @@ namespace Rest.Sim
         public ServiceRecord LastDay;
         public const float Rent = 260f;
 
-        public static readonly List<Goal> Goals = new List<Goal>
+        public static readonly List<Goal> GoalList = new List<Goal>
         {
-            new Goal { Text = "Open for your first service", Reward = 0, Done = g => g.S.history.Count >= 1 },
-            new Goal { Text = "Serve 40 covers in a day", Reward = 600, Done = g => g.LastDay != null && g.LastDay.covers - g.LastDay.walkouts >= 40 },
-            new Goal { Text = "Reach 4 stars with at least 15 reviews", Reward = 900, Done = g => g.S.rating >= 4f && g.S.reviewCount >= 15 },
-            new Goal { Text = "Make £600 profit in a day", Reward = 1200, Done = g => g.LastDay != null && g.LastDay.profit >= 600 },
-            new Goal { Text = "Earn a star in the City Food Guide", Reward = 2000, Done = g => g.S.guideStars >= 1 },
-            new Goal { Text = "Serve 120 covers in a day", Reward = 2500, Done = g => g.LastDay != null && g.LastDay.covers - g.LastDay.walkouts >= 120 },
+            Goal.Of<RestGame>("Open for your first service", 0, g => g.S.history.Count >= 1),
+            Goal.Of<RestGame>("Serve 40 covers in a day", 600, g => g.LastDay != null && g.LastDay.covers - g.LastDay.walkouts >= 40),
+            Goal.Of<RestGame>("Reach 4 stars with at least 15 reviews", 900, g => g.S.rating >= 4f && g.S.reviewCount >= 15),
+            Goal.Of<RestGame>("Make £600 profit in a day", 1200, g => g.LastDay != null && g.LastDay.profit >= 600),
+            Goal.Of<RestGame>("Earn a star in the City Food Guide", 2000, g => g.S.guideStars >= 1),
+            Goal.Of<RestGame>("Serve 120 covers in a day", 2500, g => g.LastDay != null && g.LastDay.covers - g.LastDay.walkouts >= 120),
         };
-        public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
+        public override IList<Goal> Goals => GoalList;
 
         public RestGame(RestState s) : base(s)
         {
@@ -169,15 +163,8 @@ namespace Rest.Sim
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
-            var goal = CurrentGoal;
             LastDay = rec;
-            while (goal != null && goal.Done(this))
-            {
-                S.cash += goal.Reward;
-                rec.moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                S.goalIndex++;
-                goal = CurrentGoal;
-            }
+            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);

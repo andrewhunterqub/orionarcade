@@ -54,8 +54,7 @@ namespace Rest.Game
             _openBtn.style.display = G.Phase == Phase.Prep ? DisplayStyle.Flex : DisplayStyle.None;
             _speedBox.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             int i = 0; foreach (var c in _speedBox.Children()) { if (i < 3) c.EnableInClassList("btn-on", Mathf.Approximately(_run.Speed, new[] { 1f, 2f, 4f }[i])); i++; }
-            var goal = G.CurrentGoal;
-            _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : "Every goal done. Chase that third star.";
+            ShowGoal(G, "Every goal done. Chase that third star.");
             UpdateShell(_run.Placing);
         }
 

@@ -15,12 +15,6 @@ namespace Shop.Sim
         public static void Ensure() => Install(new ShopPack());
     }
 
-    public sealed class Goal
-    {
-        public string Text; public int Reward;
-        public Func<ShopGame, bool> Done;
-    }
-
     /// The shop game: the evening's order and the layout, the day, the books (series tasks G1-G6).
     public sealed class ShopGame : PremisesGame
     {
@@ -32,19 +26,19 @@ namespace Shop.Sim
         public ShopRecord LastDay;
         public const float Rent = 150f;
 
-        public static readonly List<Goal> Goals = new List<Goal>
+        public static readonly List<Goal> GoalList = new List<Goal>
         {
-            new Goal { Text = "Open for your first day", Reward = 0, Done = g => g.S.history.Count >= 1 },
-            new Goal { Text = "Serve 150 customers in a day", Reward = 400, Done = g => g.LastDay != null && g.LastDay.served >= 150 },
-            new Goal { Text = "Serve 120+ with fewer than 20 missed items", Reward = 500, Done = g => g.LastDay != null && g.LastDay.served >= 120 && g.LastDay.missed < 20 },
-            new Goal { Text = "Make £300 profit in a day", Reward = 1000, Done = g => g.LastDay != null && g.LastDay.profit >= 300 },
-            new Goal { Text = "Reach 4 stars with at least 20 reviews", Reward = 800, Done = g => g.S.rating >= 4f && g.S.reviewCount >= 20 },
-            new Goal { Text = "Serve 300 customers in a day", Reward = 1500, Done = g => g.LastDay != null && g.LastDay.served >= 300 },
+            Goal.Of<ShopGame>("Open for your first day", 0, g => g.S.history.Count >= 1),
+            Goal.Of<ShopGame>("Serve 150 customers in a day", 400, g => g.LastDay != null && g.LastDay.served >= 150),
+            Goal.Of<ShopGame>("Serve 120+ with fewer than 20 missed items", 500, g => g.LastDay != null && g.LastDay.served >= 120 && g.LastDay.missed < 20),
+            Goal.Of<ShopGame>("Make £300 profit in a day", 1000, g => g.LastDay != null && g.LastDay.profit >= 300),
+            Goal.Of<ShopGame>("Reach 4 stars with at least 20 reviews", 800, g => g.S.rating >= 4f && g.S.reviewCount >= 20),
+            Goal.Of<ShopGame>("Serve 300 customers in a day", 1500, g => g.LastDay != null && g.LastDay.served >= 300),
         };
 
         /// How many units the fixtures of one kind hold between them.
         public static int Capacity(ShopState s, Fixture f) { int n = 0; foreach (var it in s.items) if (ShopContent.FixtureOf(it.id) == f) n++; return n * ShopContent.FixtureCap[(int)f]; }
-        public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
+        public override IList<Goal> Goals => GoalList;
 
         public ShopGame(ShopState s) : base(s)
         {
@@ -167,15 +161,8 @@ namespace Shop.Sim
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
-            var goal = CurrentGoal;
             LastDay = rec;
-            while (goal != null && goal.Done(this))
-            {
-                S.cash += goal.Reward;
-                rec.moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                S.goalIndex++;
-                goal = CurrentGoal;
-            }
+            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);

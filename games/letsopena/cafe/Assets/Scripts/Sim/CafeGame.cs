@@ -15,12 +15,6 @@ namespace Cafe.Sim
         public static void Ensure() => Install(new CafePack());
     }
 
-    public sealed class Goal
-    {
-        public string Text; public int Reward;
-        public Func<CafeGame, bool> Done;
-    }
-
     /// The café game: the morning's prep (build, menu, staff), the day, and the books (series tasks C1-C3).
     public sealed class CafeGame : PremisesGame
     {
@@ -32,16 +26,16 @@ namespace Cafe.Sim
         public DayRecord LastDay;
         public const float Rent = 110f;
 
-        public static readonly List<Goal> Goals = new List<Goal>
+        public static readonly List<Goal> GoalList = new List<Goal>
         {
-            new Goal { Text = "Open for your first day", Reward = 0, Done = g => g.S.history.Count >= 1 },
-            new Goal { Text = "Serve 80 customers in one day", Reward = 500, Done = g => g.LastDay != null && g.LastDay.served >= 80 },
-            new Goal { Text = "Put in a pastry cabinet and sell 30 bakes in a day", Reward = 400, Done = g => g.S.menu.FindAll(m => CafeContent.Product(m.id).Cat == Cat.Bakery).ConvertAll(m => m.soldToday).Sum() >= 30 },
-            new Goal { Text = "Reach 4 stars with at least 20 reviews", Reward = 800, Done = g => g.S.rating >= 4f && g.S.reviewCount >= 20 },
-            new Goal { Text = "Make £400 profit in a day", Reward = 1000, Done = g => g.LastDay != null && g.LastDay.profit >= 400 },
-            new Goal { Text = "Serve 200 customers in one day", Reward = 1500, Done = g => g.LastDay != null && g.LastDay.served >= 200 },
+            Goal.Of<CafeGame>("Open for your first day", 0, g => g.S.history.Count >= 1),
+            Goal.Of<CafeGame>("Serve 80 customers in one day", 500, g => g.LastDay != null && g.LastDay.served >= 80),
+            Goal.Of<CafeGame>("Put in a pastry cabinet and sell 30 bakes in a day", 400, g => g.S.menu.FindAll(m => CafeContent.Product(m.id).Cat == Cat.Bakery).ConvertAll(m => m.soldToday).Sum() >= 30),
+            Goal.Of<CafeGame>("Reach 4 stars with at least 20 reviews", 800, g => g.S.rating >= 4f && g.S.reviewCount >= 20),
+            Goal.Of<CafeGame>("Make £400 profit in a day", 1000, g => g.LastDay != null && g.LastDay.profit >= 400),
+            Goal.Of<CafeGame>("Serve 200 customers in one day", 1500, g => g.LastDay != null && g.LastDay.served >= 200),
         };
-        public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
+        public override IList<Goal> Goals => GoalList;
 
         public CafeGame(CafeState s) : base(s)
         {
@@ -162,15 +156,8 @@ namespace Cafe.Sim
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
-            var goal = CurrentGoal;
             LastDay = rec;
-            while (goal != null && goal.Done(this))
-            {
-                S.cash += goal.Reward;
-                rec.moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                S.goalIndex++;
-                goal = CurrentGoal;
-            }
+            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);

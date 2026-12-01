@@ -15,12 +15,6 @@ namespace Hotel.Sim
         public static void Ensure() => Install(new HotelPack());
     }
 
-    public sealed class Goal
-    {
-        public string Text; public int Reward;
-        public Func<HotelGame, bool> Done;
-    }
-
     /// The hotel game: rates, rooms and staff; a day of check-outs, housekeeping and check-ins; the night's
     /// takings (series tasks H1-H8).
     public sealed class HotelGame : PremisesGame
@@ -33,16 +27,16 @@ namespace Hotel.Sim
         public HotelRecord LastDay;
         public const float Rent = 180f;
 
-        public static readonly List<Goal> Goals = new List<Goal>
+        public static readonly List<Goal> GoalList = new List<Goal>
         {
-            new Goal { Text = "Welcome your first guests", Reward = 0, Done = g => g.S.history.Count >= 1 },
-            new Goal { Text = "Fill every room for a night", Reward = 800, Done = g => g.LastDay != null && g.LastDay.rooms > 0 && g.LastDay.roomsSold >= g.LastDay.rooms },
-            new Goal { Text = "Reach 4 stars with at least 15 reviews", Reward = 1000, Done = g => g.S.rating >= 4f && g.S.reviewCount >= 15 },
-            new Goal { Text = "Build a family room or a suite", Reward = 600, Done = g => g.S.items.Exists(i => i.id == "family" || i.id == "suite") },
-            new Goal { Text = "Make £600 profit in a day", Reward = 1500, Done = g => g.LastDay != null && g.LastDay.profit >= 600 },
-            new Goal { Text = "Run ten rooms at 80% occupancy", Reward = 2500, Done = g => g.LastDay != null && g.LastDay.rooms >= 10 && g.LastDay.Occupancy >= 0.8f },
+            Goal.Of<HotelGame>("Welcome your first guests", 0, g => g.S.history.Count >= 1),
+            Goal.Of<HotelGame>("Fill every room for a night", 800, g => g.LastDay != null && g.LastDay.rooms > 0 && g.LastDay.roomsSold >= g.LastDay.rooms),
+            Goal.Of<HotelGame>("Reach 4 stars with at least 15 reviews", 1000, g => g.S.rating >= 4f && g.S.reviewCount >= 15),
+            Goal.Of<HotelGame>("Build a family room or a suite", 600, g => g.S.items.Exists(i => i.id == "family" || i.id == "suite")),
+            Goal.Of<HotelGame>("Make £600 profit in a day", 1500, g => g.LastDay != null && g.LastDay.profit >= 600),
+            Goal.Of<HotelGame>("Run ten rooms at 80% occupancy", 2500, g => g.LastDay != null && g.LastDay.rooms >= 10 && g.LastDay.Occupancy >= 0.8f),
         };
-        public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
+        public override IList<Goal> Goals => GoalList;
 
         public HotelGame(HotelState s) : base(s)
         {
@@ -164,15 +158,8 @@ namespace Hotel.Sim
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
-            var goal = CurrentGoal;
             LastDay = rec;
-            while (goal != null && goal.Done(this))
-            {
-                S.cash += goal.Reward;
-                rec.moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                S.goalIndex++;
-                goal = CurrentGoal;
-            }
+            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);

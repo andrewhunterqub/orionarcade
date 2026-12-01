@@ -15,12 +15,6 @@ namespace Bake.Sim
         public static void Ensure() => Install(new BakePack());
     }
 
-    public sealed class Goal
-    {
-        public string Text; public int Reward;
-        public Func<BakeGame, bool> Done;
-    }
-
     /// The bakery game: the plan (build, bake plan, staff, orders), the bake and the shop, and the books (series tasks B1-B6).
     public sealed class BakeGame : PremisesGame
     {
@@ -32,16 +26,16 @@ namespace Bake.Sim
         public BakeRecord LastDay;
         public const float Rent = 140f;
 
-        public static readonly List<Goal> Goals = new List<Goal>
+        public static readonly List<Goal> GoalList = new List<Goal>
         {
-            new Goal { Text = "Bake and open for your first day", Reward = 0, Done = g => g.S.history.Count >= 1 },
-            new Goal { Text = "Sell 150 bakes in a day", Reward = 400, Done = g => g.LastDay != null && g.LastDay.sold >= 150 },
-            new Goal { Text = "Sell 120+ with less than 10% wasted", Reward = 500, Done = g => g.LastDay != null && g.LastDay.sold >= 120 && g.LastDay.wasted <= g.LastDay.baked * 0.1f },
-            new Goal { Text = "Take on a wholesale order (Shop tab)", Reward = 300, Done = g => g.S.wholesale.Count > 0 },
-            new Goal { Text = "Make £300 profit in a day", Reward = 1000, Done = g => g.LastDay != null && g.LastDay.profit >= 300 },
-            new Goal { Text = "Sell 300 bakes in a day", Reward = 1500, Done = g => g.LastDay != null && g.LastDay.sold >= 300 },
+            Goal.Of<BakeGame>("Bake and open for your first day", 0, g => g.S.history.Count >= 1),
+            Goal.Of<BakeGame>("Sell 150 bakes in a day", 400, g => g.LastDay != null && g.LastDay.sold >= 150),
+            Goal.Of<BakeGame>("Sell 120+ with less than 10% wasted", 500, g => g.LastDay != null && g.LastDay.sold >= 120 && g.LastDay.wasted <= g.LastDay.baked * 0.1f),
+            Goal.Of<BakeGame>("Take on a wholesale order (Shop tab)", 300, g => g.S.wholesale.Count > 0),
+            Goal.Of<BakeGame>("Make £300 profit in a day", 1000, g => g.LastDay != null && g.LastDay.profit >= 300),
+            Goal.Of<BakeGame>("Sell 300 bakes in a day", 1500, g => g.LastDay != null && g.LastDay.sold >= 300),
         };
-        public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
+        public override IList<Goal> Goals => GoalList;
 
         public BakeGame(BakeState s) : base(s)
         {
@@ -176,15 +170,8 @@ namespace Bake.Sim
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
-            var goal = CurrentGoal;
             LastDay = rec;
-            while (goal != null && goal.Done(this))
-            {
-                S.cash += goal.Reward;
-                rec.moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                S.goalIndex++;
-                goal = CurrentGoal;
-            }
+            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);

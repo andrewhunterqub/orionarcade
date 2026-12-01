@@ -101,8 +101,7 @@ namespace Cafe.Game
             _speedBox.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             int i = 0; foreach (var c in _speedBox.Children()) { if (i < 3) c.EnableInClassList("btn-on", Mathf.Approximately(_run.Speed, new[] { 1f, 2f, 4f }[i])); i++; }
             UpdatePour();
-            var goal = G.CurrentGoal;
-            _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : "Every goal done. Keep building the best café in town.";
+            ShowGoal(G, "Every goal done. Keep building the best café in town.");
             UpdateShell(_run.Placing);
         }
 

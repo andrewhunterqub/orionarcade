@@ -15,12 +15,6 @@ namespace Gym.Sim
         public static void Ensure() => Install(new GymPack());
     }
 
-    public sealed class Goal
-    {
-        public string Text; public int Reward;
-        public Func<GymGame, bool> Done;
-    }
-
     /// The gym game: the floor, the kit, the classes and the fee; each day's visits; members joining and
     /// leaving (series tasks Y1-Y6).
     public sealed class GymGame : PremisesGame
@@ -34,16 +28,16 @@ namespace Gym.Sim
         public const float Rent = 160f;
         public const float ReferenceFee = 32f;
 
-        public static readonly List<Goal> Goals = new List<Goal>
+        public static readonly List<Goal> GoalList = new List<Goal>
         {
-            new Goal { Text = "Open for your first day", Reward = 0, Done = g => g.S.history.Count >= 1 },
-            new Goal { Text = "Reach 300 members", Reward = 600, Done = g => g.S.MembersTotal() >= 300 },
-            new Goal { Text = "Run three classes in a day", Reward = 400, Done = g => g.LastDay != null && g.LastDay.classes >= 3 },
-            new Goal { Text = "Make £200 profit in a day", Reward = 1000, Done = g => g.LastDay != null && g.LastDay.profit >= 200 },
-            new Goal { Text = "Keep 80% of your New Year joiners into spring", Reward = 1500, Done = g => g.S.day % 112 >= 64 && g.S.day % 112 < 70 && g.S.members[5] >= 0.8f * g.S.GetFlag("ny_peak") && g.S.GetFlag("ny_peak") > 20 },
-            new Goal { Text = "Reach 600 members", Reward = 2000, Done = g => g.S.MembersTotal() >= 600 },
+            Goal.Of<GymGame>("Open for your first day", 0, g => g.S.history.Count >= 1),
+            Goal.Of<GymGame>("Reach 300 members", 600, g => g.S.MembersTotal() >= 300),
+            Goal.Of<GymGame>("Run three classes in a day", 400, g => g.LastDay != null && g.LastDay.classes >= 3),
+            Goal.Of<GymGame>("Make £200 profit in a day", 1000, g => g.LastDay != null && g.LastDay.profit >= 200),
+            Goal.Of<GymGame>("Keep 80% of your New Year joiners into spring", 1500, g => g.S.day % 112 >= 64 && g.S.day % 112 < 70 && g.S.members[5] >= 0.8f * g.S.GetFlag("ny_peak") && g.S.GetFlag("ny_peak") > 20),
+            Goal.Of<GymGame>("Reach 600 members", 2000, g => g.S.MembersTotal() >= 600),
         };
-        public Goal CurrentGoal => S.goalIndex < Goals.Count ? Goals[S.goalIndex] : null;
+        public override IList<Goal> Goals => GoalList;
 
         public GymGame(GymState s) : base(s)
         {
@@ -168,15 +162,8 @@ namespace Gym.Sim
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
-            var goal = CurrentGoal;
             LastDay = rec;
-            while (goal != null && goal.Done(this))
-            {
-                S.cash += goal.Reward;
-                rec.moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                S.goalIndex++;
-                goal = CurrentGoal;
-            }
+            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);

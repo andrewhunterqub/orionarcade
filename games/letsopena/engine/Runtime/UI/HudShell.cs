@@ -334,6 +334,13 @@ namespace Orion.LetsOpenA.UI
             }
         }
 
+        /// The goal box: the current goal and its reward, or allDone once they're all done.
+        protected void ShowGoal(PremisesGame g, string allDone)
+        {
+            var goal = g.CurrentGoal;
+            _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : allDone;
+        }
+
         // ---- Trophies (shared) ----
 
         /// A "Trophies (3 of 9)" button for the Money tab; opens the list.

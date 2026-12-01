@@ -271,6 +271,24 @@ namespace Orion.LetsOpenA
         }
         public bool Has(Func<ItemDef, bool> which) => Base.items.Exists(it => { var d = Catalog.Item(it.id); return d != null && which(d); });
 
+        // ---- Goals (shared): one at a time in the goal box, paid out at closing ----
+
+        public virtual IList<Goal> Goals => null;
+        public Goal CurrentGoal => Goals != null && Base.goalIndex < Goals.Count ? Goals[Base.goalIndex] : null;
+
+        /// Call at closing (after the day's record is in place): pays out every goal now done, in order.
+        protected void CheckGoals(List<string> moments)
+        {
+            var goal = CurrentGoal;
+            while (goal != null && goal.Done(this))
+            {
+                Base.cash += goal.Reward;
+                moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
+                Base.goalIndex++;
+                goal = CurrentGoal;
+            }
+        }
+
         // ---- Trophies (shared): checked as each day closes ----
 
         /// This game's own trophies, added to the common ones.
