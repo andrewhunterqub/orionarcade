@@ -73,6 +73,11 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
       }
     }
     const heads = people.filter((person) => person.head).map((person) => person.head);
+    if (heads.length >= 2 && !you) {
+      const sizes = heads.map((h) => h.size);
+      // Very different head sizes mean very different distances: not everyone will be sharp.
+      if (Math.max(...sizes) > Math.min(...sizes) * 1.9) add({ id: 'depth', priority: 40, weight: 6, who: 'subject', text: 'Bring everyone to about the same distance from the camera' });
+    }
     if (heads.length >= 3 && !you) {
       const sizes = heads.map((h) => h.size), ys = heads.map((h) => h.eyeY);
       const spread = Math.max(...ys) - Math.min(...ys), size = sizes.reduce((a, b) => a + b, 0) / sizes.length;
@@ -160,6 +165,9 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
       else if (face.pitch < -18) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : `${prefix ? 'Someone: lift' : 'Lift'} the chin a little` });
       if (Math.abs(face.yaw) > 35 && profile.group && people.length > 1) add({ id: 'lookAway', priority: 62, weight: 10, who: 'subject', text: you ? 'Everyone look at the lens' : 'Someone is looking away: everyone look at the camera' });
       if (Math.abs(face.yaw) > 40 && !profile.group) add({ id: 'faceAway', priority: 38, weight: 8, who: 'subject', text: you ? 'Turn your face towards the camera' : 'Ask them to turn their face towards the camera' });
+      if (face.hasBlendshapes && face.mouthOpen > 0.45 && face.smile < 0.3 && !profile.group) {
+        add({ id: 'talking', priority: 25, weight: 4, who: 'subject', soft: true, text: you ? 'Close your mouth gently between words' : 'Wait for a pause: they are mid-word' });
+      }
       if (profile.gaze && face.hasBlendshapes && face.lookDown > 0.45) {
         add({ id: 'lens', priority: 46, weight: 8, who: 'subject', text: 'Look at the lens, not the screen' });
       }
