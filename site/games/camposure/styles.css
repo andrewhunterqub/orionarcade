@@ -150,8 +150,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .welcome-inner { max-width: 420px; text-align: center; }
 .logo svg { width: 84px; height: 84px; color: var(--accent); stroke-width: 3; }
 .welcome h1 { font-size: 40px; letter-spacing: -1.5px; margin: 8px 0 0; font-weight: 750; }
-.tagline { color: var(--accent); font-weight: 650; margin: 4px 0 18px; font-size: 18px; }
+.welcome .tagline { color: var(--accent); font-weight: 650; margin: 4px 0 18px; font-size: 18px; }
 .welcome p { color: var(--muted); line-height: 1.55; }
+.features { list-style: none; padding: 0; margin: 0 0 8px; text-align: left; }
+.features li { display: grid; grid-template-columns: 28px 1fr; gap: 0 8px; margin-bottom: 12px; color: var(--muted); line-height: 1.45; font-size: 15px; }
+.features li span { grid-row: span 2; color: var(--accent); font-size: 20px; line-height: 1.2; }
+.features b { color: var(--text); }
 .primary, a.button.primary { display: inline-block; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 17px; padding: 16px 36px; margin: 12px 0 4px; text-decoration: none; }
 .fine { font-size: 13px; color: var(--muted); line-height: 1.5; }
 .link { border: 0; background: none; color: var(--accent); text-decoration: underline; font-size: 14px; padding: 10px; }
