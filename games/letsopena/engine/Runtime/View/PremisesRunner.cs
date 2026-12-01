@@ -87,7 +87,7 @@ namespace Orion.LetsOpenA.View
             foreach (var t in trophies) Hud.Flash("Trophy: " + t.Name + "!", true);
         }
 
-        public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); }
+        public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); DailyCheck(); }
 
         /// Call every frame: runs the clock while open (paused under a modal).
         protected void TickClock()
@@ -110,13 +110,57 @@ namespace Orion.LetsOpenA.View
 
         // ---- Saves: one key per game, so games sharing a browser never meet (series task E14) ----
 
-        public string SaveKey => (GamePack.Current?.Slug ?? "game") + "_save_v1";
+        static string Slug => GamePack.Current?.Slug ?? "game";
+        public string SaveKey => Slug + "_save_v1";
+        /// The daily challenge saves apart from the career (it never overwrites your career save).
+        public string DailyKey => Slug + "_daily_v1";
         public bool HasSave => PlayerPrefs.HasKey(SaveKey);
-        protected void SaveState(PremisesState s) { PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(s)); PlayerPrefs.Save(); }
-        protected T LoadState<T>() where T : PremisesState
+        protected void SaveState(PremisesState s) { PlayerPrefs.SetString(s.mode == 3 ? DailyKey : SaveKey, JsonUtility.ToJson(s)); PlayerPrefs.Save(); }
+        protected T LoadState<T>() where T : PremisesState => LoadStateFrom<T>(SaveKey);
+        protected T LoadStateFrom<T>(string key) where T : PremisesState
         {
-            try { return JsonUtility.FromJson<T>(PlayerPrefs.GetString(SaveKey)); }
+            try { return JsonUtility.FromJson<T>(PlayerPrefs.GetString(key)); }
             catch (Exception e) { Debug.LogWarning("Couldn't load: " + e.Message); return null; }
+        }
+
+        // ---- The daily challenge (shared): the same start for everyone today, seven days, finish with the most cash ----
+
+        public const int DailyDays = 7;
+        public static int DailyDate { get { var d = DateTime.UtcNow; return d.Year * 10000 + d.Month * 100 + d.Day; } }
+        static ulong DailySeed => (ulong)DailyDate * 2654435761UL + 12345UL;
+        public bool InDaily => Game != null && Game.State.mode == 3;
+        string DailyBestKey => Slug + "_daily_best_" + DailyDate;
+        /// Today's best finish on this browser, or null if not played yet.
+        public int? DailyBest => PlayerPrefs.HasKey(DailyBestKey) ? PlayerPrefs.GetInt(DailyBestKey) : (int?)null;
+
+        /// A new game from a seed and difficulty (for the daily challenge); null if this game has no daily.
+        protected virtual PremisesGame MakeCareer(ulong seed, int difficulty) => null;
+        /// Switches the runner, view and HUD over to g.
+        protected virtual void Bind(PremisesGame g) { }
+        bool? _hasDaily;
+        public bool HasDaily => _hasDaily ??= MakeCareer(1, 1) != null;
+
+        /// Starts today's challenge from the beginning (the same start every time today).
+        public void StartDaily()
+        {
+            var g = MakeCareer(DailySeed, 1);
+            g.State.mode = 3;
+            g.State.SetFlag("daily_date", DailyDate);
+            Bind(g);
+            Save();
+        }
+
+        /// Called after each night in the challenge: after the seventh, the result.
+        void DailyCheck()
+        {
+            if (!InDaily || Game.State.day < DailyDays) return;
+            Game.State.pendingCard = null;
+            int score = (int)Math.Round(Game.State.cash);
+            var best = DailyBest;
+            bool newBest = best == null || score > best.Value;
+            if (newBest) { PlayerPrefs.SetInt(DailyBestKey, score); PlayerPrefs.Save(); }
+            PlayerPrefs.DeleteKey(DailyKey);
+            Hud.ShowDailyResult(score, newBest ? (int?)null : best, StartDaily);
         }
 
         // ---- Building ----

@@ -104,6 +104,23 @@ namespace Orion.LetsOpenA.Testing
                 g.NextDay();
                 return g.CheckTrophies().Count == 0 ? null : "awarded twice";
             });
+            T("[series] daily challenge is fair: the same seed plays out the same", () =>
+            {
+                float Week(ulong seed)
+                {
+                    var g = newCareer(seed);
+                    g.State.mode = 3;
+                    for (int d = 0; d < 7; d++)
+                    {
+                        if (g.PendingEvent != null) g.ChooseEvent(0);
+                        var e = RunDay(g); if (e != null) throw new Exception($"day {d}: {e}");
+                        g.NextDay();
+                    }
+                    return g.State.cash;
+                }
+                float a = Week(20261201UL), b = Week(20261201UL);
+                return Math.Abs(a - b) < 0.01f ? null : $"£{a:0} vs £{b:0}";
+            });
             T("[series] a fortnight without errors", () =>
             {
                 var g = newCareer(11);

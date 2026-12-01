@@ -284,15 +284,43 @@ namespace Orion.LetsOpenA.UI
         /// The title screen: logo, tagline, Continue (if there's a save), New, How to play, and the series links.
         protected void TitleScreen(string title, string tagline, PremisesRunner run, Func<bool> cont, string newLabel, Action onNew, Action onHelp)
         {
+            _showTitle = () => TitleScreen(title, tagline, run, cont, newLabel, onNew, onHelp);
             var col = El("title-grid");
             col.Add(Lbl(title, "title-logo"));
             col.Add(Lbl(tagline, "title-tag"));
             if (run.HasSave) col.Add(Btn("Continue", () => { if (cont()) CloseOverlay(); else Flash("Couldn't load your save"); }, "btn-primary", "title-btn"));
             col.Add(Btn(newLabel, onNew, run.HasSave ? "btn" : "btn-primary", "title-btn"));
+            if (run.HasDaily) col.Add(Btn("Daily challenge", () => ShowDailyIntro(run), "title-btn"));
             col.Add(Btn("How to play", onHelp, "title-btn"));
             col.Add(Lbl("Early access: an Orion Arcade original, in the Let's Open A... series. Progress saves in your browser.", "hint"));
             col.Add(SeriesRow(GamePack.Current?.Slug));
             Screen0().Add(col);
+        }
+
+        Action _showTitle;
+        /// Back to this game's title screen (as last shown).
+        public void BackToTitle() { if (_showTitle != null) _showTitle(); else CloseOverlay(); }
+
+        void ShowDailyIntro(PremisesRunner run)
+        {
+            var best = run.DailyBest;
+            var m = Modal("Daily challenge", $"Today's challenge is the same for everyone who plays it: the same place, the same staff, the same weather and the same surprises. You have {PremisesRunner.DailyDays} days. Finish with as much cash as you can." +
+                (best != null ? $"\n\nYour best today: {Money(best.Value)}." : "") + "\n\nA new one every day. It saves separately, so your career is safe.");
+            m.Add(Btn("Start", () => { run.StartDaily(); CloseOverlay(); MarkDirty(); }, "btn-primary", "option"));
+            m.Add(Btn("Back", BackToTitle, "option"));
+        }
+
+        /// The end of the daily challenge: the score, today's best, play again or back to the title.
+        public void ShowDailyResult(int score, int? beatenBy, Action again)
+        {
+            var m = Modal("Daily challenge: done", null, true);
+            var row = El("row", "wrap");
+            Kpi(row, Money(score), "your finish", score >= 0 ? "good-text" : "bad-text");
+            if (beatenBy != null) Kpi(row, Money(beatenBy.Value), "your best today");
+            m.Add(row);
+            m.Add(Lbl(beatenBy == null ? "Your best today. A new challenge tomorrow." : "Not quite your best today. Have another go?", "body"));
+            m.Add(Btn("Play again", () => { again(); CloseOverlay(); MarkDirty(); }, "btn-primary", "option"));
+            m.Add(Btn("Back to the title", BackToTitle, "option"));
         }
 
         /// "A new ..." with the three difficulties; start(difficulty) begins the career.
@@ -337,6 +365,7 @@ namespace Orion.LetsOpenA.UI
         /// The goal box: the current goal and its reward, or allDone once they're all done.
         protected void ShowGoal(PremisesGame g, string allDone)
         {
+            if (g.State.mode == 3) { _goalText.text = $"Daily challenge: day {Math.Min(g.State.day + 1, PremisesRunner.DailyDays)} of {PremisesRunner.DailyDays}. Finish with as much cash as you can."; return; }
             var goal = g.CurrentGoal;
             _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : allDone;
         }

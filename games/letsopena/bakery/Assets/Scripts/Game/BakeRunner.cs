@@ -75,5 +75,7 @@ namespace Bake.Game
         protected override HudShell Hud => Ui;
         protected override PremisesGame Game => G;
         protected override void ShowReport() => Ui.ShowReport(G.LastDay);
+        protected override PremisesGame MakeCareer(ulong seed, int difficulty) => BakeGame.NewCareer(seed, difficulty);
+        protected override void Bind(PremisesGame g) => Switch((BakeGame)g);
     }
 }

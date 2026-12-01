@@ -75,5 +75,7 @@ namespace Shop.Game
         protected override HudShell Hud => Ui;
         protected override PremisesGame Game => G;
         protected override void ShowReport() => Ui.ShowReport(G.LastDay);
+        protected override PremisesGame MakeCareer(ulong seed, int difficulty) => ShopGame.NewCareer(seed, difficulty);
+        protected override void Bind(PremisesGame g) => Switch((ShopGame)g);
     }
 }
