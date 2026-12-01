@@ -238,6 +238,9 @@
 .mobile .title-logo { font-size: 44px; }
 .mobile .title-tag { margin-bottom: 10px; font-size: 14px; }
 .mobile .title-btn { height: 44px; }
+/* The title grid wraps into rows on touch screens: the logo, tagline and note always take a whole row,
+   so a short tagline never sits beside a button. */
+.mobile .title-grid > .title-logo, .mobile .title-grid > .title-tag, .mobile .title-grid > .hint { width: 100%; -unity-text-align: middle-center; }
 .title-btn { width: 300px; height: 46px; font-size: 17px; margin: 4px; border-radius: 12px; }
 
 .big-num { font-size: 30px; -unity-font-style: bold; }
