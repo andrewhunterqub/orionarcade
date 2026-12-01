@@ -11,7 +11,7 @@ import { findEdgeShadow } from './shadow.js';
 import { flatteringChecklist } from './flattering.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
-import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
+import { buildPeople, toFrame, cropRect, faceLight, mainSubject, P } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol, WHY, positionName } from './director.js';
 import { createOverlay } from './overlay.js';
 import { createSensors } from './sensors.js';
@@ -461,7 +461,7 @@ function tick() {
     }
     drawLevel();
     // Redraw the overlay every frame so the movement arrows animate smoothly between tracking results.
-    if (overlayState?.motion) overlay.draw({ ...overlayState, time: now });
+    if (overlayState?.motion || overlayState?.guides?.some((guide) => guide.move)) overlay.draw({ ...overlayState, time: now });
   } catch (error) {
     console.warn(error);
   }
@@ -685,12 +685,21 @@ function applyPose(assessment, subject, now, people = []) {
     assessment.ready = assessment.ready && score >= 60;
   }
 }
+// The joint at the end of each limb: where the "move this" arrow starts (live) and ends (outline).
+const LIMB_END = { leftUpper: 'leftElbow', leftFore: 'leftWrist', rightUpper: 'rightElbow', rightFore: 'rightWrist', leftThigh: 'leftKnee', leftShin: 'leftAnkle', rightThigh: 'rightKnee', rightShin: 'rightAnkle' };
 function poseGuides() {
-  return poseMatches.map((match) => ({
-    points: poseSkeleton(match.pose, match.anchor.anchor, match.anchor.torso, frameAspect),
-    diffs: Object.fromEntries(Object.entries(match.pose.limbs).map(([limb, target]) => [limb, limb in match.angles ? Math.abs(((match.angles[limb] - target + 540) % 360) - 180) : null])),
-    score: match.score,
-  }));
+  return poseMatches.map((match) => {
+    const points = poseSkeleton(match.pose, match.anchor.anchor, match.anchor.torso, frameAspect);
+    const end = match.worst && LIMB_END[match.worst.limb];
+    const live = end && match.person?.landmarks?.[P[end]];
+    return {
+      points,
+      diffs: Object.fromEntries(Object.entries(match.pose.limbs).map(([limb, target]) => [limb, limb in match.angles ? Math.abs(((match.angles[limb] - target + 540) % 360) - 180) : null])),
+      score: match.score,
+      // Arrow from where the hand (or knee, foot…) is to where the outline wants it.
+      move: live && (live.visibility ?? 1) > 0.5 && match.score < 80 ? { from: { x: live.x, y: live.y }, to: points[end] } : null,
+    };
+  });
 }
 function renderPoseTray() {
   const tray = $('pose-tray');

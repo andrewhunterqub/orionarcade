@@ -169,7 +169,13 @@ export function createOverlay(canvas) {
           }
         }
       }
-      for (const { points, diffs } of guides) {
+      for (const { points, diffs, move } of guides) {
+        if (move) {
+          // Animated arrow from the live joint towards where the outline wants it.
+          const pulse = 0.55 + 0.45 * (0.5 - 0.5 * Math.cos(((time % 1200) / 1200) * Math.PI * 2));
+          const x1 = X(move.from.x), y1 = Y(move.from.y), x2 = X(move.to.x), y2 = Y(move.to.y);
+          if (Math.hypot(x2 - x1, y2 - y1) > 18) arrow(context, x1, y1, x1 + (x2 - x1) * pulse, y1 + (y2 - y1) * pulse, 7, '#ffb15c');
+        }
         // Pose idea outline: green where the limb matches, amber where it needs to move.
         context.lineCap = 'round';
         context.lineWidth = 10;
