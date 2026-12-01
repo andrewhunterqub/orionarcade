@@ -222,7 +222,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | C4 🟡 | Signature system: how long people stay vs tables turning over, laptop policies, sockets and Wi-Fi | M | C3 |
 | C5 🟡 | Latte-art and order-calling mini-games | M | C3 |
 | C6 🟡 | Loyalty cards (regulars), home baking unlock, crises (machine breaks, milk delivery) | M | C3 |
-| C7 | Career (3 acts and a final goal), scenarios ×3, daily challenge, trophies, award categories | M | C4–C6 |
+| C7 🟡 | Career (3 acts and a final goal), scenarios ×3, daily challenge, trophies, award categories | M | C4–C6 |
 | C8 | Models (about 35), uniforms, ambient sound, first-person textures | L | C2 |
 | C9 | Balance bands and tuning, year-long soaks, phone layout QA, thumbnail, list in the arcade | M | C7, C8 |
 
@@ -235,7 +235,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | R3 🟡 | Table service: hosts, waiters, course timing between kitchen and floor; generalise LOAB's `Dining` into the engine | L | R1 |
 | R4 | Menu engineering on the money screen (which dishes make money vs which are popular) | S | R3 |
 | R5 🟡 | Running-the-pass mini-game; crises (critic, allergy, no-shows, extractor fan) | M | R3 |
-| R6 | Career with a fictional food guide and stars, scenarios, daily challenge, trophies, awards | M | R2–R5 |
+| R6 🟡 | Career with a fictional food guide and stars, scenarios, daily challenge, trophies, awards | M | R2–R5 |
 | R7 | Models (about 40), table settings, kitchen line, sound | L | R1 |
 | R8 | Balance, soaks, QA, thumbnail, list in the arcade | M | R6, R7 |
 
@@ -248,7 +248,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | B3 🟡 | The two-part day: production planning (03:00) then the shop (07:00); markdowns and waste | M | B2, E9 |
 | B4 🟡 | Business orders: wholesale to fictional cafés and restaurants nearby, celebration cakes with deadlines | M | B3 |
 | B5 🟡 | Loaf-shaping or cake-decorating mini-game; crises (oven fails, short flour order, power cut) | M | B3 |
-| B6 | Career, scenarios, daily challenge, trophies, awards | M | B3–B5 |
+| B6 🟡 | Career, scenarios, daily challenge, trophies, awards | M | B3–B5 |
 | B7 | Models (about 30: ovens, proving cabinets, racks, display), flour-dust decals, sound | L | B1 |
 | B8 | Balance, soaks, QA, thumbnail, list in the arcade | M | B6, B7 |
 
@@ -261,7 +261,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | G3 🟡 | Self-service visit flow: shopping lists, browsing paths, items not found and the lost sale, till queues | L | G1, E8 |
 | G4 | Pricing and offers, local lines, seasonal ranges | M | G2 |
 | G5 🟡 | Till-scanning mini-game; shoplifting (generalises the door check); crises (fridge breaks, recall, panic buying) | M | G3 |
-| G6 | Career, scenarios, daily challenge, trophies, awards | M | G2–G5 |
+| G6 🟡 | Career, scenarios, daily challenge, trophies, awards | M | G2–G5 |
 | G7 | Models (about 35), product packaging generated in code, sound | L | G1 |
 | G8 | Balance, soaks, QA, thumbnail, list in the arcade | M | G6, G7 |
 
@@ -274,7 +274,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Y3 🟡 | Classes and timetable: instructors, studio slots; personal trainer income | M | Y1 |
 | Y4 🟡 | Equipment wear and injury risk (generalises wear); crises (injury, showers, heatwave, rival budget gym) | M | Y2 |
 | Y5 | Class-rhythm or spotting mini-game; smoothie bar (reuses café products) | M | Y3 |
-| Y6 | Career (up to a leisure centre with pool and courts), scenarios, daily challenge, trophies, awards | M | Y2–Y5 |
+| Y6 🟡 | Career (up to a leisure centre with pool and courts), scenarios, daily challenge, trophies, awards | M | Y2–Y5 |
 | Y7 | Models (about 40), animations of people using the equipment, gym sound | L | Y1 |
 | Y8 | Balance (over years, not nights: memberships are slow), soaks, QA, thumbnail, list in the arcade | M | Y6, Y7 |
 
@@ -289,7 +289,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | H5 🟡 | Housekeeping turnover and room condition (wear and decals on rooms) | M | H3 |
 | H6 | Reuse: café breakfast, bar, restaurant and function room / weddings, as optional extensions | M | H3, C9, R8 |
 | H7 🟡 | Front-desk mini-game; crises (overbooking, lift, burst pipe, noise, famous guest) | M | H3 |
-| H8 | Career (B&B → boutique → landmark), scenarios, daily challenge, trophies, awards | M | H4–H7 |
+| H8 🟡 | Career (B&B → boutique → landmark), scenarios, daily challenge, trophies, awards | M | H4–H7 |
 | H9 | Models (about 45: rooms, lobby, lift), sound | L | H1 |
 | H10 | Balance, soaks, QA, thumbnail, list in the arcade | M | H8, H9 |
 
@@ -339,6 +339,10 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Morning events (crises) | new | `Sim/Events` + `PremisesGame` (roll, save, choose, shared effects, today's demand), `HudShell.ShowEvent`, runner asks before opening | five events in its own `<Game>Events.cs` |
 
 **Morning events (1 Dec, early hours):** the crises in C6, R5, B5, G5, Y4 and H7 are one shared system. Some mornings (about one in three allowed mornings, with at least three days between them, never before day 3) something happens and you choose: the café's espresso machine plays up, a critic books the restaurant, the bakery's oven won't heat, the shop's fridge dies, a budget gym opens nearby, a pipe bursts in the hotel. Choices cost money, change today's demand, nudge the star rating, staff morale, word of mouth or item wear. Every game has five. The mini-games in those tasks are still to do. `qa=event` in the URL shows the first event on day one for QA.
+
+| Trophies | new | `Sim/Trophies` (nine common), `PremisesGame.CheckTrophies` at closing, toast, `HudShell.TrophyButton`/`ShowTrophies` | two of its own (`GameTrophies`) |
+
+**Trophies (1 Dec, early hours):** the trophy part of C7, R6, B6, G6, Y6 and H8. Nine common (first day, week, month, year, four and five stars, a team of five, £25,000, ten crises handled) and two per game (café: 150 served in a day, five perfect latte-art pours; restaurant: a guide star, 120 covers; bakery: 300 sold, a day with no waste; shop: 250 served, a day with nothing missing; gym: 1,000 members, 60 class places; hotel: every room sold with eight or more, 300 guests). Targets checked against 12-week scripted runs. The career acts, scenarios and daily challenge in those tasks are still to do.
 
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
