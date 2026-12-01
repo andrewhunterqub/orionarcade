@@ -461,7 +461,7 @@ function tick() {
     }
     drawLevel();
     // Redraw the overlay every frame so the movement arrows animate smoothly between tracking results.
-    if (overlayState?.motion || overlayState?.guides?.some((guide) => guide.move)) overlay.draw({ ...overlayState, time: now });
+    if (overlayState?.motion || overlayState?.headCue || overlayState?.guides?.some((guide) => guide.move)) overlay.draw({ ...overlayState, time: now });
   } catch (error) {
     console.warn(error);
   }
@@ -775,6 +775,18 @@ function isOverhead() {
 }
 
 // ---------- Movement arrows ----------
+function headCueFor(view, subject) {
+  const id = view.current?.id, face = subject?.face, head = subject?.head;
+  if (!face || !head) return null;
+  const base = { x: head.x, y: head.eyeY, top: head.top, size: head.size, chinY: face.chinY };
+  if (id === 'chinUp') return { ...base, kind: 'chinDown' };
+  if (id === 'chinDown') return { ...base, kind: 'chinUp' };
+  if (id === 'roll') return { ...base, kind: 'roll', roll: face.roll };
+  if (id === 'faceAway') return { ...base, kind: 'turn', yaw: face.yaw };
+  if (id === 'threeQuarter') return { ...base, kind: 'turn', yaw: 0 };
+  return null;
+}
+
 // Arrows only for movements the director is actually asking for, so the two never disagree.
 const MOVE_X = new Set(['centre', 'leadRoom', 'groupCentre', 'foodEdge']);
 const MOVE_Y = new Set(['eyesHigh', 'eyesLow', 'groupHeadroom', 'bodyLow', 'bodyHigh', 'feet']);
@@ -816,6 +828,7 @@ const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () =>
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlayState = { people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null };
+  overlayState.headCue = settings.motionArrows ? headCueFor(view, assessment.subject) : null;
   overlayState.shadowEdge = isOverhead() && shadowSeen >= 6 ? shadow?.edge : null;
   overlayState.motion = settings.motionArrows && !finderView && !countdownTimer ? motionFor(currentScene, people, view) : null;
   overlay.draw({ ...overlayState, time: now });

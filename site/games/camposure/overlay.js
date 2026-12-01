@@ -134,7 +134,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null, motion = null, time = 0, shadowEdge = null }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null, motion = null, time = 0, shadowEdge = null, headCue = null }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -223,6 +223,34 @@ export function createOverlay(canvas) {
         else if (edge === 'left') context.fillRect(0, 0, band, height);
         else context.fillRect(width - band, 0, band, height);
         label(context, 'Shadow', edge === 'left' ? band + 40 : edge === 'right' ? width - band - 40 : width / 2, edge === 'top' ? band + 16 : edge === 'bottom' ? height - band - 16 : height / 2);
+      }
+      if (headCue) {
+        // Small animated arrows at the head: chin up/down, straighten, or turn the face.
+        const pulse = 0.5 - 0.5 * Math.cos(((time % 1200) / 1200) * Math.PI * 2);
+        const hx = X(headCue.x), hy = Y(headCue.y), r = Math.max(24, headCue.size * height * 0.6);
+        const flip = mirrored ? -1 : 1;
+        context.save();
+        context.lineCap = 'round';
+        if (headCue.kind === 'chinDown' || headCue.kind === 'chinUp') {
+          const dir = headCue.kind === 'chinDown' ? 1 : -1; // chinDown: "chin down a touch".
+          const x = hx + r * 1.25, y = Y(headCue.chinY);
+          arrow(context, x, y - dir * r * 0.35, x, y + dir * r * (0.2 + 0.3 * pulse), 6, '#ffb15c');
+        } else if (headCue.kind === 'roll') {
+          // Turn the head back towards upright: opposite to its tilt, flipped for a mirrored preview.
+          const clockwise = (headCue.roll < 0) !== mirrored;
+          const start = -Math.PI / 2 - 0.7, end = -Math.PI / 2 + 0.7, head = clockwise ? start + (end - start) * (0.4 + 0.6 * pulse) : end - (end - start) * (0.4 + 0.6 * pulse);
+          context.lineWidth = 6;
+          context.strokeStyle = '#ffb15c';
+          context.beginPath();
+          if (clockwise) context.arc(hx, hy, r * 1.3, start, head); else context.arc(hx, hy, r * 1.3, head, end);
+          context.stroke();
+        } else if (headCue.kind === 'turn') {
+          // Face turned away: turn back towards the lens. Three-quarter: a small turn either way (shown to the right).
+          const way = (headCue.yaw ? -Math.sign(headCue.yaw) : 1) * flip;
+          const y = Math.max(16, Y(headCue.top) - 14); // Above the head, clear of the eyes.
+          arrow(context, hx - way * r * 0.5, y, hx + way * r * (0.4 + 0.5 * pulse), y, 6, '#ffb15c');
+        }
+        context.restore();
       }
       if (motion) drawMotion(context, motion, width, height, time);
       if (!showTracking) return;
