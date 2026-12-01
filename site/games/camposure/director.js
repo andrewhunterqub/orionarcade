@@ -199,6 +199,13 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   } else if (profile.group && union.y0 < 0.01 && !headCut) {
     add({ id: 'groupHeadroom', priority: 50, weight: 8, arrow: 'up', text: 'Tilt up a little: leave space above the heads' });
   }
+  // Orientation: wide groups suit a landscape frame; full-length people suit a portrait one.
+  if (profile.group && people.length >= 3 && aspect < 0.9 && (union.x1 - union.x0) > 0.85) {
+    add({ id: 'goLandscape', priority: 58, weight: 8, arrow: 'cw', text: you ? 'Turn the phone sideways to fit everyone in' : 'Turn the phone sideways (landscape) to fit the group' });
+  }
+  if (profile.feet && aspect > 1.1) {
+    add({ id: 'goPortrait', priority: 58, weight: 8, arrow: 'ccw', text: 'Turn the phone upright (portrait) for a full-length shot' });
+  }
   // Front cameras are wide: faces near the side edges get stretched.
   if (frontCamera && profile.group && people.length > 1 && !sideCut && people.some((person) => person.head && (person.head.x < 0.13 || person.head.x > 0.87))) {
     add({ id: 'edgeStretch', priority: 52, weight: 6, who: 'subject', text: 'Faces at the edges get stretched: squeeze in towards the middle' });
@@ -469,6 +476,8 @@ export const WHY = {
   foodTallOverhead: 'From above, a drink or a tall dish becomes a circle; from the side you see its layers and shape.',
   foodFlatSide: 'Flat dishes like pizza show their toppings best from straight above.',
   tallestEdge: 'A group slopes when the tallest stands at one end; in the middle or at the back the shape is balanced.',
+  goLandscape: 'A wide group fits a wide frame; in a tall one everyone ends up small.',
+  goPortrait: 'A standing person is tall: an upright frame lets them fill it.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
