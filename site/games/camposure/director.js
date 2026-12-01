@@ -179,6 +179,10 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   } else if (profile.group && union.y0 < 0.01 && !headCut) {
     add({ id: 'groupHeadroom', priority: 50, weight: 8, arrow: 'up', text: 'Tilt up a little: leave space above the heads' });
   }
+  // Front cameras are wide: faces near the side edges get stretched.
+  if (frontCamera && profile.group && people.length > 1 && !sideCut && people.some((person) => person.head && (person.head.x < 0.13 || person.head.x > 0.87))) {
+    add({ id: 'edgeStretch', priority: 52, weight: 6, who: 'subject', text: 'Faces at the edges get stretched: squeeze in towards the middle' });
+  }
   // Groups: keep the whole group centred (the movement arrows show which way).
   if (profile.group && people.length > 1 && !headCut && !sideCut) {
     const offset = (union.x0 + union.x1) / 2 - 0.5;
@@ -433,6 +437,7 @@ export const WHY = {
   phoneShadow: 'Shooting straight down puts the phone and your head between the light and the subject; their shadow is the classic flat-lay mistake.',
   overheadTip: 'With the light to one side, the phone’s shadow falls away from the subject instead of across it.',
   threeQuarter: 'A face turned slightly (a three-quarter view) shows its shape; dead-on can look flat and wide.',
+  edgeStretch: 'Wide-angle front cameras stretch whatever sits near the edges; faces look wider there.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
