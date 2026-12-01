@@ -134,11 +134,22 @@ namespace Hotel.Game
             Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(HotelGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Each occupied room costs about £6 a night in energy, and each turnover costs laundry.", "hint"));
             if (s.history.Count == 0) { Add(Lbl("Run a day to see the books.", "hint")); return; }
+            // The hotelier's numbers (task H4): occupancy, average rate and revenue per available room, last 7 days.
+            var week = Enumerable.Reverse(s.history).Take(7).ToList();
+            int sold = week.Sum(r => r.roomsSold), avail = week.Sum(r => r.rooms);
+            float rooms = week.Sum(r => r.roomTakings);
+            var kpis = El("row", "wrap");
+            Kpi(kpis, avail > 0 ? $"{100f * sold / avail:0}%" : "-", "occupancy");
+            Kpi(kpis, sold > 0 ? Money(rooms / sold) : "-", "average rate");
+            Kpi(kpis, avail > 0 ? Money(rooms / avail) : "-", "per available room");
+            Add(Lbl($"LAST {week.Count} DAYS", "section"));
+            Add(kpis);
+            Add(Lbl("Revenue per available room is the one to watch: full at low rates and empty at high ones both drag it down.", "hint"));
             foreach (var r in Enumerable.Reverse(s.history).Take(10))
             {
                 var card = El("card");
                 card.Add(Row(Lbl($"{HotelContent.DayNames[r.day % 7]}, day {r.day + 1}", "card-title"), Spacer(), Lbl((r.profit >= 0 ? "+" : "") + Money(r.profit), r.profit >= 0 ? "good-text" : "bad-text")));
-                card.Add(Lbl($"{r.roomsSold}/{r.rooms} rooms ({r.Occupancy * 100:0}%), {r.arrivals} in, {r.departures} out, {r.turnedAway} turned away  -  rooms {Money(r.roomTakings)}, breakfast {Money(r.breakfastTakings)}, laundry and energy {Money(r.cleaning)}, wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
+                card.Add(Lbl($"{r.roomsSold}/{r.rooms} rooms ({r.Occupancy * 100:0}%, {Money(r.rooms > 0 ? r.roomTakings / r.rooms : 0)} per room), {r.arrivals} in, {r.departures} out, {r.turnedAway} turned away  -  rooms {Money(r.roomTakings)}, breakfast {Money(r.breakfastTakings)}, laundry and energy {Money(r.cleaning)}, wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
                 Add(card);
             }
             Add(Lbl("WHO KNOWS ABOUT YOU", "section"));
