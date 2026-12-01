@@ -7,6 +7,7 @@ import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
 import { nextPrompt } from './prompts.js';
 import { lightScore, createLightFinder } from './lightfinder.js';
 import { phoneGuidance } from './guidance.js';
+import { findEdgeShadow } from './shadow.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -85,7 +86,7 @@ const store = createPhotoStore();
 const lightCanvas = document.createElement('canvas');
 lightCanvas.width = 64; lightCanvas.height = 64;
 const lightContext = lightCanvas.getContext('2d', { willReadFrequently: true });
-let lightData = null, lastLight = 0, frameLight = null, horizon = null, horizonSeen = 0;
+let lightData = null, lastLight = 0, frameLight = null, horizon = null, horizonSeen = 0, shadow = null, shadowSeen = 0;
 
 // Laptop and desktop webcams report no facing mode but face the user.
 const coarse = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent);
@@ -475,6 +476,12 @@ function measureLight(now, subject) {
   lightContext.drawImage(video, crop.x * vw, crop.y * vh, crop.w * vw, crop.h * vh, 0, 0, w, h);
   lightData = lightContext.getImageData(0, 0, w, h).data;
   frameLight = analyseLight(lightData);
+  // Overhead (phone flat, rear camera facing down): look for a shadow coming in from an edge.
+  if (isOverhead()) {
+    const found = findEdgeShadow(lightData, w, h);
+    shadowSeen = found ? shadowSeen + 1 : 0;
+    shadow = found;
+  } else { shadow = null; shadowSeen = 0; }
   // Horizon: smoothed, and only trusted after a few consistent readings.
   const found = findHorizon(lightData, w, h);
   if (found && (!horizon || Math.abs(found.y - horizon.y) < 0.08)) {
@@ -536,7 +543,7 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, overhead: isOverhead() ? { shadow: shadowSeen >= 2 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
@@ -743,6 +750,10 @@ function updateAutoScene(people, now) {
   }
 }
 
+function isOverhead() {
+  return !isFront() && sensors.state.flat && sensors.state.pitch < -60;
+}
+
 // ---------- Movement arrows ----------
 // Arrows only for movements the director is actually asking for, so the two never disagree.
 const MOVE_X = new Set(['centre', 'leadRoom', 'groupCentre']);
@@ -777,6 +788,7 @@ const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () =>
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlayState = { people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null };
+  overlayState.shadowEdge = isOverhead() && shadowSeen >= 2 ? shadow?.edge : null;
   overlayState.motion = settings.motionArrows && !finderView && !countdownTimer ? motionFor(currentScene, people, view) : null;
   overlay.draw({ ...overlayState, time: now });
   const cue = $('cue');

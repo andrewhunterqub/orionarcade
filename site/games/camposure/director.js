@@ -41,7 +41,7 @@ export function assess(input) {
   return result;
 }
 
-function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1 }) {
+function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1, overhead = null }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -69,6 +69,19 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
     }
     if (Math.abs(horizon.y - 0.5) < 0.07) {
       add({ id: 'horizonMiddle', priority: 30, weight: 5, arrow: horizon.y >= 0.5 ? 'up' : 'down', text: 'Horizon in the middle: put it on a third line' });
+    }
+  }
+  if (overhead) {
+    // Shooting straight down: the phone (and you) sit between the light and the subject.
+    const zoomTip = zoom && zoom.max >= 2 && zoom.value < 1.5 ? ', or raise the phone and zoom to 2×' : '';
+    const shadow = overhead.shadow;
+    if (shadow) {
+      const text = shadow.edge === 'bottom' ? `Your shadow is in the frame: turn so the light is beside you, not behind you${zoomTip}` :
+        shadow.edge === 'top' ? `A shadow is coming in from the far side: move the dish or the lamp${zoomTip}` :
+          `A shadow is coming in from the ${shadow.edge}: shift the phone or step aside so it clears the frame${zoomTip}`;
+      add({ id: 'phoneShadow', priority: 75, weight: 14, who: 'light', text });
+    } else {
+      add({ id: 'overheadTip', priority: 12, weight: 1, who: 'light', soft: true, text: 'From above, keep the light beside you so the phone’s shadow stays out of the picture' });
     }
   }
   if (!profile.people) return finish(issues, light, scene, null);
@@ -411,6 +424,8 @@ export const WHY = {
   weight: 'Weight on the back leg with a soft front knee is relaxed and flattering.',
   wide: 'The ultra-wide lens fits more people in without stepping back.',
   groupCentre: 'A centred group feels balanced; off to one side, the empty space looks like a mistake.',
+  phoneShadow: 'Shooting straight down puts the phone and your head between the light and the subject; their shadow is the classic flat-lay mistake.',
+  overheadTip: 'With the light to one side, the phone’s shadow falls away from the subject instead of across it.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',

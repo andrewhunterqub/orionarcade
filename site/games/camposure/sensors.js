@@ -47,15 +47,15 @@ export function createSensors() {
     /** Must be called from a user gesture on iOS. Resolves even if permission is refused. */
     async start() {
       if (listening) return;
+      // Ask where the browser wants permission (iOS, and newer Chrome). Listen regardless of the answer:
+      // where access is refused, the events simply never arrive.
+      // Both requests start synchronously, inside the user's tap, as iOS requires.
       try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const answer = await DeviceOrientationEvent.requestPermission();
-          if (answer !== 'granted') return;
-        }
-        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-          await DeviceMotionEvent.requestPermission().catch(() => {});
-        }
-      } catch { return; }
+        const asks = [DeviceOrientationEvent, DeviceMotionEvent]
+          .filter((type) => typeof type !== 'undefined' && typeof type.requestPermission === 'function')
+          .map((type) => type.requestPermission().catch(() => {}));
+        await Promise.all(asks);
+      } catch { /* listen anyway */ }
       window.addEventListener('deviceorientation', onOrientation);
       window.addEventListener('devicemotion', onMotion);
       listening = true;

@@ -134,7 +134,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null, motion = null, time = 0 }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null, motion = null, time = 0, shadowEdge = null }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -202,6 +202,21 @@ export function createOverlay(canvas) {
         context.lineTo(width, Y(horizon.y) + width / 2 * slope);
         context.stroke();
         context.setLineDash([]);
+      }
+      if (shadowEdge) {
+        // Mark the edge a shadow is coming in from (mirrored previews swap left and right).
+        const edge = mirrored && (shadowEdge === 'left' || shadowEdge === 'right') ? (shadowEdge === 'left' ? 'right' : 'left') : shadowEdge;
+        const band = Math.min(width, height) * 0.06;
+        const gradient = { top: [0, 0, 0, band], bottom: [0, height, 0, height - band], left: [0, 0, band, 0], right: [width, 0, width - band, 0] }[edge];
+        const fill = context.createLinearGradient(...gradient);
+        fill.addColorStop(0, '#ffb15ccc');
+        fill.addColorStop(1, '#ffb15c00');
+        context.fillStyle = fill;
+        if (edge === 'top') context.fillRect(0, 0, width, band);
+        else if (edge === 'bottom') context.fillRect(0, height - band, width, band);
+        else if (edge === 'left') context.fillRect(0, 0, band, height);
+        else context.fillRect(width - band, 0, band, height);
+        label(context, 'Shadow', edge === 'left' ? band + 40 : edge === 'right' ? width - band - 40 : width / 2, edge === 'top' ? band + 16 : edge === 'bottom' ? height - band - 16 : height / 2);
       }
       if (motion) drawMotion(context, motion, width, height, time);
       if (!showTracking) return;
