@@ -5,7 +5,7 @@ import { mainSubject } from './analysis.js';
 
 // How each photo type wants people framed. Values are frame fractions.
 export const profiles = {
-  portrait: { people: true, eyeLine: [0.26, 0.42], minHead: 0.09, maxHead: 0.65, headroom: [0.02, 0.2], extents: ['closeup', 'headShoulders', 'waist', 'threeQuarter', 'full'], pose: true, turn: true, smile: true },
+  portrait: { people: true, eyeLine: [0.26, 0.42], minHead: 0.09, maxHead: 0.8, headroom: [0.02, 0.2], extents: ['closeup', 'headShoulders', 'waist', 'threeQuarter', 'full'], pose: true, turn: true, smile: true },
   outfit: { people: true, eyeLine: [0.06, 0.25], minHead: 0.04, maxHead: 0.14, headroom: [0.02, 0.12], extents: ['full'], pose: true, turn: true, feet: true, tallCamera: true },
   selfie: { people: true, eyeLine: [0.28, 0.45], minHead: 0.2, maxHead: 0.62, headroom: [0.01, 0.2], extents: ['closeup', 'headShoulders', 'waist'], pose: false, gaze: true, smile: true },
   groupSelfie: { people: true, group: true, eyeLine: [0.25, 0.5], minHead: 0.1, maxHead: 0.45, headroom: [0.02, 0.22], extents: ['closeup', 'headShoulders', 'waist'], gaze: true },
