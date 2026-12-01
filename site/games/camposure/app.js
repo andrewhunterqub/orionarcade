@@ -39,7 +39,7 @@ let lastAnalysis = null, lastView = null, lastRun = 0, interval = 80, loopHandle
 let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
-let lastAssist = 0, exposureBias = 0;
+let lastAssist = 0, exposureBias = 0, lastPoi = null;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] };
 const director = createDirector();
@@ -51,7 +51,10 @@ lightCanvas.width = 64; lightCanvas.height = 64;
 const lightContext = lightCanvas.getContext('2d', { willReadFrequently: true });
 let lightData = null, lastLight = 0, frameLight = null;
 
-const isFront = () => (track?.getSettings?.().facingMode || settings.facing) === 'user';
+// Laptop and desktop webcams report no facing mode but face the user.
+const coarse = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent);
+let currentFacing = settings.facing;
+const isFront = () => currentFacing === 'user';
 
 function scene() {
   let mode = settings.mode === 'auto' ? autoScene : settings.mode;
@@ -192,6 +195,7 @@ async function startCamera(deviceId) {
     await video.play().catch(() => {});
     if (!video.videoWidth) await new Promise((resolve) => video.addEventListener('loadedmetadata', resolve, { once: true }));
     const actual = track.getSettings();
+    currentFacing = actual.facingMode || (coarse ? settings.facing : 'user');
     if (actual.facingMode) settings.facing = actual.facingMode;
     video.classList.toggle('mirror', isFront());
     app.dataset.state = 'live';
@@ -200,7 +204,13 @@ async function startCamera(deviceId) {
     layout();
     setupZoom();
     await listCameras();
-    track.addEventListener('ended', () => { toast('The camera stopped. Tap the screen to restart.'); stopCamera(); app.dataset.state = 'stopped'; });
+    const activeTrack = track;
+    activeTrack.addEventListener('ended', () => {
+      if (track !== activeTrack) return;
+      toast('The camera stopped. Tap the screen to restart.');
+      stopCamera();
+      app.dataset.state = 'stopped';
+    });
     describeCapabilities();
     requestWakeLock();
     director.reset();
@@ -405,7 +415,7 @@ function analyse(now) {
 // ---------- Pose ideas ----------
 function applyPose(assessment, subject, now) {
   poseMatch = null;
-  const pose = activePose && POSES.find((item) => item.id === activePose);
+  const pose = activePose && posesFor(scene()).find((item) => item.id === activePose);
   const badge = $('pose-badge');
   if (!pose) { badge.hidden = true; return; }
   if (!subject?.landmarks || !anchorFor(subject.landmarks)) {
@@ -441,7 +451,6 @@ function poseGuide() {
 function renderPoseTray() {
   const tray = $('pose-tray');
   const list = posesFor(scene());
-  if (activePose && !list.some((pose) => pose.id === activePose)) selectPose(null);
   $('pose-tray-title').textContent = `Pose ideas · ${SCENE_NAMES[scene()]}`;
   $('pose-list').replaceChildren(...(list.length ? list.map((pose) => {
     const button = document.createElement('button');
@@ -474,7 +483,9 @@ function togglePoseTray(open = $('pose-tray').hidden) {
 
 function updateAutoScene(people, now) {
   const front = isFront();
-  const relevant = people.filter((person) => person.head && person.head.size > 0.03);
+  // Count people of a similar size to the main subject, so distant bystanders don't make it a group.
+  const main = mainSubject(people.filter((person) => person.head));
+  const relevant = people.filter((person) => person.head && person.head.size > 0.03 && person.head.size >= (main?.head.size || 0) * 0.45);
   let candidate;
   if (relevant.length >= 2) candidate = 'group';
   else if (relevant.length === 1) candidate = !front && relevant[0].extent === 'full' ? 'outfit' : 'portrait';
@@ -482,7 +493,7 @@ function updateAutoScene(people, now) {
   if (!relevant.length && settings.smartScenes) runClip(now);
   if (candidate === autoScene) { autoCandidate = { scene: null, since: 0 }; return; }
   if (autoCandidate.scene !== candidate) autoCandidate = { scene: candidate, since: now };
-  else if (now - autoCandidate.since > (relevant.length ? 700 : 1500)) {
+  else if (now - autoCandidate.since > (relevant.length ? 700 : profiles[autoScene]?.people ? 3000 : 1500)) {
     autoScene = candidate;
     autoCandidate = { scene: null, since: 0 };
     director.reset();
@@ -573,8 +584,12 @@ async function cameraAssist(assessment, subject, now) {
   const face = subject?.face?.box;
   if (face && capabilities.pointsOfInterest) {
     // Meter and focus on the main face. Points are in sensor coordinates (unmirrored).
+    // Only re-aim when the face has moved, to avoid the lens hunting.
     const x = crop.x + (face.x + face.w / 2) * crop.w, y = crop.y + (face.y + face.h / 2) * crop.h;
-    await applyConstraint({ pointsOfInterest: [{ x, y }] });
+    if (!lastPoi || Math.hypot(x - lastPoi.x, y - lastPoi.y) > 0.06 || now - lastPoi.at > 6000) {
+      lastPoi = { x, y, at: now };
+      await applyConstraint({ pointsOfInterest: [{ x, y }] });
+    }
   }
   const range = capabilities.exposureCompensation;
   if (range && Number.isFinite(range.min) && range.max > range.min) {
@@ -590,7 +605,9 @@ async function cameraAssist(assessment, subject, now) {
 
 // ---------- Capture ----------
 function handTrigger(people, now) {
-  if (!settings.handTrigger || countdownTimer || now - lastCapture < 3000) { handSince = 0; return; }
+  // Poses with a raised hand (hair, wave, arms up) would trigger it by accident.
+  const raisedPose = activePose && Object.entries(POSES.find((pose) => pose.id === activePose)?.limbs || {}).some(([limb, angle]) => limb.endsWith('Fore') && angle < -45 && angle > -135);
+  if (!settings.handTrigger || raisedPose || countdownTimer || now - lastCapture < 3000) { handSince = 0; return; }
   const raised = people.some((person) => person.landmarks && person.head && [15, 16].some((index) => {
     const wrist = person.landmarks[index];
     return (wrist.visibility ?? 1) > 0.6 && wrist.y < person.head.top && wrist.y > -0.05;
