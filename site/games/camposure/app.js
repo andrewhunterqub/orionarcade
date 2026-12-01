@@ -5,6 +5,7 @@ import { createSounds } from './sounds.js';
 import { straighten, straightenAngle } from './straighten.js';
 import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
 import { nextPrompt } from './prompts.js';
+import { lightScore, createLightFinder } from './lightfinder.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -64,7 +65,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
-let gallery = null;
+let gallery = null, lightFinder = null, finderView = null;
 const shotsDone = new Map(); // scene -> Set of shot ids taken this session
 let trayTimer = 0, lastChime = 0, focusLocked = false;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
@@ -503,6 +504,16 @@ function analyse(now) {
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
   }
   applyPose(assessment, subject, now, people);
+  if (lightFinder) {
+    const previous = finderView?.phase;
+    finderView = lightFinder.update(lightScore(subject?.face ? light.face : null), now);
+    if (finderView.phase !== previous) {
+      speak(finderView.text, { force: true });
+      if (finderView.phase === 'found') { vibrate([10, 40, 10]); if (settings.sounds) sounds.ready(); }
+      if (finderView.phase === 'none') toast(finderView.text, 3000);
+    }
+    if (finderView.done) { lightFinder = null; setTimeout(() => { finderView = null; }, 0); }
+  }
   const view = director.update(assessment, now);
   lastAnalysis = { people, subject, assessment, now };
   lastView = view;
@@ -661,14 +672,19 @@ function updateAutoScene(people, now) {
 
 // ---------- Rendering ----------
 const youAreSubject = () => isFront() || settings.selfDirected;
-const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', optional: () => 'Ready · optional', tip: () => 'Tip' };
+const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', optional: () => 'Ready · optional', finder: () => 'Light finder', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null });
   const cue = $('cue');
   let who, text, arrow = '';
   const readyNow = view.ready && view.score >= 80;
-  if (view.current && readyNow && view.current.weight < 12) {
+  $('cue-progress').hidden = !finderView;
+  if (finderView) {
+    who = 'finder';
+    text = finderView.text;
+    $('cue-progress').style.setProperty('--progress', `${Math.round(finderView.progress * 100)}%`);
+  } else if (view.current && readyNow && view.current.weight < 12) {
     // Good enough to shoot: present small refinements as optional.
     who = 'optional';
     text = view.current.text;
@@ -1023,6 +1039,7 @@ function renderTips() {
   const current = scene();
   const info = scenes[current];
   if (!info) return;
+  $('find-light').hidden = !profiles[current]?.people;
   $('tips-title').textContent = `${SCENE_NAMES[current]} tips`;
   $('scene-frame').textContent = info.frame;
   $('scene-tips').replaceChildren(...info.tips.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
@@ -1202,6 +1219,13 @@ function init() {
     layout();
     director.reset();
     toast('Settings reset', 1500);
+  });
+  $('find-light').addEventListener('click', () => {
+    $('tips').close();
+    if (!track) { toast('Start the camera first.'); return; }
+    lightFinder = createLightFinder();
+    finderView = null;
+    toast('Hold the phone at face height and turn slowly on the spot', 3000);
   });
   $('reset-shots').addEventListener('click', () => { shotsDone.delete(scene()); renderTips(); });
   $('score').addEventListener('click', () => { renderTips(); $('tips').showModal(); });

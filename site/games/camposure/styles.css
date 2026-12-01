@@ -233,3 +233,5 @@ dialog.coach { margin: auto; border-radius: 22px; border: 1px solid var(--line);
 .shot-list li { padding: 2px 0; }
 .shot-list li.done { color: var(--good); }
 .sheet h3 .chip { margin-left: 8px; height: 26px; font-size: 11px; vertical-align: middle; color: var(--text); }
+.primary.small { font-size: 15px; padding: 10px 20px; margin: 4px 0 0; }
+.cue-progress { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--progress, 0%), #ffffff22 var(--progress, 0%)); }
