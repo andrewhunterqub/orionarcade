@@ -164,7 +164,7 @@ namespace Gym.Sim
             rec.pt = Math.Min(trainers * 5, members / 25); rec.ptIncome = rec.pt * 30f;
             int kit = 0; foreach (var it in S.items) if (GymContent.WorkoutOf(it.id) != null) kit++;
             rec.upkeep = kit * 3f;
-            rec.profit = rec.fees + rec.ptIncome - rec.upkeep - rec.wages - rec.rent;
+            rec.profit = rec.fees + rec.ptIncome + rec.bar - rec.barCost - rec.upkeep - rec.wages - rec.rent;
             S.cash += rec.profit;
             Membership(rec);
             AddReviews(rec.reviews);

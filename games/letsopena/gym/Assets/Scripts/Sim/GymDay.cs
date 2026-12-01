@@ -265,6 +265,8 @@ namespace Gym.Sim
             var d = GymContent.Crowds[v.crowd];
             bool lockers = _s.items.Exists(i => i.id == "lockers");
             if (!lockers) { v.sat -= 15; Complain("no changing rooms"); }
+            // The smoothie bar (task Y5): a happy visitor sometimes buys one on the way out.
+            if (_s.items.Exists(i => i.id == "smoothie") && v.sat > 45 && _r.Chance(0.2 + 0.1 * Math.Min(1f, (v.sat - 45f) / 40f))) { Rec.bar += GymContent.SmoothiePrice; Rec.barCost += GymContent.SmoothieCost; }
             v.sat += (_s.cleanliness - 70f) * 0.3f;
             if (_s.cleanliness < 45) Complain("dirty kit");
             v.sat += _s.music == 2 ? 5f : _s.music == 1 ? 2f : -3f;

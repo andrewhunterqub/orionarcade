@@ -376,6 +376,8 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 **Café Wi-Fi (C4) (1 Dec, morning):** the Café tab has free Wi-Fi (£6 a day, booked with the rent): 30% more remote workers hear about you and anyone on a laptop stays 30% longer, which fills a quiet morning but holds tables at the busy times; it works with the laptop policy (no laptops 12 till 2, or a minimum spend).
 
+**Gym smoothie bar (Y5, first part) (1 Dec, morning):** from day 8 the gym can build a smoothie bar (£1,800, under Decor). Happy visitors sometimes buy one on the way out (a fifth to three in ten, £4.50 each, £1.60 to make); it shows in the books and the report. The class-rhythm mini-game half of Y5 is covered for now by the shared hands-on bar.
+
 **Wear and repairs (Y4, shared), shop offers (G4) (1 Dec, morning):** the Build tab's selected-item card shows wear and a Repair button (up to a third of the price, in proportion to the wear) in every game. The gym's kit also wears with every use, and kit past half-worn puts members off ("worn-out kit" complaints). The shop's Stock tab has a special offer: one range a quarter off, more shoppers come in for it, it's twice as likely to be on their list and they buy one more; bread sold more than twice as much on offer in a five-day test.
 
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).

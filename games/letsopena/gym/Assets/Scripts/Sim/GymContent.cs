@@ -83,6 +83,7 @@ namespace Gym.Sim
             Item("bench", "Bench and dumbbells", "bench", ItemFn.Station, 2, 1, 900, 1, 0, 0x2b2b2b, 0x8a8a8a, "Weights for one.");
             Item("studio", "Studio floor", "studio", ItemFn.Station, 3, 3, 2400, 12, 0, 0x6b4226, 0xaadc46, "Mats and mirrors for classes of twelve. Needs an instructor.", 0, true);
             Item("lockers", "Changing rooms", "toilets", ItemFn.Toilet, 2, 2, 1500, 0, 0, 0x3a3a3a, 0xf2f2f2, "Showers and lockers. Nobody stays a member without them.");
+            Item("smoothie", "Smoothie bar", "frontdesk", ItemFn.Decor, 3, 1, 1800, 0, 1, 0x8a5a33, 0xaadc46, "Post-workout smoothies and protein shakes: about a fifth of visitors buy one (£4.50 each, £1.60 to make).", 7);
             Item("water", "Water fountain", "dogbed", ItemFn.Decor, 1, 1, 120, 0, 1, 0x8a8a8a, 0x46a0e6, "Free water: small thing, big difference.");
             Item("plant", "Potted plant", "plant", ItemFn.Decor, 1, 1, 90, 0, 1, 0x6b4226, 0x3a7a3a, "A bit of green.");
             Item("speaker", "Speaker", "speaker", ItemFn.Speaker, 1, 1, 250, 0, 1, 0x222222, 0x444444, "Music to lift to.");
@@ -97,6 +98,8 @@ namespace Gym.Sim
         }
 
         public static Workout? WorkoutOf(string itemId) => itemId switch { "treadmill" or "bike" or "rower" => Workout.Cardio, "rack" or "bench" => Workout.Weights, "studio" => Workout.Class, _ => (Workout?)null };
+
+        public const float SmoothiePrice = 4.5f, SmoothieCost = 1.6f;
 
         static void Item(string id, string name, string model, ItemFn fn, int w, int h, int cost, int capacity, int comfort, uint c1, uint c2, string blurb, int unlockDay = 0, bool walkable = false, bool glow = false) =>
             Catalog.AddItem(new ItemDef { Id = id, Name = name, Model = model, Fn = fn, W = w, H = h, Cost = cost, Capacity = capacity, Comfort = comfort, Color = c1, Color2 = c2, Blurb = blurb, UnlockRep = unlockDay, Walkable = walkable, Glow = glow, Vibe = new float[Axis.Count], Themes = new string[0] });

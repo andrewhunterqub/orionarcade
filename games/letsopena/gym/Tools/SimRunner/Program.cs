@@ -76,6 +76,17 @@ static class Program
         T("January brings joiners", () => { var g = Play(60, 6, false); return g.S.GetFlag("ny_peak") > 20 ? null : $"New Year peak {g.S.GetFlag("ny_peak")}"; });
         T("a year without going bust", () => { var g = Play(112, 11, false); return g.S.cash < 0 ? $"cash £{g.S.cash:0}" : null; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 25; sd++) Play(14, sd, false); return null; });
+        T("a smoothie bar sells smoothies", () =>
+        {
+            var g = GymGame.NewCareer(5);
+            g.S.day = 7; g.S.cash = 50000;
+            bool placed = false;
+            for (int x = 1; x < g.S.gridW - 3 && !placed; x++) for (int y = 1; y < g.S.gridH - 1 && !placed; y++) if (g.Place("smoothie", x, y, 0) == null) placed = true;
+            if (!placed) return "nowhere to put it";
+            g.Open(); int k = 0; while (!g.Tick(0.5f)) if (++k > 40000) return "never ended";
+            var r = g.LastDay;
+            return r.bar > 0 && r.bar > r.barCost ? null : $"takings {r.bar}, cost {r.barCost}";
+        });
         return Harness.Summary();
     }
 }

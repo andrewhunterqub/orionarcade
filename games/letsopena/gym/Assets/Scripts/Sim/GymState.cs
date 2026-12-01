@@ -9,7 +9,7 @@ namespace Gym.Sim
     {
         public int day;
         public int visits, waited, gaveUp, classes, classPlaces, joined, left, pt;
-        public float fees, ptIncome, upkeep, wages, rent, profit, satisfaction;
+        public float fees, ptIncome, bar, barCost, upkeep, wages, rent, profit, satisfaction;
         public int members;
         public string weather;
         public List<string> moments = new List<string>();

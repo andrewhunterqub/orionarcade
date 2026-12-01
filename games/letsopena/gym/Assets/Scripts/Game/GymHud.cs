@@ -140,7 +140,7 @@ namespace Gym.Game
             {
                 var card = El("card");
                 card.Add(Row(Lbl($"{GymContent.DayNames[r.day % 7]}, day {r.day + 1}", "card-title"), Spacer(), Lbl((r.profit >= 0 ? "+" : "") + Money(r.profit), r.profit >= 0 ? "good-text" : "bad-text")));
-                card.Add(Lbl($"{r.members} members (+{r.joined} -{r.left}), {r.visits} visits, {r.gaveUp} gave up waiting  -  fees {Money(r.fees)}, PT {Money(r.ptIncome)}, kit {Money(r.upkeep)}, wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
+                card.Add(Lbl($"{r.members} members (+{r.joined} -{r.left}), {r.visits} visits, {r.gaveUp} gave up waiting  -  fees {Money(r.fees)}, PT {Money(r.ptIncome)}" + (r.bar > 0 ? $", smoothies {Money(r.bar - r.barCost)}" : "") + $", kit {Money(r.upkeep)}, wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
                 Add(card);
             }
         }
@@ -187,7 +187,7 @@ namespace Gym.Game
             K((r.profit >= 0 ? "+" : "") + Money(r.profit), "profit", r.profit >= 0 ? "good-text" : "bad-text");
             K($"{r.satisfaction:0}%", "happiness");
             m.Add(kpis);
-            m.Add(Lbl($"Fees {Money(r.fees)} + personal training {Money(r.ptIncome)} - kit {Money(r.upkeep)} - wages {Money(r.wages)} - rent {Money(r.rent)}", "card-sub"));
+            m.Add(Lbl($"Fees {Money(r.fees)} + personal training {Money(r.ptIncome)}" + (r.bar > 0 ? $" + smoothies {Money(r.bar - r.barCost)}" : "") + $" - kit {Money(r.upkeep)} - wages {Money(r.wages)} - rent {Money(r.rent)}", "card-sub"));
             if (r.busiest != null) m.Add(Lbl("Busiest: " + r.busiest + ".", "body"));
             if (r.classes > 0) m.Add(Lbl($"{r.classes} classes, {r.classPlaces} places taken.", "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
