@@ -1,6 +1,7 @@
 import { scenes, analyseLight, quantize } from './coaching.js';
 import { blurBackground } from './bokeh.js';
 import { findHorizon } from './horizon.js';
+import { createSounds } from './sounds.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol } from './director.js';
@@ -20,7 +21,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -43,7 +44,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
-let trayTimer = 0;
+let trayTimer = 0, lastChime = 0;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
@@ -51,6 +52,7 @@ let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectE
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
 const sensors = createSensors();
+const sounds = createSounds();
 const store = createPhotoStore();
 const lightCanvas = document.createElement('canvas');
 lightCanvas.width = 64; lightCanvas.height = 64;
@@ -654,6 +656,7 @@ function render(view, people, assessment, currentScene, now) {
   const ready = view.ready && view.score >= 80;
   if (ready && !lastReady && now - lastSpoken.at > 1500) {
     lastSpoken = { id: 'ready', at: now };
+    if (settings.sounds && !settings.voice && profile?.people && now - lastChime > 8000) { lastChime = now; sounds.ready(); }
     speak(profile?.people ? 'Looks great. Hold it.' : 'Looks good.');
     vibrate([10, 40, 10]);
   }
@@ -769,6 +772,7 @@ function startCountdown(seconds) {
     element.textContent = remaining;
     element.hidden = false;
     if (remaining <= 3) { speak(String(remaining), { force: true }); vibrate(8); }
+    if (settings.sounds && !settings.voice) sounds.tick();
     remaining--;
     countdownTimer = setTimeout(step, 1000);
   };
@@ -838,6 +842,7 @@ async function capture(reason = 'manual') {
       flash.classList.add('on');
     }
     vibrate(30);
+    if (settings.sounds) sounds.shutter();
     // Best of burst: keep only the best frame so far to limit memory on phones.
     const frames = settings.burst ? 4 : 1;
     let best = null, kept = 0;
@@ -1060,6 +1065,7 @@ function setupInstall() {
 
 async function start() {
   enterFullscreen();
+  sounds.unlock();
   $('start').disabled = true;
   $('start-status').textContent = 'Starting the camera…';
   sensors.start();
@@ -1172,6 +1178,7 @@ function init() {
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
+  bindToggle('sounds', 'sounds', (on) => { if (on) { sounds.unlock(); sounds.ready(); } });
   bindToggle('smile-shutter', 'smileShutter', (on) => toast(on ? 'Smile shutter on: the photo is taken when everyone smiles' : 'Smile shutter off', 2000));
   bindToggle('screen-flash', 'screenFlash');
   bindToggle('fullscreen-start', 'fullscreenStart', (on) => { if (on) enterFullscreen(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });

@@ -65,6 +65,34 @@ export const POSES = [
     weights: { leftUpper: 0.8, leftFore: 1.4, rightUpper: 0.3, rightFore: 0.3 },
     hints: { leftArm: 'Raise one hand to shoulder height for a wave', rightArm: 'Relax the other arm' },
   },
+  {
+    id: 'hips', name: 'Hands on hips', scenes: ['portrait', 'outfit'], mirror: false,
+    steps: ['Both hands on the hips, elbows out', 'Feet hip-width apart, weight even', 'Chin forward and slightly down'],
+    limbs: { leftUpper: 50, leftFore: 140, rightUpper: 130, rightFore: 40, ...standing },
+    weights: { leftUpper: 1, leftFore: 1.2, rightUpper: 1, rightFore: 1.2 },
+    hints: { leftArm: 'Both hands on the hips, elbows out', rightArm: 'Both hands on the hips, elbows out' },
+  },
+  {
+    id: 'open', name: 'Arms wide', scenes: ['outfit', 'portrait', 'group'], mirror: false,
+    steps: ['Open both arms out wide at shoulder height', 'Chest up, look up and out', 'Great with a big view behind'],
+    limbs: { leftUpper: -10, leftFore: -20, rightUpper: 190, rightFore: 200, ...standing },
+    weights: { leftUpper: 1, leftFore: 1, rightUpper: 1, rightFore: 1 },
+    hints: { leftArm: 'Open both arms out wide', rightArm: 'Open both arms out wide' },
+  },
+  {
+    id: 'peace', name: 'Peace sign', scenes: ['selfie', 'groupSelfie', 'portrait', 'group'], mirror: true,
+    steps: ['Raise one hand beside the face', 'Peace sign, palm to the camera', 'Keep the hand clear of the face'],
+    limbs: { ...relaxed, leftUpper: 75, leftFore: -80 },
+    weights: { leftUpper: 0.6, leftFore: 1.6, rightUpper: 0.2, rightFore: 0.2 },
+    hints: { leftArm: 'Raise one hand beside the face for a peace sign', rightArm: 'Relax the other arm' },
+  },
+  {
+    id: 'jump', name: 'Jump', scenes: ['group', 'outfit'], mirror: false,
+    steps: ['Count down together: 3, 2, 1', 'Everyone jumps with knees bent and arms up', 'Use the self-timer or Best of burst'],
+    limbs: { leftUpper: -50, leftFore: -70, rightUpper: -130, rightFore: -110, leftThigh: 60, leftShin: 120, rightThigh: 120, rightShin: 60 },
+    weights: { leftUpper: 0.8, leftFore: 0.6, rightUpper: 0.8, rightFore: 0.6, leftThigh: 0.6, leftShin: 0.6, rightThigh: 0.6, rightShin: 0.6 },
+    hints: { leftArm: 'Arms up as you jump!', rightArm: 'Arms up as you jump!', leftLeg: 'Bend the knees in the air', rightLeg: 'Bend the knees in the air' },
+  },
 ];
 
 const LIMBS = {
