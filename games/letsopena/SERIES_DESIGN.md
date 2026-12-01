@@ -234,7 +234,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | R2 | Bookings diary: walk-ins and bookings, no-shows, deposits, table turns | L | R1 |
 | R3 🟡 | Table service: hosts, waiters, course timing between kitchen and floor; generalise LOAB's `Dining` into the engine | L | R1 |
 | R4 | Menu engineering on the money screen (which dishes make money vs which are popular) | S | R3 |
-| R5 | Running-the-pass mini-game; crises (critic, allergy, no-shows, extractor fan) | M | R3 |
+| R5 🟡 | Running-the-pass mini-game; crises (critic, allergy, no-shows, extractor fan) | M | R3 |
 | R6 | Career with a fictional food guide and stars, scenarios, daily challenge, trophies, awards | M | R2–R5 |
 | R7 | Models (about 40), table settings, kitchen line, sound | L | R1 |
 | R8 | Balance, soaks, QA, thumbnail, list in the arcade | M | R6, R7 |
@@ -247,7 +247,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | B2 | **Engine:** a production chain (ingredients → process with stages and capacity → stock that goes off) as a shared system | L | B1 |
 | B3 🟡 | The two-part day: production planning (03:00) then the shop (07:00); markdowns and waste | M | B2, E9 |
 | B4 🟡 | Business orders: wholesale to fictional cafés and restaurants nearby, celebration cakes with deadlines | M | B3 |
-| B5 | Loaf-shaping or cake-decorating mini-game; crises (oven fails, short flour order, power cut) | M | B3 |
+| B5 🟡 | Loaf-shaping or cake-decorating mini-game; crises (oven fails, short flour order, power cut) | M | B3 |
 | B6 | Career, scenarios, daily challenge, trophies, awards | M | B3–B5 |
 | B7 | Models (about 30: ovens, proving cabinets, racks, display), flour-dust decals, sound | L | B1 |
 | B8 | Balance, soaks, QA, thumbnail, list in the arcade | M | B6, B7 |
@@ -260,7 +260,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | G2 🟡 | **Engine:** stock control (orders, delivery times, shelf space, fresh goods going off), reusing B2's perishable stock | M | G1 |
 | G3 🟡 | Self-service visit flow: shopping lists, browsing paths, items not found and the lost sale, till queues | L | G1, E8 |
 | G4 | Pricing and offers, local lines, seasonal ranges | M | G2 |
-| G5 | Till-scanning mini-game; shoplifting (generalises the door check); crises (fridge breaks, recall, panic buying) | M | G3 |
+| G5 🟡 | Till-scanning mini-game; shoplifting (generalises the door check); crises (fridge breaks, recall, panic buying) | M | G3 |
 | G6 | Career, scenarios, daily challenge, trophies, awards | M | G2–G5 |
 | G7 | Models (about 35), product packaging generated in code, sound | L | G1 |
 | G8 | Balance, soaks, QA, thumbnail, list in the arcade | M | G6, G7 |
@@ -272,7 +272,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Y1 🟡 | Pack set-up, membership plans, roles, segments, items (cardio, weights, studio, changing rooms) | M | G8 |
 | Y2 🟡 | Members kept and lost: monthly income, progress, crowding at peak times; the January joiners | L | Y1, E10 |
 | Y3 🟡 | Classes and timetable: instructors, studio slots; personal trainer income | M | Y1 |
-| Y4 | Equipment wear and injury risk (generalises wear); crises (injury, showers, heatwave, rival budget gym) | M | Y2 |
+| Y4 🟡 | Equipment wear and injury risk (generalises wear); crises (injury, showers, heatwave, rival budget gym) | M | Y2 |
 | Y5 | Class-rhythm or spotting mini-game; smoothie bar (reuses café products) | M | Y3 |
 | Y6 | Career (up to a leisure centre with pool and courts), scenarios, daily challenge, trophies, awards | M | Y2–Y5 |
 | Y7 | Models (about 40), animations of people using the equipment, gym sound | L | Y1 |
@@ -288,7 +288,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | H4 🟡 | Bookings calendar: advance bookings, cancellations, overbooking, rate setting, occupancy and revenue per room | L | H3 |
 | H5 🟡 | Housekeeping turnover and room condition (wear and decals on rooms) | M | H3 |
 | H6 | Reuse: café breakfast, bar, restaurant and function room / weddings, as optional extensions | M | H3, C9, R8 |
-| H7 | Front-desk mini-game; crises (overbooking, lift, burst pipe, noise, famous guest) | M | H3 |
+| H7 🟡 | Front-desk mini-game; crises (overbooking, lift, burst pipe, noise, famous guest) | M | H3 |
 | H8 | Career (B&B → boutique → landmark), scenarios, daily challenge, trophies, awards | M | H4–H7 |
 | H9 | Models (about 45: rooms, lobby, lift), sound | L | H1 |
 | H10 | Balance, soaks, QA, thumbnail, list in the arcade | M | H8, H9 |
@@ -335,6 +335,10 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | HUD tabs and screens | 56% | `HudShell`: `BuildPanel`, `StaffPanel`, `Kpi`, `Reviews`, `TitleScreen`, `NewGameModal` | its own tabs (menu, money …), intro, help, report figures |
 | Names, days, seasons | 100% identical | `Sim/Names` | nothing |
 | Test runners | 44% | `Tools~/SimHarness` (`Harness.T`, `RunDay`, six `[series]` checks every game runs) | its own tests and scripted player |
+
+| Morning events (crises) | new | `Sim/Events` + `PremisesGame` (roll, save, choose, shared effects, today's demand), `HudShell.ShowEvent`, runner asks before opening | five events in its own `<Game>Events.cs` |
+
+**Morning events (1 Dec, early hours):** the crises in C6, R5, B5, G5, Y4 and H7 are one shared system. Some mornings (about one in three allowed mornings, with at least three days between them, never before day 3) something happens and you choose: the café's espresso machine plays up, a critic books the restaurant, the bakery's oven won't heat, the shop's fridge dies, a budget gym opens nearby, a pipe bursts in the hotel. Choices cost money, change today's demand, nudge the star rating, staff morale, word of mouth or item wear. Every game has five. The mini-games in those tasks are still to do. `qa=event` in the URL shows the first event on day one for QA.
 
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
