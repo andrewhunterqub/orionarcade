@@ -624,7 +624,7 @@ function maybeSuggestPose(assessment, subject, now) {
   if (!framed) { framedSince = 0; return; }
   if (!framedSince) { framedSince = now; return; }
   if (now - framedSince < 1500) return;
-  const pose = suggestPose(currentScene, subject.landmarks, frameAspect, { exclude: usedSuggestions });
+  const pose = suggestPose(currentScene, subject.landmarks, frameAspect, { exclude: usedSuggestions, issues: assessment.issues.map((issue) => issue.id) });
   if (!pose) return;
   suggestedPose = pose.id;
   activePose = pose.id;

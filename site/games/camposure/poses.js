@@ -10,42 +10,42 @@ const standing = { leftThigh: 88, leftShin: 90, rightThigh: 92, rightShin: 90 };
 
 export const POSES = [
   {
-    id: 'hip', flattering: 0.95, name: 'Hand on hip', scenes: ['portrait', 'outfit'], mirror: true,
+    id: 'hip', fixes: ['arms'], flattering: 0.95, name: 'Hand on hip', scenes: ['portrait', 'outfit'], mirror: true,
     steps: ['Turn the body slightly to one side', 'Put one hand on the hip, elbow out', 'Let the other arm hang loose'],
     limbs: { ...relaxed, leftUpper: 55, leftFore: 150, ...standing },
     weights: { leftUpper: 1, leftFore: 1.4, rightUpper: 0.6, rightFore: 0.4 },
     hints: { leftArm: 'Put the hand on the hip, elbow pointing out', rightArm: 'Let the other arm relax down by the side' },
   },
   {
-    id: 'pockets', flattering: 0.8, name: 'Hands in pockets', scenes: ['portrait', 'outfit'], mirror: false,
+    id: 'pockets', fixes: ['arms'], flattering: 0.8, name: 'Hands in pockets', scenes: ['portrait', 'outfit'], mirror: false,
     steps: ['Slide both hands into the front pockets', 'Relax the shoulders down', 'Shift weight onto one leg'],
     limbs: { leftUpper: 72, leftFore: 115, rightUpper: 108, rightFore: 65, ...standing },
     weights: { leftUpper: 0.6, leftFore: 1, rightUpper: 0.6, rightFore: 1 },
     hints: { leftArm: 'Both hands into the pockets, elbows slightly out', rightArm: 'Both hands into the pockets, elbows slightly out' },
   },
   {
-    id: 'crossed', flattering: 0.55, name: 'Arms crossed', scenes: ['portrait'], mirror: false,
+    id: 'crossed', fixes: ['arms'], flattering: 0.55, name: 'Arms crossed', scenes: ['portrait'], mirror: false,
     steps: ['Fold the arms loosely at chest height', 'Keep the shoulders relaxed', 'Chin slightly forward and down'],
     limbs: { leftUpper: 82, leftFore: 190, rightUpper: 98, rightFore: -10 },
     weights: { leftUpper: 0.5, leftFore: 1.2, rightUpper: 0.5, rightFore: 1.2 },
     hints: { leftArm: 'Fold the arms loosely across the chest', rightArm: 'Fold the arms loosely across the chest' },
   },
   {
-    id: 'chin', flattering: 0.75, name: 'Hand to chin', scenes: ['portrait', 'selfie'], mirror: true,
+    id: 'chin', fixes: ['arms'], flattering: 0.75, name: 'Hand to chin', scenes: ['portrait', 'selfie'], mirror: true,
     steps: ['Bring one hand up, resting lightly near the chin or jaw', 'Keep the touch light: no pressing on the face', 'Other arm relaxed or across the body'],
     limbs: { ...relaxed, leftUpper: 105, leftFore: -105 },
     weights: { leftUpper: 0.8, leftFore: 1.6, rightUpper: 0.3, rightFore: 0.3 },
     hints: { leftArm: 'Bring one hand up lightly to the chin', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'hair', raisesHand: true, flattering: 0.7, name: 'Hand in hair', scenes: ['portrait', 'outfit', 'selfie'], mirror: true,
+    id: 'hair', fixes: ['arms'], raisesHand: true, flattering: 0.7, name: 'Hand in hair', scenes: ['portrait', 'outfit', 'selfie'], mirror: true,
     steps: ['Raise one hand and run it gently through the hair', 'Elbow up and out to the side', 'Look slightly away from the camera, then back'],
     limbs: { ...relaxed, leftUpper: -40, leftFore: -150, ...standing },
     weights: { leftUpper: 1.2, leftFore: 1.2, rightUpper: 0.3, rightFore: 0.3 },
     hints: { leftArm: 'Raise one hand to the hair, elbow up and out', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'step', flattering: 0.95, name: 'Step forward', scenes: ['outfit'], mirror: true,
+    id: 'step', fixes: ['weight', 'arms'], flattering: 0.95, name: 'Step forward', scenes: ['outfit'], mirror: true,
     steps: ['Weight on the back leg', 'Front foot forward, knee softly bent', 'Arms loose, or one hand on the hip'],
     limbs: { ...relaxed, leftThigh: 78, leftShin: 100, rightThigh: 95, rightShin: 92 },
     weights: { leftThigh: 1, leftShin: 1.4, rightThigh: 0.6, rightShin: 0.6, leftUpper: 0.2, rightUpper: 0.2 },
@@ -66,7 +66,7 @@ export const POSES = [
     hints: { leftArm: 'Raise one hand to shoulder height for a wave', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'hips', flattering: 0.8, name: 'Hands on hips', scenes: ['portrait', 'outfit'], mirror: false,
+    id: 'hips', fixes: ['arms'], flattering: 0.8, name: 'Hands on hips', scenes: ['portrait', 'outfit'], mirror: false,
     steps: ['Both hands on the hips, elbows out', 'Feet hip-width apart, weight even', 'Chin forward and slightly down'],
     limbs: { leftUpper: 50, leftFore: 140, rightUpper: 130, rightFore: 40, ...standing },
     weights: { leftUpper: 1, leftFore: 1.2, rightUpper: 1, rightFore: 1.2 },
@@ -216,13 +216,15 @@ export function posesFor(scene) {
  * The pose to suggest next: the most flattering idea for the scene, weighted towards what is easy to reach
  * from how the subject is standing now. `exclude` skips ideas already suggested this session.
  */
-export function suggestPose(scene, landmarks, aspect, { exclude = [] } = {}) {
+export function suggestPose(scene, landmarks, aspect, { exclude = [], issues = [] } = {}) {
   const candidates = posesFor(scene).filter((pose) => !exclude.includes(pose.id));
   if (!candidates.length) return null;
   let best = null, bestScore = -1;
   for (const pose of candidates) {
     const closeness = landmarks ? matchPose(pose, landmarks, aspect).score / 100 : 0.5;
-    const score = (pose.flattering ?? 0.6) * 0.65 + closeness * 0.35;
+    // Poses that fix what is wrong right now (arms pressed in, weight on both legs) get a boost.
+    const fixesNow = (pose.fixes || []).some((id) => issues.includes(id)) ? 0.12 : 0;
+    const score = (pose.flattering ?? 0.6) * 0.65 + closeness * 0.35 + fixesNow;
     if (score > bestScore) { best = pose; bestScore = score; }
   }
   return best;
