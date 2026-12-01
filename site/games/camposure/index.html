@@ -99,7 +99,11 @@
       <div class="sheet-head"><h2 id="gallery-title">Photos</h2><button class="icon close" data-close aria-label="Close">✕</button></div>
       <p class="fine">Photos stay on this device until you save or share them. <span id="gallery-storage"></span></p>
       <div class="viewer" id="viewer" hidden>
-        <img id="viewer-image" alt="Selected photo">
+        <div class="viewer-stage">
+          <img id="viewer-image" alt="Selected photo">
+          <button class="icon nav prev" id="prev-photo" aria-label="Previous photo">‹</button>
+          <button class="icon nav next" id="next-photo" aria-label="Next photo">›</button>
+        </div>
         <p class="viewer-notes" id="viewer-notes"></p>
         <div class="viewer-actions">
           <a class="button primary" id="save-photo" download>Save</a>
@@ -109,6 +113,10 @@
         </div>
       </div>
       <div class="photos" id="photos"></div>
+      <div class="viewer-actions" id="all-actions">
+        <button id="share-all" hidden>Share all</button>
+        <button id="delete-all">Delete all</button>
+      </div>
     </dialog>
 
     <dialog class="sheet" id="settings" aria-labelledby="settings-title">

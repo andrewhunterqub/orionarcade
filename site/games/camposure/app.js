@@ -41,6 +41,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
+let trayTimer = 0;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
@@ -544,6 +545,12 @@ function selectPose(id) {
   renderPoseTray();
   const pose = POSES.find((item) => item.id === id);
   if (pose) speak(`${pose.name}. ${pose.steps.join('. ')}.`, { force: true });
+  // On short screens the tray hides too much of the picture: show the steps briefly, then close it.
+  if (pose && innerHeight < 760 && innerHeight > innerWidth) {
+    toast(pose.steps.join(' · '), 3500);
+    clearTimeout(trayTimer);
+    trayTimer = setTimeout(() => { if (activePose === pose.id) togglePoseTray(false); }, 1600);
+  }
   if (!pose) $('pose-badge').hidden = true;
 }
 function togglePoseTray(open = $('pose-tray').hidden) {
@@ -810,6 +817,12 @@ async function capture(reason = 'manual') {
 
 // ---------- Gallery ----------
 let viewing = null;
+function showGrid() {
+  viewing = null;
+  $('viewer').hidden = true;
+  $('photos').hidden = false;
+  $('all-actions').hidden = false;
+}
 function renderGallery() {
   const photos = store.photos;
   const latest = photos[0];
@@ -835,12 +848,26 @@ function renderGallery() {
     return button;
   }));
   $('gallery-storage').textContent = settings.keepPhotos ? 'They are also kept in this browser’s storage.' : 'Unsaved photos are lost when you close the page.';
-  if (viewing && !photos.includes(viewing)) { viewing = null; $('viewer').hidden = true; $('photos').hidden = false; }
+  if (viewing && !photos.includes(viewing)) showGrid();
+  const files = photos.map((photo) => new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' }));
+  $('share-all').hidden = photos.length < 2 || !(navigator.canShare?.({ files }));
+  if (!photos.length && $('gallery').open) $('gallery').close();
+}
+function stepPhoto(delta) {
+  const photos = store.photos;
+  const index = photos.indexOf(viewing);
+  if (index < 0) return;
+  const next = photos[index + delta];
+  if (next) openPhoto(next);
 }
 function openPhoto(photo) {
   viewing = photo;
   $('viewer').hidden = false;
   $('photos').hidden = true;
+  $('all-actions').hidden = true;
+  const index = store.photos.indexOf(photo);
+  $('prev-photo').hidden = index <= 0;
+  $('next-photo').hidden = index >= store.photos.length - 1;
   $('viewer-image').src = photo.url;
   $('save-photo').href = photo.url;
   $('save-photo').download = fileName(photo.time);
@@ -967,15 +994,43 @@ function init() {
     await startCamera();
   });
   $('camera-select').addEventListener('change', () => startCamera($('camera-select').value));
-  $('open-gallery').addEventListener('click', () => { viewing = null; $('viewer').hidden = true; $('photos').hidden = false; $('gallery').showModal(); });
+  $('open-gallery').addEventListener('click', () => { showGrid(); $('gallery').showModal(); });
+  $('prev-photo').addEventListener('click', () => stepPhoto(-1));
+  $('next-photo').addEventListener('click', () => stepPhoto(1));
+  let swipeX = null;
+  $('viewer-image').addEventListener('pointerdown', (event) => { swipeX = event.clientX; });
+  $('viewer-image').addEventListener('pointerup', (event) => {
+    if (swipeX === null) return;
+    const dx = event.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 50) stepPhoto(dx < 0 ? 1 : -1);
+  });
+  $('gallery').addEventListener('keydown', (event) => {
+    if (!viewing) return;
+    if (event.key === 'ArrowRight') stepPhoto(1);
+    if (event.key === 'ArrowLeft') stepPhoto(-1);
+  });
+  $('share-all').addEventListener('click', async () => {
+    try { await navigator.share({ files: store.photos.map((photo) => new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' })) }); } catch { /* cancelled */ }
+  });
+  $('delete-all').addEventListener('click', async () => {
+    if (!confirm(`Delete all ${store.photos.length} photos from this app? Saved copies elsewhere are not affected.`)) return;
+    for (const photo of [...store.photos]) await store.remove(photo.id);
+  });
   $('open-settings').addEventListener('click', () => $('settings').showModal());
   $('cue').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
   for (const id of ['open-about', 'open-about-welcome']) $(id).addEventListener('click', () => { $('settings').close(); $('about').showModal(); });
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('click', (event) => { if (event.target === dialog || event.target.closest('[data-close]')) dialog.close(); });
   }
-  $('back-to-grid').addEventListener('click', () => { viewing = null; $('viewer').hidden = true; $('photos').hidden = false; });
-  $('delete-photo').addEventListener('click', () => { if (viewing) store.remove(viewing.id); });
+  $('back-to-grid').addEventListener('click', showGrid);
+  $('delete-photo').addEventListener('click', async () => {
+    if (!viewing) return;
+    const photos = store.photos, index = photos.indexOf(viewing);
+    const next = photos[index + 1] || photos[index - 1];
+    await store.remove(viewing.id);
+    if (next) openPhoto(next); else showGrid();
+  });
   $('share-photo').addEventListener('click', async () => {
     if (!viewing) return;
     try { await navigator.share({ files: [new File([viewing.blob], fileName(viewing.time), { type: 'image/jpeg' })] }); } catch { /* cancelled */ }
