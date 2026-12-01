@@ -23,6 +23,10 @@ import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
 export const VERSION = '2.2.0';
+// Recent warnings, for the diagnostics panel.
+const recentErrors = [];
+const warn = console.warn.bind(console);
+console.warn = (...args) => { recentErrors.push(`${new Date().toLocaleTimeString()} ${args.map(String).join(' ').slice(0, 160)}`); recentErrors.splice(0, recentErrors.length - 5); warn(...args); };
 const $ = (id) => document.getElementById(id);
 const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('frame');
 
@@ -78,7 +82,7 @@ let trayTimer = 0, lastChime = 0, focusLocked = false, handsDown = true;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
-let workerBusy = false, lastPeopleAt = 0;
+let workerBusy = false, lastPeopleAt = 0, analysedFrames = 0;
 // Battery: track at ~15 fps while people are in view, ~5 fps after 5 s without anyone.
 const trackingGap = (now) => (now - lastPeopleAt > 5000 ? 200 : 66);
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
@@ -541,6 +545,7 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   // Ignore people almost entirely outside the frame (possible with a cropped photo shape).
   people = people.filter((person) => person.center.x > -0.05 && person.center.x < 1.05);
   measureLight(now);
+  analysedFrames++;
   if (people.length) lastPeopleAt = now;
   const subject = mainSubject(people);
   const faceBox = subject?.face?.box || (subject?.head ? { x: subject.head.x - subject.head.size / 3, y: subject.head.top, w: subject.head.size * 0.66, h: subject.head.size } : null);
@@ -785,6 +790,31 @@ function updateAutoScene(people, now) {
 function isOverhead() {
   return !isFront() && sensors.state.flat && sensors.state.pitch < -60;
 }
+
+// ---------- Diagnostics ----------
+let diagnosticsFrames = 0, diagnosticsAt = 0;
+function renderDiagnostics() {
+  if (!$('settings').open || !$('diagnostics').open) return;
+  const now = performance.now();
+  const fps = diagnosticsAt ? ((analysedFrames - diagnosticsFrames) * 1000) / (now - diagnosticsAt) : 0;
+  diagnosticsFrames = analysedFrames;
+  diagnosticsAt = now;
+  const s = track?.getSettings?.() || {};
+  const lines = [
+    `Camposure ${VERSION}`,
+    `Tracking: ${vision ? `${vision.worker ? 'background worker' : 'main thread'}, ${vision.delegate}` : visionLoading ? 'loading…' : visionFailed ? 'failed (light and level only)' : 'not loaded'}`,
+    `Analysis: ${fps.toFixed(1)} frames/s, about ${Math.round(detectCost)} ms per frame`,
+    `People: ${lastAnalysis?.people?.length ?? 0} · scene ${scene()} (${settings.mode})`,
+    `Pet/food detector: ${objectModel ? (objectModel.worker ? 'worker' : 'main thread') : objectLoading ? 'loading…' : 'off'}`,
+    `Camera: ${track ? `${track.label || 'camera'} ${s.width || video.videoWidth}×${s.height || video.videoHeight} @${Math.round(s.frameRate || 0)} fps, ${currentFacing}` : 'off'}`,
+    `Zoom: ${zoomRange() ? `${(s.zoom ?? 1).toFixed(1)}× (${capabilities.zoom.min}–${capabilities.zoom.max})` : 'not available'} · torch ${capabilities.torch ? 'yes' : 'no'}`,
+    `Sensors: ${sensors.state.known ? `roll ${sensors.state.roll.toFixed(1)}°, pitch ${sensors.state.pitch.toFixed(1)}°` : sensors.state.flat ? `flat (pitch ${sensors.state.pitch.toFixed(0)}°)` : 'no readings'}`,
+    `Screen: ${innerWidth}×${innerHeight} @${devicePixelRatio}x · ${isInstalled() ? 'installed app' : 'browser'}${document.fullscreenElement ? ', full screen' : ''}`,
+    `Recent warnings:${recentErrors.length ? `\n  ${recentErrors.join('\n  ')}` : ' none'}`,
+  ];
+  $('diagnostics-text').textContent = lines.join('\n');
+}
+setInterval(renderDiagnostics, 1000);
 
 // ---------- Movement arrows ----------
 function headCueFor(view, subject) {
