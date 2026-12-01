@@ -4,6 +4,7 @@ import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
 import { straighten, straightenAngle } from './straighten.js';
 import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
+import { nextPrompt } from './prompts.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -1191,6 +1192,13 @@ function init() {
   gallery = createGallery({ store, settings, toast, sceneNames: SCENE_NAMES });
   if (settings.keepPhotos) store.load();
 
+  let lastPrompt = null;
+  $('show-prompt').addEventListener('click', () => {
+    lastPrompt = nextPrompt(scene(), lastPrompt);
+    const self = youAreSubject();
+    toast(`${self ? 'Try' : 'Say'}: “${lastPrompt}”`, 6000);
+    speak(lastPrompt, { force: true });
+  });
   $('toggle-poses').addEventListener('click', () => togglePoseTray());
   $('close-poses').addEventListener('click', () => togglePoseTray(false));
   $('toggle-blur').addEventListener('click', () => {
@@ -1314,7 +1322,7 @@ function init() {
     if (document.querySelector('dialog[open]') || app.dataset.state === 'idle') return;
     if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); $('shutter').click(); }
     // Single-letter shortcuts for keyboards: Poses, Timer, Auto, Voice, Guides, Help (tips).
-    const shortcut = { p: 'toggle-poses', t: 'toggle-timer', a: 'toggle-auto', v: 'toggle-voice', g: 'toggle-guides', h: 'cue' }[event.key.toLowerCase()];
+    const shortcut = { s: 'show-prompt', p: 'toggle-poses', t: 'toggle-timer', a: 'toggle-auto', v: 'toggle-voice', g: 'toggle-guides', h: 'cue' }[event.key.toLowerCase()];
     if (shortcut && !event.metaKey && !event.ctrlKey && !event.altKey) $(shortcut).click();
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       const index = MODES.findIndex((mode) => mode.id === settings.mode) + (event.key === 'ArrowRight' ? 1 : -1);
