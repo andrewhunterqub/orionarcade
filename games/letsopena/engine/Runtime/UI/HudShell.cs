@@ -95,6 +95,7 @@ namespace Orion.LetsOpenA.UI
                 var url = "https://arcade.oriondesign.xyz/play.html?game=" + slug;
                 row.Add(Btn(name, () => Application.OpenURL(url), "btn-small"));
             }
+            row.Add(Btn("All of them", () => Application.OpenURL("https://arcade.oriondesign.xyz/?tag=lets-open-a"), "btn-small"));
             box.Add(row);
             return box;
         }

@@ -9,7 +9,8 @@ const tagBar = document.getElementById("tags");
 document.getElementById("year").textContent = new Date().getFullYear();
 
 let games = [];
-let activeTag = null;
+// ?tag=lets-open-a opens the library already filtered (e.g. from a game's "more in the series" link).
+let activeTag = new URLSearchParams(location.search).get("tag") || null;
 
 function el(tag, props = {}, children = []) {
   const node = Object.assign(document.createElement(tag), props);
@@ -36,9 +37,13 @@ function thumbnail(game) {
   return img;
 }
 
+// Friendly names for tags (the tag itself stays the id in games.json and in ?tag= links).
+const TAG_LABELS = { "early-access": "Early access", "lets-open-a": "Let's Open A…" };
+const tagLabel = (t) => TAG_LABELS[t] || t;
+
 function card(game) {
   // "early-access" shows as a badge: games go up as soon as they're playable and improve in public.
-  const tags = (game.tags || []).map((t) => (t === "early-access" ? el("span", { className: "tag-early", textContent: "Early access" }) : el("span", { textContent: t })));
+  const tags = (game.tags || []).map((t) => (t === "early-access" ? el("span", { className: "tag-early", textContent: "Early access" }) : el("span", { textContent: tagLabel(t) })));
   return el("a", { className: "card", href: `play.html?game=${encodeURIComponent(game.slug)}` }, [
     thumbnail(game),
     el("div", { className: "card-body" }, [
@@ -72,7 +77,7 @@ function renderTags() {
   if (all.length < 2) return;
 
   const buttons = [null, ...all].map((tag) => {
-    const b = el("button", { type: "button", className: "tag", textContent: tag ?? "All" });
+    const b = el("button", { type: "button", className: "tag", textContent: tag === null ? "All" : tagLabel(tag) });
     b.setAttribute("aria-pressed", String(tag === activeTag));
     b.addEventListener("click", () => {
       activeTag = tag;
@@ -90,6 +95,7 @@ try {
   games = (await loadGames()).filter((g) => !g.hidden);
   // Newest first, then alphabetical.
   games.sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")) || a.title.localeCompare(b.title));
+  if (activeTag && !games.some((g) => (g.tags || []).includes(activeTag))) activeTag = null;
   renderTags();
   render();
 } catch (err) {
