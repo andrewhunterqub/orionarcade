@@ -2,6 +2,7 @@ import { scenes, analyseLight, quantize } from './coaching.js';
 import { blurBackground } from './bokeh.js';
 import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
+import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol, WHY, positionName } from './director.js';
@@ -21,7 +22,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds',
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -861,6 +862,36 @@ function ensureSegmenter() {
     .finally(() => { segmenterLoading = null; });
   return segmenterLoading;
 }
+// Night mode: average up to 8 frames while nothing moves. Capped at 1600 px to keep memory reasonable on phones.
+async function nightCapture(generation) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const fullW = Math.round(crop.w * vw), fullH = Math.round(crop.h * vh);
+  const scale = Math.min(1, 1600 / Math.max(fullW, fullH));
+  const canvas = frameCanvases[0];
+  canvas.width = Math.round(fullW * scale);
+  canvas.height = Math.round(fullH * scale);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  const mirror = isFront() && settings.mirrorSave;
+  const stack = createStack(canvas.width * canvas.height * 4);
+  let reference = null;
+  for (let index = 0; index < 8; index++) {
+    if (index) await wait(80);
+    if (!track || generation !== cameraGeneration) break;
+    context.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? canvas.width : 0, 0);
+    context.drawImage(video, crop.x * vw, crop.y * vh, fullW, fullH, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    // Movement is judged on block averages, which ignore sensor noise.
+    const summary = blockMeans(pixels, canvas.width, canvas.height);
+    if (!reference) reference = summary;
+    else if (blockDifference(reference, summary) > 5) break; // Something moved: stop before it smears.
+    stack.add(pixels);
+  }
+  if (!stack.count) return null;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.putImageData(new ImageData(stack.result(nightGain(stack.mean(), stack.count)), canvas.width, canvas.height), 0, 0);
+  return { canvas, sharp: 0, people: lastAnalysis?.people || [], shake: sensors.state.shake, view: lastView, stacked: stack.count };
+}
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function capture(reason = 'manual') {
   if (!track || video.readyState < 2 || capturing || document.querySelector('dialog[open]')) return;
@@ -887,9 +918,10 @@ async function capture(reason = 'manual') {
     }
     vibrate(30);
     if (settings.sounds) sounds.shutter();
-    // Best of burst: keep only the best frame so far to limit memory on phones.
-    const frames = settings.burst ? 4 : 1;
-    let best = null, kept = 0;
+    // Dark and steady: stack frames to cut noise. Otherwise best of burst, keeping only the best frame so far.
+    const night = settings.nightMode && frameLight && frameLight.mean < 55 && sensors.state.shake < 0.35;
+    const frames = night ? 0 : settings.burst ? 4 : 1;
+    let best = night ? await nightCapture(generation) : null, kept = best?.stacked || 0;
     for (let index = 0; index < frames; index++) {
       if (index) await wait(170);
       // Stop if the camera changed (flip, lens, tab hidden): never mix frames from two cameras.
@@ -916,12 +948,14 @@ async function capture(reason = 'manual') {
     const blinked = best.people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
     if (blinked) notes.unshift('Someone may have blinked');
     if (best.shake > 0.8) notes.unshift('The phone was moving: this may be blurred');
+    if (best.stacked > 1) notes.unshift(`Night mode: ${best.stacked} frames combined`);
     if (output !== best.canvas) output.width = output.height = 0;
     await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred });
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
     else if (reason === 'auto') toast('Auto-captured', 1200);
     else if (reason === 'smile') toast('Smile!', 1000);
+    else if (best.stacked > 1) toast(`Night mode: combined ${best.stacked} frames`, 1400);
     else if (kept > 1) toast(`Kept the best of ${kept}`, 1100);
   } catch (error) {
     console.warn(error);
@@ -990,7 +1024,7 @@ function openPhoto(photo) {
   $('save-photo').href = photo.url;
   $('save-photo').download = fileName(photo.time);
   const name = SCENE_NAMES[photo.scene] || photo.scene;
-  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : photo.reason === 'smile' ? ' · smile shutter' : ''}${photo.burst > 1 ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : photo.reason === 'smile' ? ' · smile shutter' : ''}${photo.burst > 1 && !photo.notes?.some((note) => note.startsWith('Night mode')) ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
   const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
   $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
 }
@@ -1233,6 +1267,7 @@ function init() {
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
+  bindToggle('night-mode', 'nightMode');
   bindToggle('self-directed', 'selfDirected', (on) => {
     director.reset();
     if (on && !settings.voice) { settings.voice = true; save(); syncQuick(); }
