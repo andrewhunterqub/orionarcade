@@ -1,7 +1,7 @@
 // Runs MediaPipe face and pose tracking off the main thread so the camera UI stays smooth.
 // A classic worker: the MediaPipe CommonJS bundle is loaded with importScripts.
 /* global importScripts */
-let face = null, pose = null, lastTimestamp = 0;
+let face = null, pose = null, lastTimestamp = 0, fileset = null, objects = null, lastObjectTime = 0;
 
 self.onmessage = async ({ data }) => {
   if (data.type === 'init') {
@@ -13,7 +13,7 @@ self.onmessage = async ({ data }) => {
       importScripts(url);
       URL.revokeObjectURL(url);
       const { FilesetResolver, FaceLandmarker, PoseLandmarker } = self.exports;
-      const fileset = await FilesetResolver.forVisionTasks(`${data.runtimeBase}/wasm`);
+      fileset = await FilesetResolver.forVisionTasks(`${data.runtimeBase}/wasm`);
       let used = 'GPU';
       const make = async (Task, options) => {
         const attempt = (delegate) => Task.createFromOptions(fileset, { ...options, baseOptions: { ...options.baseOptions, delegate } });
@@ -56,5 +56,36 @@ self.onmessage = async ({ data }) => {
     }
     return;
   }
-  if (data.type === 'close') { face?.close(); pose?.close(); self.close(); }
+  if (data.type === 'init-objects') {
+    try {
+      // CPU: the quantised detector finds nothing on some GPU delegates, and it runs only a few times a second.
+      objects = await self.exports.ObjectDetector.createFromOptions(fileset, {
+        baseOptions: { modelAssetBuffer: new Uint8Array(data.model), delegate: 'CPU' },
+        runningMode: 'VIDEO', scoreThreshold: 0.35, maxResults: 8, categoryAllowlist: data.labels,
+      });
+      self.postMessage({ type: 'objects-ready', id: data.id });
+    } catch (error) {
+      self.postMessage({ type: 'objects-error', id: data.id, message: String(error?.message || error) });
+    }
+    return;
+  }
+  if (data.type === 'detect-objects') {
+    const { bitmap, id } = data;
+    try {
+      const time = Math.max(Math.round(data.timestamp), lastObjectTime + 1);
+      lastObjectTime = time;
+      const found = objects.detectForVideo(bitmap, time);
+      const detections = (found.detections || []).map(({ categories, boundingBox: b }) => ({
+        label: categories?.[0]?.categoryName || '', score: categories?.[0]?.score || 0,
+        box: { x: b.originX / bitmap.width, y: b.originY / bitmap.height, w: b.width / bitmap.width, h: b.height / bitmap.height },
+      })).filter(({ label }) => label);
+      self.postMessage({ type: 'result', id, result: detections });
+    } catch (error) {
+      self.postMessage({ type: 'detect-error', id, message: String(error?.message || error) });
+    } finally {
+      bitmap.close();
+    }
+    return;
+  }
+  if (data.type === 'close') { face?.close(); pose?.close(); objects?.close(); self.close(); }
 };

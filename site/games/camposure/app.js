@@ -485,6 +485,7 @@ function trackingError(error, failed) {
   console.warn(error);
   if (vision !== failed || ++detectErrors < 3) return;
   vision = null;
+  if (objectModel?.worker) objectModel = null; // It lived in the same worker.
   try { failed.close(); } catch { /* ignore */ }
   if (failed.worker) ensureVision('GPU', { worker: false });
   else if (failed.delegate !== 'CPU') ensureVision('CPU', { worker: false });
@@ -560,21 +561,32 @@ function wantsObjects(people) {
 }
 function ensureObjects() {
   if (objectModel || objectLoading) return;
-  objectLoading = loadObjects()
+  objectLoading = (vision?.worker ? vision.loadObjects() : loadObjects())
     .then((model) => { objectModel = model; })
     .catch((error) => { console.warn('Object detection unavailable', error); })
     .finally(() => { objectLoading = null; });
 }
+let objectsBusy = false;
 function detectObjects(now) {
   if (!objectModel) { ensureObjects(); return; }
-  if (now - lastObjectRun < 350) return;
+  if (now - lastObjectRun < 350 || objectsBusy) return;
   lastObjectRun = now;
-  try {
-    objects = objectModel.detect(video, now).map((object) => {
+  const toFrameObjects = (found) => found.map((object) => {
       const kind = PET_LABELS.includes(object.label) ? 'pet' : FOOD_LABELS.includes(object.label) ? 'food' : null;
       const box = { x: (object.box.x - crop.x) / crop.w, y: (object.box.y - crop.y) / crop.h, w: object.box.w / crop.w, h: object.box.h / crop.h };
       return { ...object, kind, box };
     }).filter((object) => object.kind);
+  if (objectModel.worker) {
+    // In the worker the result arrives later; it is used from the next frame on.
+    const model = objectModel, generation = cameraGeneration;
+    objectsBusy = true;
+    model.detect(video, now).then((found) => { if (objectModel === model && generation === cameraGeneration) objects = toFrameObjects(found); })
+      .catch((error) => { console.warn(error); objects = []; })
+      .finally(() => { objectsBusy = false; });
+    return;
+  }
+  try {
+    objects = toFrameObjects(objectModel.detect(video, now));
   } catch (error) {
     console.warn(error);
     objects = [];
@@ -1297,7 +1309,7 @@ function init() {
   $('quality-select').addEventListener('change', async () => {
     settings.quality = $('quality-select').value; save();
     if (visionLoading) await visionLoading;
-    if (vision) { const old = vision; vision = null; old.close(); }
+    if (vision) { const old = vision; vision = null; if (objectModel?.worker) objectModel = null; old.close(); }
     if (track) await ensureVision();
   });
   bindToggle('auto-capture', 'autoCapture');

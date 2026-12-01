@@ -214,19 +214,33 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
     const request = pending.get(data.id);
     if (!request) return;
     pending.delete(data.id);
-    if (data.type === 'result') request.resolve(data.result);
+    if (data.type === 'result' || data.type === 'objects-ready') request.resolve(data.result);
     else request.reject(new Error(data.message));
   };
+  const call = (message, transfer = []) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ ...message, id }, transfer);
+  });
   return {
     delegate: 'GPU',
     worker: true,
     async detect(source, timestamp, which = { faces: true, poses: true }) {
       const bitmap = await createImageBitmap(source);
-      const id = nextId++;
-      return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject });
-        worker.postMessage({ type: 'detect', id, bitmap, timestamp, faces: which.faces !== false, poses: which.poses !== false }, [bitmap]);
-      });
+      return call({ type: 'detect', bitmap, timestamp, faces: which.faces !== false, poses: which.poses !== false }, [bitmap]);
+    },
+    /** The pet and food detector, in the same worker. Same interface as loadObjects(), but detect() returns a promise. */
+    async loadObjects() {
+      const model = await fetchWithProgress(objectModelUrl);
+      await call({ type: 'init-objects', model: model.buffer, labels: [...PET_LABELS, ...FOOD_LABELS] }, [model.buffer]);
+      return {
+        worker: true,
+        async detect(source, timestamp) {
+          const bitmap = await createImageBitmap(source);
+          return call({ type: 'detect-objects', bitmap, timestamp }, [bitmap]);
+        },
+        close() {},
+      };
     },
     close() {
       for (const request of pending.values()) request.reject(new Error('closed'));
