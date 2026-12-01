@@ -3,6 +3,7 @@ import { blurBackground } from './bokeh.js';
 import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
 import { straighten, straightenAngle } from './straighten.js';
+import { enhancePixels, reframe } from './enhance.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -963,7 +964,11 @@ async function capture(reason = 'manual') {
     if (best.stacked > 1) notes.unshift(`Night mode: ${best.stacked} frames combined`);
     if (output !== best.canvas) output.width = output.height = 0;
     if (levelBy) notes.unshift(`Straightened by ${Math.abs(levelBy).toFixed(1)}°`);
-    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred });
+    // Remember where the main face was (in saved-photo coordinates) for Reframe later.
+    const head = mainSubject(best.people)?.head, flip = isFront() && settings.mirrorSave;
+    const yaw = mainSubject(best.people)?.face?.yaw || 0;
+    const subject = head ? { eyeY: head.eyeY, top: head.top, x: flip ? 1 - head.x : head.x, yaw: flip ? -yaw : yaw } : null;
+    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: levelBy ? null : subject });
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
     else if (reason === 'auto') toast('Auto-captured', 1200);
@@ -1034,12 +1039,52 @@ function openPhoto(photo) {
   $('prev-photo').hidden = index <= 0;
   $('next-photo').hidden = index >= store.photos.length - 1;
   $('viewer-image').src = photo.url;
+  $('gallery').scrollTop = 0;
   $('save-photo').href = photo.url;
   $('save-photo').download = fileName(photo.time);
   const name = SCENE_NAMES[photo.scene] || photo.scene;
-  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : photo.reason === 'smile' ? ' · smile shutter' : ''}${photo.burst > 1 && !photo.notes?.some((note) => note.startsWith('Night mode')) ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : photo.reason === 'smile' ? ' · smile shutter' : photo.reason === 'edit' ? ' · edited copy' : ''}${photo.burst > 1 && !photo.notes?.some((note) => note.startsWith('Night mode')) ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
   const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
   $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
+  $('reframe-photo').hidden = !reframe(photo.subject);
+  $('enhance-photo').disabled = $('reframe-photo').disabled = false;
+}
+
+// Make an edited copy of a photo: draw it, change it, save it next to the original.
+async function editCopy(photo, label, edit) {
+  $('enhance-photo').disabled = $('reframe-photo').disabled = true;
+  try {
+    const bitmap = await createImageBitmap(photo.blob);
+    const canvas = edit(bitmap);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    canvas.width = canvas.height = 0;
+    if (!blob) throw new Error('encode failed');
+    const { id, url, blob: _, time, ...details } = photo;
+    const copy = await store.add(blob, { ...details, notes: [label], reason: 'edit' });
+    openPhoto(copy);
+  } catch (error) {
+    console.warn(error);
+    toast('Could not edit this photo.');
+    $('enhance-photo').disabled = $('reframe-photo').disabled = false;
+  }
+}
+function enhanceCanvas(bitmap) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(bitmap, 0, 0);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  enhancePixels(image.data);
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+function reframeCanvas(bitmap, subject) {
+  const crop = reframe(subject);
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * crop.w), height: Math.round(bitmap.height * crop.h) });
+  const context = canvas.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(bitmap, crop.x * bitmap.width, crop.y * bitmap.height, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 // ---------- Tips sheet ----------
@@ -1238,6 +1283,11 @@ function init() {
     const next = photos[index + 1] || photos[index - 1];
     await store.remove(viewing.id);
     if (next) openPhoto(next); else showGrid();
+  });
+  $('enhance-photo').addEventListener('click', () => { if (viewing) editCopy(viewing, 'Enhanced copy: auto levels and a little colour', enhanceCanvas); });
+  $('reframe-photo').addEventListener('click', () => {
+    const subject = viewing?.subject;
+    if (subject) editCopy({ ...viewing, subject: null }, 'Reframed copy: eyes on the upper third, room to look into', (bitmap) => reframeCanvas(bitmap, subject));
   });
   $('share-photo').addEventListener('click', async () => {
     if (!viewing) return;
