@@ -142,7 +142,7 @@ namespace Hotel.Game
             Kpi(kpis, avail > 0 ? $"{100f * sold / avail:0}%" : "-", "occupancy");
             Kpi(kpis, sold > 0 ? Money(rooms / sold) : "-", "average rate");
             Kpi(kpis, avail > 0 ? Money(rooms / avail) : "-", "per available room");
-            Add(Lbl($"LAST {week.Count} DAYS", "section"));
+            Add(Lbl(week.Count == 1 ? "LAST DAY" : $"LAST {week.Count} DAYS", "section"));
             Add(kpis);
             Add(Lbl("Revenue per available room is the one to watch: full at low rates and empty at high ones both drag it down.", "hint"));
             foreach (var r in Enumerable.Reverse(s.history).Take(10))
