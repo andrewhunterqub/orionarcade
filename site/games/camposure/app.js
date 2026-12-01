@@ -1486,7 +1486,10 @@ function init() {
 
   let lastPrompt = null;
   $('show-prompt').addEventListener('click', () => {
-    lastPrompt = nextPrompt(scene(), lastPrompt);
+    // Pick for the moment: a laugh for a serious face, movement for a stiff pose.
+    const face = lastAnalysis?.subject?.face, ids = new Set((lastAnalysis?.assessment?.issues || []).map((issue) => issue.id));
+    const need = face?.hasBlendshapes && face.smile < 0.2 ? 'laugh' : ['square', 'arms', 'shoulders', 'weight'].some((id) => ids.has(id)) ? 'loosen' : null;
+    lastPrompt = nextPrompt(scene(), lastPrompt, Math.random, need);
     const self = youAreSubject();
     toast(`${self ? 'Try' : 'Say'}: “${lastPrompt}”`, 6000);
     speak(lastPrompt, { force: true });

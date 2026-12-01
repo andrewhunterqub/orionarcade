@@ -44,9 +44,15 @@ export const PROMPTS = {
 };
 PROMPTS.groupSelfie = PROMPTS.group;
 
-/** A prompt for the scene, different from the previous one. */
-export function nextPrompt(scene, previous = null, random = Math.random) {
-  const list = PROMPTS[scene] || PROMPTS.portrait;
+// Prompts that tend to get a laugh, and ones that get a stiff subject moving.
+const LAUGH = /laugh|funny|joke|worst dancer|favourite food|most likely|great news/i;
+const LOOSEN = /shake|walk|breathe|close your eyes|adjust|lean|look away|look down|turn/i;
+
+/** A prompt for the scene, different from the previous one. need: 'laugh' or 'loosen' prefers matching prompts. */
+export function nextPrompt(scene, previous = null, random = Math.random, need = null) {
+  const all = PROMPTS[scene] || PROMPTS.portrait;
+  const wanted = need === 'laugh' ? all.filter((prompt) => LAUGH.test(prompt)) : need === 'loosen' ? all.filter((prompt) => LOOSEN.test(prompt)) : [];
+  const list = wanted.filter((prompt) => prompt !== previous).length ? wanted : all;
   if (list.length === 1) return list[0];
   let prompt;
   do { prompt = list[Math.floor(random() * list.length)]; } while (prompt === previous);
