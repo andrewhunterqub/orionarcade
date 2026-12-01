@@ -1272,6 +1272,7 @@ function init() {
   });
   $('open-settings').addEventListener('click', () => $('settings').showModal());
   $('cue').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
+  $('score').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
   for (const id of ['open-about', 'open-about-welcome']) $(id).addEventListener('click', () => { $('settings').close(); $('about').showModal(); });
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('click', (event) => { if (event.target === dialog || event.target.closest('[data-close]')) dialog.close(); });
@@ -1417,6 +1418,9 @@ function init() {
   document.addEventListener('keydown', (event) => {
     if (document.querySelector('dialog[open]') || app.dataset.state === 'idle') return;
     if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); $('shutter').click(); }
+    // Single-letter shortcuts for keyboards: Poses, Timer, Auto, Voice, Guides, Help (tips).
+    const shortcut = { p: 'toggle-poses', t: 'toggle-timer', a: 'toggle-auto', v: 'toggle-voice', g: 'toggle-guides', h: 'cue' }[event.key.toLowerCase()];
+    if (shortcut && !event.metaKey && !event.ctrlKey && !event.altKey) $(shortcut).click();
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       const index = MODES.findIndex((mode) => mode.id === settings.mode) + (event.key === 'ArrowRight' ? 1 : -1);
       selectMode(MODES[(index + MODES.length) % MODES.length].id);
