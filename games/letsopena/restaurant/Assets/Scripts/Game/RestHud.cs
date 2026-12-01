@@ -161,8 +161,8 @@ namespace Rest.Game
             foreach (var (m, d, c, margin) in G.MenuEngineering())
             {
                 var card = El("card");
-                card.Add(Row(Lbl(d.Name, "card-title"), Lbl("  " + RestContent.CourseNames[(int)d.Course], "card-sub"), Spacer(), Lbl($"{m.soldAvg:0.0} a day, {Money(margin)} each", "price")));
-                card.Add(Lbl(what[(int)c], "card-sub", cls[(int)c]));
+                card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl($"{Money(margin)} each", "price")));
+                card.Add(Lbl($"{RestContent.CourseNames[(int)d.Course]}, about {m.soldAvg:0.0} a day. " + what[(int)c], "card-sub", cls[(int)c]));
                 Add(card);
             }
         }
