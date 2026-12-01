@@ -162,13 +162,15 @@ export function jointCuts(landmarks, band = 0.035) {
   for (const [joint, indices] of Object.entries(joints)) {
     for (const index of indices) {
       const point = landmarks[index];
-      // Only joints the model actually sees (the skeleton hides the rest). A cut ankle or knee also needs
-      // the joint above it in view and higher up; otherwise the leg is a guess beyond the frame.
+      // Only joints the model actually sees (the skeleton hides the rest).
       if (!visible(point)) continue;
+      // At the bottom edge, a cut ankle or knee also needs the joint above it in view and higher up;
+      // otherwise the leg is a guess beyond the frame. Side edges keep horizontal limbs (seated, reclining).
       const above = landmarks[PARENT[index]];
-      if (PARENT[index] !== undefined && (!visible(above) || above.y > point.y - 0.04)) continue;
+      const guessedLeg = PARENT[index] !== undefined && (!visible(above) || above.y > point.y - 0.04);
       const edges = { bottom: point.y - 1, left: -point.x, right: point.x - 1 };
       for (const [edge, distance] of Object.entries(edges)) {
+        if (edge === 'bottom' && guessedLeg) continue;
         const across = edge === 'bottom' ? point.x : point.y;
         if (Math.abs(distance) < band && across > -0.02 && across < 1.02) cuts.push({ joint, edge });
       }
