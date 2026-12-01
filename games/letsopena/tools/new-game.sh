@@ -28,7 +28,8 @@ p.write_text(s)
 m = pathlib.Path(dst, f"Assets/Resources/UI/{prefix}.uss.meta"); m.write_text(re.sub(r"guid: [0-9a-f]+", "guid: " + uuid.uuid4().hex, m.read_text()))
 PY
 sed -e "s/CafeBuild/${PREFIX}Build/g" -e "s#site/games/cafe#site/games/$SLUG#g" -e "s#games/letsopena/cafe#games/letsopena/$SLUG#g" \
-    -e "s/Let's Open A Café!/$TITLE/g" -e "s/\"Cafe\//\"$PREFIX\//g" -e "s/is \"cafe\"/is \"$SLUG\"/" "$SRC/Assets/Editor/CafeBuild.cs" > "$DST/Assets/Editor/${PREFIX}Build.cs"
+    -e "s/Let's Open A Café!/$TITLE/g" -e "s/\"Cafe\//\"$PREFIX\//g" -e "s/is \"cafe\"/is \"$SLUG\"/" \
+    -e "s/BuildWebGL(\"cafe\"/BuildWebGL(\"$SLUG\"/" "$SRC/Assets/Editor/CafeBuild.cs" > "$DST/Assets/Editor/${PREFIX}Build.cs"
 cp -r "$SRC/Tools/UnityCheck" "$DST/Tools/"; rm -rf "$DST"/Tools/*/bin "$DST"/Tools/*/obj
 mkdir -p "$DST/Tools/SimRunner"
 cp "$SRC/Tools/SimRunner/SimRunner.csproj" "$DST/Tools/SimRunner/"
