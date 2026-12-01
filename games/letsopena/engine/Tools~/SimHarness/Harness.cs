@@ -213,6 +213,24 @@ namespace Orion.LetsOpenA.Testing
                 if (float.IsNaN(g.State.cash) || float.IsNaN(g.State.rating)) return "NaN in the books";
                 return helped > 0 ? null : "never anything to help with in five days";
             });
+            T("[series] a season ends with a review", () =>
+            {
+                var g = newCareer(14);
+                g.MarkSeasonStart();
+                for (int d = 0; d < 28; d++)
+                {
+                    if (g.PendingEvent != null) g.ChooseEvent(0);
+                    var e = RunDay(g); if (e != null) return $"day {d}: {e}";
+                    g.NextDay();
+                    if (d < 27 && g.SeasonJustEnded) return $"season ended early, on day {d}";
+                }
+                if (!g.SeasonJustEnded) return "no season end after 28 days";
+                var r = g.LastSeason();
+                g.MarkSeasonStart();
+                if (g.SeasonJustEnded) return "still ending after marking the new season";
+                if (r.Season != "Autumn" || r.Year != 1) return $"reviewed {r.Season} year {r.Year}";
+                return r.Reviews > 0 ? null : "no reviews counted";
+            });
             T("[series] a fortnight without errors", () =>
             {
                 var g = newCareer(11);

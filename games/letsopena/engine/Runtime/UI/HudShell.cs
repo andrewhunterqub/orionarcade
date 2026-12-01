@@ -338,6 +338,25 @@ namespace Orion.LetsOpenA.UI
             m.Add(Btn("Back to the title", BackToTitle, "option"));
         }
 
+        /// The end of a season: how it went, and the town's small-business awards.
+        public void ShowSeasonReview(PremisesGame.SeasonSummary r)
+        {
+            var m = Modal($"{r.Season}, year {r.Year}: the season in review", null, true);
+            var row = El("row", "wrap");
+            Kpi(row, (r.Profit >= 0 ? "+" : "") + Money(r.Profit), "trading profit", r.Profit >= 0 ? "good-text" : "bad-text");
+            Kpi(row, $"{r.Rating:0.0}★", (r.RatingChange >= 0 ? "up " : "down ") + $"{Math.Abs(r.RatingChange):0.0} this season", r.RatingChange >= 0 ? "good-text" : "bad-text");
+            Kpi(row, r.Reviews.ToString(), "reviews");
+            Kpi(row, r.Trophies.ToString(), "trophies");
+            m.Add(row);
+            string[] award = { null, "Highly commended", "Bronze", "Silver", "Gold" };
+            if (r.Award > 0)
+                m.Add(Lbl($"<b>{award[r.Award]}</b> in the town's Small Business Awards for {r.Season.ToLowerInvariant()}." + (r.Award == 4 ? " The best in town." : ""), "body", r.Award >= 3 ? "good-text" : null));
+            else
+                m.Add(Lbl("No award this season. The judges want a rating of 3.3★ or more (and a profit for bronze and up).", "body"));
+            m.Add(Lbl("Gold needs 4.5★, silver 4.1★, bronze 3.7★, all with a profit over the season.", "card-sub"));
+            m.Add(Btn("On to the next season", () => CloseOverlay(), "btn-primary", "option"));
+        }
+
         /// The end of the daily challenge: the score, today's best, play again or back to the title.
         public void ShowDailyResult(int score, int? beatenBy, Action again)
         {

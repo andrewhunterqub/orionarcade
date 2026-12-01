@@ -16,7 +16,7 @@ namespace Orion.LetsOpenA.View
         public string PlaceId; protected int _placeRot, _moveUid;
         public int SelectedUid;
         public bool Placing => PlaceId != null;
-        Vector2 _downPos; bool _down, _dragging, _qaEvent; float _pinch;
+        Vector2 _downPos; bool _down, _dragging, _qaEvent, _qaSeason; float _pinch;
 
         /// Game minutes per real second at 1x is 2; the speed buttons multiply it.
         public float Speed = 1f;
@@ -89,11 +89,21 @@ namespace Orion.LetsOpenA.View
             foreach (var t in trophies) Hud.Flash("Trophy: " + t.Name + "!", true);
         }
 
-        public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); DailyCheck(); ScenarioCheck(); }
+        public void NextDay()
+        {
+            Game.NextDay();
+            if (Game.SeasonJustEnded) Hud.ShowSeasonReview(Game.LastSeason());
+            Game.MarkSeasonStart();
+            Save(); Hud.MarkDirty(); DailyCheck(); ScenarioCheck();
+        }
 
         /// Call every frame: runs the clock while open (paused under a modal).
         protected void TickClock()
         {
+            if (!Game.IsOpen && !Game.InReport) Game.MarkSeasonStart();   // a new career's first season
+            // QA (play.html?...&qa=seasonend): a new career jumps to the last day of autumn, so the review shows tonight.
+            if (!_qaSeason && Game.State.day == 0 && Game.State.mode == 0 && !Hud.OverlayOpen && Application.absoluteURL != null && Application.absoluteURL.Contains("qa=seasonend"))
+            { _qaSeason = true; Game.State.day = 27; Hud.MarkDirty(); }
             if (Game.IsOpen && !Hud.OverlayOpen && Game.Tick(Time.deltaTime * 2f * Speed)) DayOver();
             // QA (play.html?...&qa=event): the first event waits on day one, so the event screen can be checked.
             if (!_qaEvent && !Hud.OverlayOpen && Game.State.day == 0 && Game.Events != null && Application.absoluteURL != null && Application.absoluteURL.Contains("qa=event"))

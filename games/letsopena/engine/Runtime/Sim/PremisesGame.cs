@@ -357,6 +357,48 @@ namespace Orion.LetsOpenA
         /// Does one job at quality 0..1 (from the timing bar); returns what happened, or null if nothing to do.
         public virtual string Assist(float quality) => null;
 
+        // ---- Seasons (shared): a review every 28 days ----
+
+        /// Notes where things stood at the start of this season (once per season), to compare at its end.
+        public void MarkSeasonStart()
+        {
+            int key = Base.day / 28 + 1;
+            if (Base.GetFlag("season_mark") == key) return;
+            Base.SetFlag("season_mark", key);
+            Base.SetFlag("season_cash", (int)Math.Round(Base.cash));
+            Base.SetFlag("season_rating", (int)Math.Round(Base.rating * 100));
+            Base.SetFlag("season_reviews", Base.reviewCount);
+            Base.SetFlag("season_trophies", Base.tags.FindAll(t => t.StartsWith("trophy:")).Count);
+            Base.SetFlag("season_spend", BuildingSpend);
+        }
+
+        /// True on the morning a new season starts (the day after the 28th).
+        public bool SeasonJustEnded => Base.mode == 0 && Base.day > 0 && Base.day % 28 == 0 && Base.GetFlag("season_mark") == Base.day / 28;
+
+        public struct SeasonSummary
+        {
+            public string Season; public int Year;
+            public float Profit, Rating, RatingChange; public int Reviews, Trophies;
+            /// 0 none, 1 highly commended, 2 bronze, 3 silver, 4 gold.
+            public int Award;
+        }
+
+        /// The season just ended, compared with its start. Profit leaves out what went into the building.
+        public SeasonSummary LastSeason()
+        {
+            int ended = Base.day - 1;
+            var r = new SeasonSummary
+            {
+                Season = Names.Seasons[(ended / 28) % 4], Year = ended / 112 + 1,
+                Profit = Base.cash - Base.GetFlag("season_cash") + (BuildingSpend - Base.GetFlag("season_spend")),
+                Rating = Base.rating, RatingChange = Base.rating - Base.GetFlag("season_rating") / 100f,
+                Reviews = Base.reviewCount - Base.GetFlag("season_reviews"),
+                Trophies = Base.tags.FindAll(t => t.StartsWith("trophy:")).Count - Base.GetFlag("season_trophies"),
+            };
+            r.Award = Base.rating >= 4.5f && r.Profit > 0 ? 4 : Base.rating >= 4.1f && r.Profit > 0 ? 3 : Base.rating >= 3.7f && r.Profit > 0 ? 2 : Base.rating >= 3.3f ? 1 : 0;
+            return r;
+        }
+
         // ---- Trophies (shared): checked as each day closes ----
 
         /// This game's own trophies, added to the common ones.
