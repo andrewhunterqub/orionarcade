@@ -13,7 +13,7 @@ import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES } from '.
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 const $ = (id) => document.getElementById(id);
 const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('frame');
 
@@ -1200,7 +1200,7 @@ function init() {
   });
   bindToggle('sounds', 'sounds', (on) => { if (on) { sounds.unlock(); sounds.ready(); } });
   bindToggle('smile-shutter', 'smileShutter', (on) => toast(on ? 'Smile shutter on: the photo is taken when everyone smiles' : 'Smile shutter off', 2000));
-  bindToggle('screen-flash', 'screenFlash');
+  bindToggle('screen-flash-toggle', 'screenFlash');
   bindToggle('fullscreen-start', 'fullscreenStart', (on) => { if (on) enterFullscreen(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
   setupInstall();
   bindToggle('portrait-blur', 'portraitBlur', (on) => { if (on) ensureSegmenter(); });

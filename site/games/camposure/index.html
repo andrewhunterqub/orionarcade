@@ -125,6 +125,26 @@
     <dialog class="sheet" id="settings" aria-labelledby="settings-title">
       <div class="sheet-head"><h2 id="settings-title">Settings</h2><button class="icon close" data-close aria-label="Close">✕</button></div>
       <div class="settings-list">
+        <h3 class="settings-group">Taking photos</h3>
+        <label>Self-timer <select id="timer-select"><option value="0">Off</option><option value="3">3 seconds</option><option value="10">10 seconds</option></select></label>
+        <label class="switch"><input type="checkbox" id="auto-capture"> <span>Auto-capture when the shot is ready</span></label>
+        <label class="switch"><input type="checkbox" id="smile-shutter"> <span>Smile shutter: take the photo when everyone smiles</span></label>
+        <label class="switch"><input type="checkbox" id="hand-trigger" checked> <span>Raise a hand to start the self-timer</span></label>
+        <label class="switch"><input type="checkbox" id="blink-guard" checked> <span>Blink guard: wait for open eyes when you press the shutter</span></label>
+        <label class="switch"><input type="checkbox" id="burst" checked> <span>Best of burst: take 4 frames, keep the one with open eyes and the least blur</span></label>
+        <label class="switch"><input type="checkbox" id="screen-flash-toggle" checked> <span>Screen flash for selfies in low light</span></label>
+        <label class="switch"><input type="checkbox" id="portrait-blur"> <span>Portrait blur: soften the background behind people in saved photos</span></label>
+        <h3 class="settings-group">Directions</h3>
+        <label class="switch"><input type="checkbox" id="self-directed"> <span>I’m in the shot (phone on a tripod): speak directions to me</span></label>
+        <label class="switch"><input type="checkbox" id="voice"> <span>Speak directions</span></label>
+        <label class="switch"><input type="checkbox" id="sounds" checked> <span>Sounds: shutter, timer beeps, ready chime</span></label>
+        <label class="switch"><input type="checkbox" id="haptics" checked> <span>Vibrate on cues and capture</span></label>
+        <h3 class="settings-group">On screen</h3>
+        <label class="switch"><input type="checkbox" id="show-skeleton" checked> <span>Show body and face tracking</span></label>
+        <label>Grid <select id="grid-select"><option value="thirds">Rule of thirds</option><option value="golden">Golden ratio</option><option value="centre">Centre cross</option><option value="off">Off</option></select></label>
+        <label class="switch"><input type="checkbox" id="show-level" checked> <span>Level indicator</span></label>
+        <label class="switch"><input type="checkbox" id="fullscreen-start" checked> <span>Go full screen when the camera starts</span></label>
+        <h3 class="settings-group">Camera</h3>
         <label>Camera <select id="camera-select"><option value="">Start the camera to list lenses</option></select></label>
         <label>Photo shape <select id="aspect-select">
           <option value="full">Full sensor</option>
@@ -133,32 +153,18 @@
           <option value="1:1">1:1 (square)</option>
           <option value="9:16">9:16 (story)</option>
         </select></label>
-        <label>Self-timer <select id="timer-select"><option value="0">Off</option><option value="3">3 seconds</option><option value="10">10 seconds</option></select></label>
-        <label class="switch"><input type="checkbox" id="self-directed"> <span>I’m in the shot (phone on a tripod): speak directions to me</span></label>
-        <label class="switch"><input type="checkbox" id="auto-capture"> <span>Auto-capture when the shot is ready</span></label>
-        <label class="switch"><input type="checkbox" id="smile-shutter"> <span>Smile shutter: take the photo when everyone smiles</span></label>
-        <label class="switch"><input type="checkbox" id="hand-trigger" checked> <span>Raise a hand to start the self-timer</span></label>
-        <label class="switch"><input type="checkbox" id="blink-guard" checked> <span>Blink guard: wait for open eyes when you press the shutter</span></label>
-        <label class="switch"><input type="checkbox" id="burst" checked> <span>Best of burst: take 4 frames, keep the one with open eyes and the least blur</span></label>
-        <label class="switch"><input type="checkbox" id="screen-flash" checked> <span>Screen flash for selfies in low light</span></label>
-        <label class="switch"><input type="checkbox" id="portrait-blur"> <span>Portrait blur: soften the background behind people in saved photos</span></label>
-        <label class="switch"><input type="checkbox" id="voice"> <span>Speak directions</span></label>
-        <label class="switch"><input type="checkbox" id="sounds" checked> <span>Sounds: shutter, timer beeps, ready chime</span></label>
-        <label class="switch"><input type="checkbox" id="haptics" checked> <span>Vibrate on cues and capture</span></label>
-        <label class="switch"><input type="checkbox" id="show-skeleton" checked> <span>Show body and face tracking</span></label>
-        <label>Grid <select id="grid-select"><option value="thirds">Rule of thirds</option><option value="golden">Golden ratio</option><option value="centre">Centre cross</option><option value="off">Off</option></select></label>
-        <label class="switch"><input type="checkbox" id="show-level" checked> <span>Level indicator</span></label>
-        <label class="switch"><input type="checkbox" id="mirror-save"> <span>Save selfies mirrored (as previewed)</span></label>
-        <label class="switch"><input type="checkbox" id="keep-photos"> <span>Keep photos on this device between visits</span></label>
+        <label>Zoom <input type="range" id="zoom-range" min="1" max="1" step="0.1" value="1" disabled> <output id="zoom-value">—</output></label>
+        <label id="exposure-row" hidden>Brightness <input type="range" id="exposure-range" min="-1" max="1" step="0.1" value="0"> <button class="chip" id="exposure-auto" type="button">Auto</button></label>
         <label class="switch"><input type="checkbox" id="camera-assist" checked> <span>Camera assist: expose and focus on faces where supported</span></label>
         <label>Tracking quality <select id="quality-select"><option value="lite">Fast (recommended on phones)</option><option value="full">Accurate (slower)</option></select></label>
-        <label id="exposure-row" hidden>Brightness <input type="range" id="exposure-range" min="-1" max="1" step="0.1" value="0"> <button class="chip" id="exposure-auto" type="button">Auto</button></label>
-        <label>Zoom <input type="range" id="zoom-range" min="1" max="1" step="0.1" value="1" disabled> <output id="zoom-value">—</output></label>
+        <label class="switch"><input type="checkbox" id="mirror-save"> <span>Save selfies mirrored (as previewed)</span></label>
+        <h3 class="settings-group">Photos and storage</h3>
+        <label class="switch"><input type="checkbox" id="keep-photos"> <span>Keep photos on this device between visits</span></label>
+        <h3 class="settings-group">More</h3>
         <div class="setting-block">
           <label class="switch"><input type="checkbox" id="smart-scenes"> <span>Extra photo-type model for Auto (concerts and more)</span></label>
           <p class="fine" id="smart-status">Optional: downloads a ~150&nbsp;MB image model once. Images stay on this device.</p>
         </div>
-        <label class="switch"><input type="checkbox" id="fullscreen-start" checked> <span>Go full screen when the camera starts</span></label>
         <button id="install-app" hidden>Install Camposure as an app</button>
         <p class="fine" id="install-help"></p>
         <p class="fine" id="capabilities"></p>

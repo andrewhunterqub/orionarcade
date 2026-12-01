@@ -167,6 +167,8 @@ dialog::backdrop { background: #000a; }
 .sheet a { color: var(--accent); }
 .close { background: var(--panel-2); font-size: 18px; }
 .settings-list { display: flex; flex-direction: column; gap: 4px; }
+.settings-group { margin: 18px 0 2px !important; font-size: 12px !important; letter-spacing: .1em; text-transform: uppercase; color: var(--muted) !important; }
+.settings-group:first-child { margin-top: 4px !important; }
 .settings-list > label, .setting-block { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .setting-block { display: block; }
 .settings-list select { max-width: 60%; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 10px; }
