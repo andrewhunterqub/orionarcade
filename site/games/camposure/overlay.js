@@ -102,6 +102,25 @@ function drawMotion(context, motion, width, height, time) {
     }
     label(context, `Rotate phone ${clockwise ? '↻' : '↺'} ${Math.round(Math.abs(motion.rotate))}°`, ...keep(cx, cy - radius - 26));
   }
+  if (motion.orient) {
+    // A phone outline turning a quarter turn: to landscape (clockwise) or back to portrait.
+    const toLandscape = motion.orient === 'landscape';
+    const t = Math.min(1, phase * 1.4), eased = t * t * (3 - 2 * t);
+    const angle = (toLandscape ? eased : 1 - eased) * Math.PI / 2;
+    const w = unit * 0.16, h = unit * 0.3;
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(angle);
+    for (const [lineWidth, colour] of [[9, '#00000080'], [5, '#d3ef9b']]) {
+      context.lineWidth = lineWidth;
+      context.strokeStyle = colour;
+      context.beginPath();
+      if (context.roundRect) context.roundRect(-w / 2, -h / 2, w, h, w * 0.18); else context.rect(-w / 2, -h / 2, w, h);
+      context.stroke();
+    }
+    context.restore();
+    label(context, toLandscape ? 'Turn phone sideways' : 'Turn phone upright', ...keep(cx, cy + h * 0.75 + 20));
+  }
   if (motion.distance) {
     // Four diagonal arrows: outwards for "further away", inwards for "closer".
     const outwards = motion.distance > 0;

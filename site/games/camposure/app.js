@@ -860,6 +860,8 @@ function motionFor(currentScene, people, view) {
   if (guidance.distance < 0 && !has(CLOSER)) guidance.distance = 0;
   if (has(FURTHER) && !guidance.distance) guidance.distance = 1;
   if (has(CLOSER) && !guidance.distance) guidance.distance = -1;
+  // Orientation advice gets its own turning-phone animation instead of the other arrows.
+  if (asked.has('goLandscape') || asked.has('goPortrait')) return { orient: asked.has('goLandscape') ? 'landscape' : 'portrait' };
   if (!guidance.move && !guidance.rotate && !guidance.distance) return null;
   const holding = isFront(); // In a selfie you move the phone itself; otherwise you (or the subject) step.
   // Held flat over the subject, the phone slides rather than tilts, and 'further' means higher.
