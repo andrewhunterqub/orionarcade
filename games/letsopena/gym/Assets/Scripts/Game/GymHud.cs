@@ -133,6 +133,7 @@ namespace Gym.Game
         {
             var s = G.S;
             Add(Lbl("Money", "side-title"));
+            Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(GymGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day, about £3 a day to keep each piece of kit running.", "hint"));
             if (s.history.Count == 0) { Add(Lbl("Open for a day to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))

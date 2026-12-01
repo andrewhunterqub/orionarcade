@@ -334,6 +334,31 @@ namespace Orion.LetsOpenA.UI
             }
         }
 
+        // ---- Trophies (shared) ----
+
+        /// A "Trophies (3 of 9)" button for the Money tab; opens the list.
+        protected VisualElement TrophyButton(PremisesGame g)
+        {
+            var all = g.AllTrophies; int have = 0;
+            foreach (var t in all) if (g.HasTrophy(t.Id)) have++;
+            return Btn($"Trophies ({have} of {all.Count})", () => ShowTrophies(g), "btn-small");
+        }
+
+        public void ShowTrophies(PremisesGame g)
+        {
+            var m = Modal("Trophies", null, true);
+            foreach (var t in g.AllTrophies)
+            {
+                bool got = g.HasTrophy(t.Id);
+                var card = El("card");
+                if (!got) card.AddToClassList("card-locked");
+                card.Add(Row(Lbl((got ? "★ " : "☆ ") + t.Name, "card-title"), Spacer(), Lbl(got ? "Earned" : "", "good-text")));
+                card.Add(Lbl(t.Desc, "card-sub"));
+                m.Add(card);
+            }
+            m.Add(Btn("Close", () => CloseOverlay(), "btn-primary", "option"));
+        }
+
         // ---- Overlays ----
 
         protected VisualElement Modal(string title, string body, bool wide = false)

@@ -52,6 +52,11 @@ namespace Rest.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => RestEvents.All;
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("guide", "In the guide", "Win a star in the City Food Guide.", g => ((RestGame)g).S.guideStars >= 1),
+            new Trophy("full", "Packed house", "Serve 120 covers in a service.", g => ((RestGame)g).S.bestCovers >= 120),
+        };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;

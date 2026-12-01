@@ -52,6 +52,11 @@ namespace Cafe.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => CafeEvents.All;
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("rush", "Rush hour hero", "Serve 150 customers in a day.", g => ((CafeGame)g).S.bestDay >= 150),
+            new Trophy("art", "Latte artist", "Pour five perfect latte-art drinks in a day.", g => ((CafeGame)g).LastDay?.perfectPours >= 5),
+        };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;

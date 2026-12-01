@@ -80,9 +80,11 @@ namespace Orion.LetsOpenA.View
 
         protected void DayOver()
         {
+            var trophies = Game.CheckTrophies();
             Save();
             Audio.Play("till", 0.5f);
             ShowReport();
+            foreach (var t in trophies) Hud.Flash("Trophy: " + t.Name + "!", true);
         }
 
         public void NextDay() { Game.NextDay(); Save(); Hud.MarkDirty(); }

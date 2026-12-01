@@ -53,6 +53,11 @@ namespace Hotel.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => HotelEvents.All;
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("full", "No vacancies", "Every room sold for the night (with at least eight rooms).", g => ((HotelGame)g).LastDay is HotelRecord r && r.rooms >= 8 && r.roomsSold >= r.rooms),
+            new Trophy("guests", "Three hundred guests", "Welcome 300 guests.", g => ((HotelGame)g).S.guestsTotal >= 300),
+        };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;

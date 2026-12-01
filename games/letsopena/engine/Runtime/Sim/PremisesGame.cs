@@ -271,6 +271,35 @@ namespace Orion.LetsOpenA
         }
         public bool Has(Func<ItemDef, bool> which) => Base.items.Exists(it => { var d = Catalog.Item(it.id); return d != null && which(d); });
 
+        // ---- Trophies (shared): checked as each day closes ----
+
+        /// This game's own trophies, added to the common ones.
+        protected virtual IEnumerable<Trophy> GameTrophies => null;
+
+        public List<Trophy> AllTrophies
+        {
+            get
+            {
+                var l = new List<Trophy>(Trophy.Common);
+                var own = GameTrophies; if (own != null) l.AddRange(own);
+                return l;
+            }
+        }
+
+        /// Days finished so far (today counts once its report is up).
+        public int DaysDone => Base.day + (InReport ? 1 : 0);
+
+        public bool HasTrophy(string id) => Base.tags.Contains("trophy:" + id);
+
+        /// Awards any trophies now earned; returns the new ones (for the toast).
+        public List<Trophy> CheckTrophies()
+        {
+            var got = new List<Trophy>();
+            foreach (var t in AllTrophies)
+                if (!HasTrophy(t.Id) && t.Earned(this)) { Base.tags.Add("trophy:" + t.Id); got.Add(t); }
+            return got;
+        }
+
         public string Clock(float minute) { int h = (int)(minute / 60), m = (int)(minute % 60); return $"{h:00}:{m:00}"; }
     }
 }

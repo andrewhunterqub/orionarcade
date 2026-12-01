@@ -52,6 +52,11 @@ namespace Bake.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => BakeEvents.All;
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("sellout", "Sold out", "Sell 300 bakes in a day.", g => ((BakeGame)g).LastDay?.sold >= 300),
+            new Trophy("nowaste", "Nothing wasted", "A day with at least 100 bakes sold and none thrown away.", g => ((BakeGame)g).LastDay is BakeRecord r && r.sold >= 100 && r.wasted == 0),
+        };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;

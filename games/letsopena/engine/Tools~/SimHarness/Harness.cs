@@ -94,6 +94,16 @@ namespace Orion.LetsOpenA.Testing
                 }
                 return n >= 3 && n <= 18 ? null : $"{n} events in 8 weeks";
             });
+            T("[series] trophies: the first comes after day one, none twice", () =>
+            {
+                var g = newCareer(6);
+                if (g.CheckTrophies().Count != 0) return "a trophy before opening";
+                var e = RunDay(g); if (e != null) return e;
+                var got = g.CheckTrophies();
+                if (!got.Exists(t => t.Id == "open")) return "no 'Doors open' trophy";
+                g.NextDay();
+                return g.CheckTrophies().Count == 0 ? null : "awarded twice";
+            });
             T("[series] a fortnight without errors", () =>
             {
                 var g = newCareer(11);

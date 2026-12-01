@@ -131,6 +131,7 @@ namespace Hotel.Game
         {
             var s = G.S;
             Add(Lbl("Money", "side-title"));
+            Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(HotelGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Each occupied room costs about £6 a night in energy, and each turnover costs laundry.", "hint"));
             if (s.history.Count == 0) { Add(Lbl("Run a day to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))

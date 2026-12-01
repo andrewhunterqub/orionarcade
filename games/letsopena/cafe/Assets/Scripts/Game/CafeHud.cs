@@ -204,6 +204,7 @@ namespace Cafe.Game
         {
             var s = G.S;
             Add(Lbl("Money", "side-title"));
+            Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(CafeGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day.", "hint"));
             if (s.history.Count == 0) { Add(Lbl("Open for a day to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))

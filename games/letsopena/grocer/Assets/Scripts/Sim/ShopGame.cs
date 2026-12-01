@@ -55,6 +55,11 @@ namespace Shop.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => ShopEvents.All;
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("busy", "Pillar of the parade", "Serve 250 customers in a day.", g => ((ShopGame)g).S.bestDay >= 250),
+            new Trophy("stocked", "Everything in stock", "A day with 200 served and nobody leaving without something they came for.", g => ((ShopGame)g).LastDay is ShopRecord r && r.served >= 200 && r.missed == 0),
+        };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;

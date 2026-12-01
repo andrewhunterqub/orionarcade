@@ -54,6 +54,11 @@ namespace Gym.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => GymEvents.All;
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("members", "Thousand club", "Reach 1,000 members.", g => ((GymGame)g).S.bestMembers >= 1000),
+            new Trophy("classes", "Fully booked", "Fill 60 class places in a day.", g => ((GymGame)g).LastDay?.classPlaces >= 60),
+        };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;

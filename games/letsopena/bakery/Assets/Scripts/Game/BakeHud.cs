@@ -148,6 +148,7 @@ namespace Bake.Game
         {
             var s = G.S;
             Add(Lbl("Money", "side-title"));
+            Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(BakeGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Ingredients are paid for everything you bake, sold or not.", "hint"));
             if (s.history.Count == 0) { Add(Lbl("Bake and open for a day to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))

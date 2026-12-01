@@ -142,6 +142,7 @@ namespace Rest.Game
         {
             var s = G.S;
             Add(Lbl("Money", "side-title"));
+            Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(RestGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Each cover also costs about £3.50 to serve (linen, energy, breakages).", "hint"));
             if (s.history.Count == 0) { Add(Lbl("Run a service to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))
