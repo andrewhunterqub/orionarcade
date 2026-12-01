@@ -84,6 +84,13 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       add({ id: 'overheadTip', priority: 12, weight: 1, who: 'light', soft: true, text: 'From above, keep the light beside you so the phone’s shadow stays out of the picture' });
     }
   }
+  if (scene === 'concert' && people.length) {
+    // The decisive moment: shoot when the performer turns towards you.
+    const performer = mainSubject(people);
+    const yaw = performer.face ? performer.face.yaw : performer.pose?.head?.yawHint;
+    const facing = (performer.face || performer.pose?.noseVisible) && Number.isFinite(yaw) && Math.abs(yaw) < 35;
+    if (!facing) add({ id: 'performerAway', priority: 40, weight: 12, who: 'subject', text: 'Wait for the performer to turn towards you' });
+  }
   if (!profile.people) return finish(issues, light, scene, null);
 
   if (!people.length) {
@@ -438,6 +445,7 @@ export const WHY = {
   overheadTip: 'With the light to one side, the phone’s shadow falls away from the subject instead of across it.',
   threeQuarter: 'A face turned slightly (a three-quarter view) shows its shape; dead-on can look flat and wide.',
   edgeStretch: 'Wide-angle front cameras stretch whatever sits near the edges; faces look wider there.',
+  performerAway: 'Faces and expressions make concert photos; wait for the moment the performer turns your way.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
