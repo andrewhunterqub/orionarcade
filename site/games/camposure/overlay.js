@@ -24,7 +24,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guide = null, objects = [], horizon = null }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -45,9 +45,8 @@ export function createOverlay(canvas) {
         context.stroke();
         context.setLineDash([]);
       }
-      if (guide) {
+      for (const { points, diffs } of guides) {
         // Pose idea outline: green where the limb matches, amber where it needs to move.
-        const { points, diffs } = guide;
         context.lineCap = 'round';
         context.lineWidth = 10;
         for (const [a, b] of SKELETON_BONES) {

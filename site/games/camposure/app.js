@@ -46,7 +46,7 @@ let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastS
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let trayTimer = 0, lastChime = 0, focusLocked = false;
-let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
+let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
@@ -481,7 +481,7 @@ function analyse(now) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
   }
-  applyPose(assessment, subject, now);
+  applyPose(assessment, subject, now, people);
   const view = director.update(assessment, now);
   lastAnalysis = { people, subject, assessment, now };
   lastView = view;
@@ -525,40 +525,60 @@ function detectObjects(now) {
 }
 
 // ---------- Pose ideas ----------
-function applyPose(assessment, subject, now) {
-  poseMatch = null;
+/** Where someone stands, as seen on screen: "on the left", "in the middle", "2nd from the left". */
+function positionName(index, count) {
+  if (count === 2) return index === 0 ? 'on the left' : 'on the right';
+  if (count === 3) return ['on the left', 'in the middle', 'on the right'][index];
+  const ordinal = ['1st', '2nd', '3rd'][index] || `${index + 1}th`;
+  return `${ordinal} from the left`;
+}
+function applyPose(assessment, subject, now, people = []) {
+  poseMatches = [];
   const pose = activePose && posesFor(scene()).find((item) => item.id === activePose);
   const badge = $('pose-badge');
   if (!pose) { badge.hidden = true; return; }
-  if (!subject?.landmarks || !anchorFor(subject.landmarks)) {
+  // In group shots everyone does the pose; otherwise just the main subject.
+  const group = profiles[scene()]?.group;
+  const candidates = (group ? people : [subject]).filter((person) => person?.landmarks && anchorFor(person.landmarks));
+  if (!candidates.length) {
     badge.hidden = false;
     badge.textContent = `${pose.name} · waiting`;
     badge.classList.remove('matched');
     return;
   }
-  poseMatch = { ...matchPose(pose, subject.landmarks, frameAspect), anchor: anchorFor(subject.landmarks) };
-  const { score, worst } = poseMatch;
+  // Screen order (left to right as the user sees it) for naming people.
+  const ordered = [...candidates].sort((a, b) => (isFront() ? b.center.x - a.center.x : a.center.x - b.center.x));
+  poseMatches = candidates.map((person) => ({ ...matchPose(pose, person.landmarks, frameAspect), anchor: anchorFor(person.landmarks), person }));
+  const done = poseMatches.filter((match) => match.score >= 80).length;
+  const weakest = poseMatches.reduce((a, b) => (b.score < a.score ? b : a));
+  const score = weakest.score;
   badge.hidden = false;
-  badge.textContent = `${pose.name} · ${score}%`;
-  const matched = score >= 80;
+  badge.textContent = candidates.length > 1 ? `${pose.name} · ${done}/${candidates.length} matched` : `${pose.name} · ${score}%`;
+  const matched = done === candidates.length;
   badge.classList.toggle('matched', matched);
   if (matched && !poseMatchedAt) { poseMatchedAt = now; vibrate([8, 30, 8]); }
   if (!matched) poseMatchedAt = 0;
   if (!matched) {
+    const { worst } = weakest;
     const side = worst?.group?.startsWith('left') ? 'left' : 'right';
-    const whose = youAreSubject() ? 'your' : 'their';
+    const whose = youAreSubject() && candidates.length === 1 ? 'your' : 'their';
+    const who = candidates.length > 1 ? `Person ${positionName(ordered.indexOf(weakest.person), ordered.length)}: ` : '';
     const generic = `Match the outline: move ${whose} ${side} ${worst?.group?.endsWith('Leg') ? 'leg' : 'arm'}`;
     const weight = Math.min(30, Math.round((80 - score) / 2));
-    assessment.issues.push({ id: 'pose', priority: 52, weight, who: 'subject', blocking: score < 60, text: worst?.hint ? `${worst.hint} (${whose} ${side})` : generic });
+    // Name the side only for one-sided poses (hand on hip); symmetric ones (arms up) don't need it.
+    const hint = worst?.hint ? (pose.mirror ? `${worst.hint} (${whose} ${side})` : worst.hint) : generic;
+    assessment.issues.push({ id: 'pose', priority: 52, weight, who: 'subject', blocking: score < 60, text: who + (who ? hint.charAt(0).toLowerCase() + hint.slice(1) : hint) });
     assessment.issues.sort((a, b) => b.priority - a.priority);
     assessment.score = Math.max(0, assessment.score - weight);
     assessment.ready = assessment.ready && score >= 60;
   }
 }
-function poseGuide() {
-  if (!poseMatch) return null;
-  const points = poseSkeleton(poseMatch.pose, poseMatch.anchor.anchor, poseMatch.anchor.torso, frameAspect);
-  return { points, limbs: poseMatch.pose.limbs, diffs: poseMatch.angles && Object.fromEntries(Object.entries(poseMatch.pose.limbs).map(([limb, target]) => [limb, limb in poseMatch.angles ? Math.abs(((poseMatch.angles[limb] - target + 540) % 360) - 180) : null])), score: poseMatch.score };
+function poseGuides() {
+  return poseMatches.map((match) => ({
+    points: poseSkeleton(match.pose, match.anchor.anchor, match.anchor.torso, frameAspect),
+    diffs: Object.fromEntries(Object.entries(match.pose.limbs).map(([limb, target]) => [limb, limb in match.angles ? Math.abs(((match.angles[limb] - target + 540) % 360) - 180) : null])),
+    score: match.score,
+  }));
 }
 function renderPoseTray() {
   const tray = $('pose-tray');
@@ -628,7 +648,7 @@ const youAreSubject = () => isFront() || settings.selfDirected;
 const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', optional: () => 'Ready · optional', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
-  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null });
+  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null });
   const cue = $('cue');
   let who, text, arrow = '';
   const readyNow = view.ready && view.score >= 80;
