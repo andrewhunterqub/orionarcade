@@ -25,7 +25,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -807,8 +807,22 @@ function autoCapture(view, now) {
     capture('auto');
   }
 }
+// After a countdown: one photo, or a short series so at least one has everyone's eyes open.
+async function timerSeries(generation) {
+  const shots = settings.timerSeries ? 3 : 1;
+  for (let index = 0; index < shots; index++) {
+    if (index) {
+      await wait(1100);
+      if (countdownTimer || generation !== cameraGeneration || document.querySelector('dialog[open]')) return;
+    }
+    while (capturing) await wait(50);
+    await capture('timer');
+  }
+  if (shots > 1) toast(`Took ${shots} shots: pick the best in Photos`, 2200);
+}
 function startCountdown(seconds) {
   if (countdownTimer) { cancelCountdown(); return; }
+  const generation = cameraGeneration;
   let remaining = seconds;
   const element = $('countdown');
   $('shutter').classList.add('timing');
@@ -816,12 +830,12 @@ function startCountdown(seconds) {
     if (document.querySelector('dialog[open]')) { cancelCountdown(); return; }
     if (remaining <= 0) {
       cancelCountdown();
-      capture('timer');
+      timerSeries(generation);
       return;
     }
     element.textContent = remaining;
     element.hidden = false;
-    if (remaining <= 3) { speak(String(remaining), { force: true }); vibrate(8); }
+    if (remaining <= 3) { speak(remaining === 1 && profiles[scene()]?.people ? 'Big smiles!' : String(remaining), { force: true }); vibrate(8); }
     if (settings.sounds && !settings.voice) sounds.tick();
     remaining--;
     countdownTimer = setTimeout(step, 1000);
@@ -1213,6 +1227,7 @@ function init() {
   bindToggle('burst', 'burst');
   bindToggle('night-mode', 'nightMode');
   bindToggle('zebra', 'zebra');
+  bindToggle('timer-series', 'timerSeries');
   bindToggle('auto-straighten', 'autoStraighten');
   bindToggle('self-directed', 'selfDirected', (on) => {
     director.reset();
