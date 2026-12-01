@@ -395,6 +395,8 @@ Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runne
 - Checked on desktop, a phone held sideways and an upright tablet; fixes from that: the hands-on panel and side panels in portrait, the goal box covering side panels, "Seats 1" on gym kit, long item names, report notes coloured by meaning.
 - Every change was compiled, tested headless, built by CI, deployed and checked with screenshots (desktop, and phone or tablet where layout changed). Fixes found that way: the open button clipping on a portrait tablet, the hotel tagline beside its button on touch screens, the hands-on panel position, the goal box covering the side panel, touch wording, unearned trophies showing filled stars, crowded shop and restaurant rows.
 
+**For developers:** `games/letsopena/README.md` explains the layout, the headless checks (`test`, `play`, `scenarios`, `career`), the live-build test hooks (`qa=event`, `qa=dailyend`, `qa=seasonend`, `qa=handson`) and how to start a new game with `tools/new-game.sh` (fixed this morning: it would have built a new game over the café; checked with a dry run).
+
 **Gates at hand-over (10:00):** bar 69/69 tests, balance 17/18, every game's and the engine's compile check 0 errors, `npm run check` OK; series tests café 24, restaurant 22, bakery 22, shop 23, gym 22, hotel 22 (each includes the 11 shared `[series]` checks).
 
 **Not done / next**
