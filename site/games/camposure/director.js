@@ -90,7 +90,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       const sorted = [...people].sort((a, b) => a.box.x - b.box.x);
       const widths = sorted.map((person) => person.box.w || 0.1);
       const gaps = sorted.slice(1).map((person, index) => person.box.x - (sorted[index].box.x + sorted[index].box.w));
-      if (gaps.some((gap, index) => gap > Math.max(widths[index], widths[index + 1]) * 0.6)) {
+      if (gaps.some((gap, index) => gap > Math.max(widths[index], widths[index + 1]) * 0.8)) {
         add({ id: 'closer', priority: 55, weight: 12, who: 'subject', text: you ? 'Squeeze in closer together' : 'Ask everyone to move closer together' });
       }
     }
