@@ -6,6 +6,7 @@ import { straighten, straightenAngle } from './straighten.js';
 import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
 import { nextPrompt } from './prompts.js';
 import { lightScore, createLightFinder } from './lightfinder.js';
+import { phoneGuidance } from './guidance.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -27,7 +28,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, motionArrows: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -65,6 +66,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
+let overlayState = null;
 let gallery = null, lightFinder = null, finderView = null;
 const shotsDone = new Map(); // scene -> Set of shot ids taken this session
 let trayTimer = 0, lastChime = 0, focusLocked = false;
@@ -203,6 +205,7 @@ function stopCamera() {
   video.srcObject = null;
   capabilities = {};
   running = false;
+  overlayState = null;
   cancelLoop();
   wakeLock?.release?.().catch(() => {});
   wakeLock = null;
@@ -436,7 +439,9 @@ function tick() {
         const active = vision, generation = cameraGeneration;
         active.detect(video, now, which).then((result) => {
           detectErrors = 0;
-          detectCost = detectCost ? detectCost * 0.8 + (performance.now() - now) * 0.2 : performance.now() - now;
+          // Running one model on this frame takes about half as long: count it as a full frame's cost.
+          const cost = (performance.now() - now) * (which.faces && which.poses ? 1 : 2);
+          detectCost = detectCost ? detectCost * 0.8 + cost * 0.2 : cost;
           if (vision !== active || generation !== cameraGeneration || !running) return;
           storeRaw(result);
           analyse(performance.now(), cachedRaw);
@@ -448,6 +453,8 @@ function tick() {
       interval = Math.max(66, Math.min(250, (performance.now() - now) * 1.6));
     }
     drawLevel();
+    // Redraw the overlay every frame so the movement arrows animate smoothly between tracking results.
+    if (overlayState?.motion) overlay.draw({ ...overlayState, time: now });
   } catch (error) {
     console.warn(error);
   }
@@ -560,7 +567,8 @@ function wantsObjects(people) {
   return settings.mode === 'auto' && !people.some((person) => person.head && person.head.size > 0.03);
 }
 function ensureObjects() {
-  if (objectModel || objectLoading) return;
+  // Wait for tracking to load first, so pet/food detection can share its worker.
+  if (objectModel || objectLoading || visionLoading) return;
   objectLoading = (vision?.worker ? vision.loadObjects() : loadObjects())
     .then((model) => { objectModel = model; })
     .catch((error) => { console.warn('Object detection unavailable', error); })
@@ -685,7 +693,7 @@ function togglePoseTray(open = $('pose-tray').hidden) {
 
 function updateAutoScene(people, now) {
   // Don't decide anything until tracking has actually produced results (slow devices take a few seconds).
-  if (!vision || tickCount < 3) return;
+  if (visionLoading || (vision && tickCount < 3)) return;
   const front = isFront();
   // Count people of a similar size to the main subject, so distant bystanders don't make it a group.
   const main = mainSubject(people.filter((person) => person.head));
@@ -709,12 +717,27 @@ function updateAutoScene(people, now) {
   }
 }
 
+// ---------- Movement arrows ----------
+function motionFor(currentScene, people) {
+  const device = { ...sensors.state };
+  const guidance = phoneGuidance({ profile: profiles[currentScene], people, mirrored: isFront(), device, horizon: horizonSeen >= 3 && currentScene === 'scenery' ? horizon : null });
+  if (!guidance.move && !guidance.rotate && !guidance.distance) return null;
+  const holding = isFront(); // In a selfie you move the phone itself; otherwise you (or the subject) step.
+  return {
+    ...guidance,
+    furtherText: holding ? 'Hold the phone further away' : settings.selfDirected ? 'Step back from the camera' : 'Step back',
+    closerText: holding ? 'Bring the phone closer' : settings.selfDirected ? 'Step closer to the camera' : 'Step closer',
+  };
+}
+
 // ---------- Rendering ----------
 const youAreSubject = () => isFront() || settings.selfDirected;
 const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', optional: () => 'Ready · optional', finder: () => 'Light finder', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
-  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null });
+  overlayState = { people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null };
+  overlayState.motion = settings.motionArrows && !finderView && !countdownTimer ? motionFor(currentScene, people) : null;
+  overlay.draw({ ...overlayState, time: now });
   const cue = $('cue');
   let who, text, arrow = '';
   const readyNow = view.ready && view.score >= 80;
@@ -1328,6 +1351,7 @@ function init() {
   bindToggle('night-mode', 'nightMode');
   bindToggle('zebra', 'zebra');
   bindToggle('timer-series', 'timerSeries');
+  bindToggle('motion-arrows', 'motionArrows');
   bindToggle('tracking-worker', 'trackingWorker');
   bindToggle('auto-straighten', 'autoStraighten');
   bindToggle('self-directed', 'selfDirected', (on) => {

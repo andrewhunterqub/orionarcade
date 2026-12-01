@@ -1,9 +1,9 @@
 // Offline support. App files: network first (so updates arrive straight away), cache as fallback.
 // Pinned runtime and model downloads: cache first, since their URLs never change content.
-const APP_CACHE = 'camposure-app-v18';
+const APP_CACHE = 'camposure-app-v19';
 const MODEL_CACHE = 'camposure-models-v1';
 const APP_FILES = ['./', './index.html', './styles.css', './app.js', './coaching.js', './analysis.js', './director.js', './overlay.js', './sensors.js',
-  './photos.js', './poses.js', './shots.js', './bokeh.js', './horizon.js', './sounds.js', './stack.js', './straighten.js', './enhance.js', './shotlist.js', './gallery.js', './prompts.js', './lightfinder.js', './vision-worker.js', './stats.js', './vision.js', './resources.js', './scene-detection.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
+  './photos.js', './poses.js', './shots.js', './bokeh.js', './horizon.js', './sounds.js', './stack.js', './straighten.js', './enhance.js', './shotlist.js', './gallery.js', './prompts.js', './lightfinder.js', './vision-worker.js', './stats.js', './guidance.js', './vision.js', './resources.js', './scene-detection.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
 const MODEL_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com'];
 
 self.addEventListener('install', (event) => {

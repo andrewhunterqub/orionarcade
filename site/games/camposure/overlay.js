@@ -20,6 +20,102 @@ function makeStripes(context) {
   return context.createPattern(tile, 'repeat');
 }
 
+// Animated phone-movement arrows: a sliding chevron arrow for moving/tilting, an arc for rotating,
+// and corner arrows for closer/further. Positions are in screen pixels.
+function label(context, text, x, y) {
+  context.font = '700 14px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const w = context.measureText(text).width + 18;
+  context.fillStyle = '#000000b0';
+  context.beginPath();
+  if (context.roundRect) context.roundRect(x - w / 2, y - 13, w, 26, 13); else context.rect(x - w / 2, y - 13, w, 26);
+  context.fill();
+  context.fillStyle = '#eaffde';
+  context.fillText(text, x, y + 1);
+}
+function chevron(context, x, y, angle, size, alpha) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.globalAlpha = alpha;
+  context.beginPath();
+  context.moveTo(-size * 0.5, -size * 0.7);
+  context.lineTo(size * 0.35, 0);
+  context.lineTo(-size * 0.5, size * 0.7);
+  context.stroke();
+  context.restore();
+}
+// A solid arrow from (x1, y1) to (x2, y2), outlined for contrast on any background.
+function arrow(context, x1, y1, x2, y2, size, colour) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const head = size * 2.4;
+  const bx = x2 - Math.cos(angle) * head * 0.8, by = y2 - Math.sin(angle) * head * 0.8;
+  const path = () => {
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(bx, by);
+    context.moveTo(x2, y2);
+    context.lineTo(x2 - Math.cos(angle - 0.5) * head, y2 - Math.sin(angle - 0.5) * head);
+    context.moveTo(x2, y2);
+    context.lineTo(x2 - Math.cos(angle + 0.5) * head, y2 - Math.sin(angle + 0.5) * head);
+  };
+  context.lineWidth = size + 4;
+  context.strokeStyle = '#000000a0';
+  path(); context.stroke();
+  context.lineWidth = size;
+  context.strokeStyle = colour;
+  path(); context.stroke();
+}
+function drawMotion(context, motion, width, height, time) {
+  const cx = width / 2, cy = height / 2, unit = Math.min(width, height);
+  const phase = (time % 1200) / 1200; // Repeating animation, 1.2 s.
+  const pulse = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+  const keep = (x, y, margin = 80) => [Math.min(width - margin, Math.max(margin, x)), Math.min(height - 20, Math.max(20, y))];
+  context.save();
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  if (motion.move) {
+    const { x, y } = motion.move;
+    const angle = Math.atan2(y * height, x * width);
+    const length = Math.max(unit * 0.2, Math.min(unit * 0.34, Math.hypot(x * width, y * height) * 1.3));
+    // The arrow grows out from the centre and back, so it reads as "move this way".
+    const reach = length * (0.75 + 0.25 * pulse);
+    arrow(context, cx, cy, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, Math.max(6, unit * 0.025), '#d3ef9b');
+    const horizontal = Math.abs(x * width) > Math.abs(y * height);
+    const text = horizontal ? `Move phone ${x > 0 ? 'right' : 'left'}` : `Tilt phone ${y > 0 ? 'down' : 'up'}`;
+    label(context, text, ...keep(cx - Math.cos(angle) * 40, cy - Math.sin(angle) * 40 + (horizontal ? 36 : 0)));
+  }
+  if (Math.abs(motion.rotate) > 0) {
+    // An arc around the centre, with a head that sweeps in the direction to turn the phone.
+    const radius = unit * 0.2, clockwise = motion.rotate > 0;
+    const start = -Math.PI / 2 - 0.9, end = -Math.PI / 2 + 0.9;
+    const head = clockwise ? start + (end - start) * (0.35 + 0.65 * phase) : end - (end - start) * (0.35 + 0.65 * phase);
+    for (const [lineWidth, colour] of [[9, '#00000080'], [5, '#ffcf70']]) {
+      context.lineWidth = lineWidth;
+      context.strokeStyle = colour;
+      context.beginPath();
+      if (clockwise) context.arc(cx, cy, radius, start, head);
+      else context.arc(cx, cy, radius, head, end);
+      context.stroke();
+      chevron(context, cx + Math.cos(head) * radius, cy + Math.sin(head) * radius, head + (clockwise ? Math.PI / 2 : -Math.PI / 2), unit * 0.05, 1);
+    }
+    label(context, `Rotate phone ${clockwise ? '↻' : '↺'} ${Math.round(Math.abs(motion.rotate))}°`, ...keep(cx, cy - radius - 26));
+  }
+  if (motion.distance) {
+    // Four diagonal arrows: outwards for "further away", inwards for "closer".
+    const outwards = motion.distance > 0;
+    const inner = unit * 0.16, outer = unit * (0.3 + 0.04 * pulse);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const from = outwards ? inner : outer, to = outwards ? outer : inner;
+      const k = Math.SQRT1_2;
+      arrow(context, cx + sx * from * k, cy + sy * from * k, cx + sx * to * k, cy + sy * to * k, Math.max(5, unit * 0.02), '#d3ef9b');
+    }
+    label(context, outwards ? motion.furtherText || 'Further away' : motion.closerText || 'Closer', ...keep(cx, cy + unit * 0.36));
+  }
+  context.restore();
+}
+
 export function createOverlay(canvas) {
   const context = canvas.getContext('2d');
   let width = 0, height = 0, ratio = 1, stripes = null;
@@ -38,7 +134,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null, motion = null, time = 0 }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -107,6 +203,7 @@ export function createOverlay(canvas) {
         context.stroke();
         context.setLineDash([]);
       }
+      if (motion) drawMotion(context, motion, width, height, time);
       if (!showTracking) return;
       for (const { box, label } of objects) {
         // Corner brackets around detected pets and dishes.

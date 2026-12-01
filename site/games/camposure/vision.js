@@ -202,24 +202,38 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
   const [faceModel, poseModel] = await Promise.all([fetchWithProgress(modelUrls.face, report('face')), fetchWithProgress(poseUrl, report('pose'))]);
   const worker = new Worker(workerUrl);
   const ready = await new Promise((resolve) => {
-    const timeout = setTimeout(() => resolve({ type: 'error', message: 'timed out' }), 60000);
-    worker.onmessage = ({ data }) => { clearTimeout(timeout); resolve(data); };
+    // A generous limit while the runtime downloads; a short one once it has loaded.
+    let timeout = setTimeout(() => resolve({ type: 'error', message: 'timed out' }), 180000);
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'loaded') { clearTimeout(timeout); timeout = setTimeout(() => resolve({ type: 'error', message: 'timed out' }), 45000); return; }
+      clearTimeout(timeout);
+      resolve(data);
+    };
     worker.onerror = () => { clearTimeout(timeout); resolve({ type: 'error', message: 'worker failed' }); };
     worker.postMessage({ type: 'init', runtimeBase, maxPeople, delegate: 'GPU', faceModel: faceModel.buffer, poseModel: poseModel.buffer }, [faceModel.buffer, poseModel.buffer]);
   });
   if (ready.type !== 'ready' || ready.delegate !== 'GPU') { worker.terminate(); return null; }
   const pending = new Map();
-  let nextId = 0;
-  worker.onmessage = ({ data }) => {
-    const request = pending.get(data.id);
+  let nextId = 0, closed = false;
+  const settle = (id, fn, value) => {
+    const request = pending.get(id);
     if (!request) return;
-    pending.delete(data.id);
-    if (data.type === 'result' || data.type === 'objects-ready') request.resolve(data.result);
-    else request.reject(new Error(data.message));
+    pending.delete(id);
+    clearTimeout(request.timer);
+    request[fn](value);
   };
-  const call = (message, transfer = []) => new Promise((resolve, reject) => {
+  const failAll = (message) => { for (const id of [...pending.keys()]) settle(id, 'reject', new Error(message)); };
+  worker.onmessage = ({ data }) => {
+    if (data.type === 'result' || data.type === 'objects-ready') settle(data.id, 'resolve', data.result);
+    else settle(data.id, 'reject', new Error(data.message));
+  };
+  // A crashed or killed worker sends nothing: reject everything so the app can fall back.
+  worker.onerror = () => failAll('worker crashed');
+  worker.onmessageerror = () => failAll('worker message error');
+  const call = (message, transfer = [], ms = 4000) => new Promise((resolve, reject) => {
+    if (closed) { transfer.forEach((item) => item.close?.()); reject(new Error('closed')); return; }
     const id = nextId++;
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, timer: setTimeout(() => settle(id, 'reject', new Error('timed out')), ms) });
     worker.postMessage({ ...message, id }, transfer);
   });
   return {
@@ -232,7 +246,7 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
     /** The pet and food detector, in the same worker. Same interface as loadObjects(), but detect() returns a promise. */
     async loadObjects() {
       const model = await fetchWithProgress(objectModelUrl);
-      await call({ type: 'init-objects', model: model.buffer, labels: [...PET_LABELS, ...FOOD_LABELS] }, [model.buffer]);
+      await call({ type: 'init-objects', model: model.buffer, labels: [...PET_LABELS, ...FOOD_LABELS] }, [model.buffer], 30000);
       return {
         worker: true,
         async detect(source, timestamp) {
@@ -243,8 +257,8 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
       };
     },
     close() {
-      for (const request of pending.values()) request.reject(new Error('closed'));
-      pending.clear();
+      closed = true;
+      failAll('closed');
       worker.postMessage({ type: 'close' });
       setTimeout(() => worker.terminate(), 500);
     },

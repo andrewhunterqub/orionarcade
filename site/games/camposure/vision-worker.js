@@ -12,6 +12,7 @@ self.onmessage = async ({ data }) => {
       self.exports = {};
       importScripts(url);
       URL.revokeObjectURL(url);
+      self.postMessage({ type: 'loaded' });
       const { FilesetResolver, FaceLandmarker, PoseLandmarker } = self.exports;
       fileset = await FilesetResolver.forVisionTasks(`${data.runtimeBase}/wasm`);
       let used = 'GPU';
