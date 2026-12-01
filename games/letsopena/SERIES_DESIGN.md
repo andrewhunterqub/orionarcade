@@ -368,6 +368,10 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 **Longer careers (1 Dec, early hours):** each game's six goals are followed by five shared long-game goals (£15,000 in the bank, through the first year, four stars from 60 reviews, £40,000, 4.5 stars from 150), so a career is eleven goals ("Goal n of 11" in the goal box). Goals further down count and pay if reached first, so one hard goal (four stars, for a struggling shop) no longer stalls everything after it. `dotnet run -c Release -- career` shows when the scripted player reaches each over 24 weeks: café, bakery and shop 6 of 11, hotel 5, restaurant and gym 10. The scripted players are average; the rating goals are the hard part for them (café 3.6★, shop 2.8★, hotel 3.1★).
 
+| Season review | new | `PremisesGame.MarkSeasonStart/LastSeason`, `HudShell.ShowSeasonReview`, runner shows it on the first morning of a season | nothing |
+
+**Season review and the arcade (1 Dec, early hours):** every 28 days a career shows the season in review (trading profit, rating and its change, reviews, trophies) and a placing in the town's (fictional) Small Business Awards: highly commended from 3.3★, bronze 3.7★, silver 4.1★, gold 4.5★, bronze and up needing a profit. On the arcade, tags have friendly names ("Let's Open A…", "Early access"), `?tag=lets-open-a` opens the library filtered to the series, and every series title screen has an "All of them" button that goes there.
+
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
 **Tooling**: `tools/new-game.sh` makes a new game; `letsopena-build.yml` builds any game (race-safe when several land at once); `loab-ci.yml` runs every game's tests and compile checks on each push.
