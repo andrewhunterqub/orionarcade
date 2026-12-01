@@ -44,6 +44,33 @@ namespace Rest.Sim
             if (S.applicants.Count == 0) Applicants();
         }
 
+        // ---- Menu engineering (task R4): which dishes earn their place ----
+
+        public enum DishClass { Star, PloughHorse, Puzzle, Dog }
+
+        /// For each course, every dish on the menu classed by popularity (above 70% of an equal share of the
+        /// course's sales) and margin (above the course's average margin).
+        public List<(MenuDish m, DishDef d, DishClass c, float margin)> MenuEngineering()
+        {
+            var list = new List<(MenuDish, DishDef, DishClass, float)>();
+            foreach (Course course in Enum.GetValues(typeof(Course)))
+            {
+                var on = S.menu.FindAll(m => m.on && RestContent.Dish(m.id) is DishDef d && d.Course == course && d.UnlockDay <= S.day);
+                if (on.Count == 0) continue;
+                float total = 0, marginSum = 0;
+                foreach (var m in on) { total += m.soldAvg; marginSum += m.price - RestContent.Dish(m.id).Cost; }
+                float popLine = 0.7f * total / on.Count, marginLine = marginSum / on.Count;
+                foreach (var m in on)
+                {
+                    var d = RestContent.Dish(m.id);
+                    float margin = m.price - d.Cost;
+                    bool popular = m.soldAvg >= popLine, earns = margin >= marginLine;
+                    list.Add((m, d, popular ? (earns ? DishClass.Star : DishClass.PloughHorse) : (earns ? DishClass.Puzzle : DishClass.Dog), margin));
+                }
+            }
+            return list;
+        }
+
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => RestEvents.All;
         // Hands-on (shared timing bar).
@@ -176,7 +203,7 @@ namespace Rest.Sim
             foreach (var it in S.items) { var d = Catalog.Item(it.id); if (d.Fn == ItemFn.Seat || d.Fn == ItemFn.Station) it.wear = Math.Min(100, it.wear + 0.4f); }
             for (int i = 0; i < S.awareness.Length; i++) S.awareness[i] = Math.Max(0, S.awareness[i] * 0.995f + 0.002f);
             foreach (var m in S.staff) m.nightsWorked++;
-            // Goals: celebrate and pay out.
+            foreach (var m in S.menu) m.soldAvg = m.on ? m.soldAvg * 0.7f + m.soldToday * 0.3f : m.soldAvg * 0.7f;
             LastDay = rec;
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);

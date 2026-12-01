@@ -71,6 +71,15 @@ static class Program
         T("goals progress", () => { var g = Play(21, 5, false); return g.S.goalIndex >= 2 ? null : $"goal index {g.S.goalIndex}"; });
         T("several seeds play a fortnight", () => { for (ulong sd = 20; sd < 26; sd++) Play(14, sd, false); return null; });
         T("no chef, no opening", () => { var g = RestGame.NewCareer(9); g.S.staff.RemoveAll(m => m.role == Roles.Chef); return g.Open() != null ? null : "opened without a chef"; });
+        T("menu engineering classes every dish on the menu", () =>
+        {
+            var g = Play(7, 4, false);
+            var me = g.MenuEngineering();
+            int on = g.S.menu.Count(m => m.on && RestContent.Dish(m.id).UnlockDay <= g.S.day);
+            if (me.Count != on) return $"{me.Count} classed, {on} on the menu";
+            if (!me.Any(x => x.c == RestGame.DishClass.Star)) return "no stars at all";
+            return me.All(x => x.m.soldAvg >= 0) ? null : "negative sales";
+        });
         return Harness.Summary();
     }
 }

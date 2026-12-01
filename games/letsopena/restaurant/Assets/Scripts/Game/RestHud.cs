@@ -154,6 +154,17 @@ namespace Rest.Game
             }
             Add(Lbl("WHO KNOWS ABOUT YOU", "section"));
             for (int i = 0; i < RestContent.Crowds.Count; i++) Add(Row(Lbl(RestContent.Crowds[i].Plural, "row-label"), Bar(s.awareness[i])));
+            Add(Lbl("MENU ENGINEERING", "section"));
+            Add(Lbl("Each dish against the rest of its course: how often it's ordered (a running average) and what it makes over its ingredients.", "hint"));
+            string[] what = { "Star: popular and profitable. Keep it.", "Plough horse: popular but earns little. Try a little more on the price.", "Puzzle: earns well but few order it. Worth pushing.", "Dog: unpopular and earns little. Think about dropping it." };
+            string[] cls = { "good-text", null, null, "bad-text" };
+            foreach (var (m, d, c, margin) in G.MenuEngineering())
+            {
+                var card = El("card");
+                card.Add(Row(Lbl(d.Name, "card-title"), Lbl("  " + RestContent.CourseNames[(int)d.Course], "card-sub"), Spacer(), Lbl($"{m.soldAvg:0.0} a day, {Money(margin)} each", "price")));
+                card.Add(Lbl(what[(int)c], "card-sub", cls[(int)c]));
+                Add(card);
+            }
         }
 
         // =====================================================================================

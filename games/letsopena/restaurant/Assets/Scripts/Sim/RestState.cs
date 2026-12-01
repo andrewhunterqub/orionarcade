@@ -11,6 +11,7 @@ namespace Rest.Sim
         public bool on = true;
         public float price;
         public int soldToday;
+        public float soldAvg;   // a running average of a day's sales (menu engineering, task R4)
     }
 
     [Serializable]
