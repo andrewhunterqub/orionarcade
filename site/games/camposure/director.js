@@ -415,7 +415,6 @@ export function arrowSymbol(direction) {
   return ({ ...ARROWS, cw: '↻', ccw: '↺' })[direction] || '';
 }
 
-/** One-line reasons, shown in the tips sheet so the directions teach as well as direct. */
 /** Where someone stands as seen on screen: "on the left", "in the middle", "2nd from the left". */
 export function positionName(index, count) {
   if (count === 2) return index === 0 ? 'on the left' : 'on the right';
@@ -423,6 +422,7 @@ export function positionName(index, count) {
   return `${['1st', '2nd', '3rd'][index] || `${index + 1}th`} from the left`;
 }
 
+/** One-line reasons, shown in the tips sheet so the directions teach as well as direct. */
 export const WHY = {
   arms: 'A gap between arm and waist shows the shape of the body; arms pressed flat make it look wider.',
   back: 'Cropping the top of the head or a face at the edge looks accidental.',
