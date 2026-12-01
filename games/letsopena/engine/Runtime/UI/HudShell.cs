@@ -352,7 +352,7 @@ namespace Orion.LetsOpenA.UI
                 bool got = g.HasTrophy(t.Id);
                 var card = El("card");
                 if (!got) card.AddToClassList("card-locked");
-                card.Add(Row(Lbl((got ? "★ " : "☆ ") + t.Name, "card-title"), Spacer(), Lbl(got ? "Earned" : "", "good-text")));
+                card.Add(Row(Lbl((got ? "<color=#f0c050>★</color> " : "<color=#5a4a3a>★</color> ") + t.Name, "card-title"), Spacer(), Lbl(got ? "Earned" : "Not yet", got ? "good-text" : "card-sub")));
                 card.Add(Lbl(t.Desc, "card-sub"));
                 m.Add(card);
             }
