@@ -4,7 +4,7 @@ import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
-import { assess, createDirector, profiles, arrowSymbol } from './director.js';
+import { assess, createDirector, profiles, arrowSymbol, WHY } from './director.js';
 import { createOverlay } from './overlay.js';
 import { createSensors } from './sensors.js';
 import { createPhotoStore, fileName } from './photos.js';
@@ -969,7 +969,14 @@ function renderTips() {
 }
 function renderLiveIssues(assessment) {
   const issues = assessment?.issues || [];
-  $('live-issues').replaceChildren(...(issues.length ? issues.map((issue) => Object.assign(document.createElement('li'), { textContent: issue.text })) :
+  $('live-issues').replaceChildren(...(issues.length ? issues.map((issue) => {
+    const item = document.createElement('li');
+    const text = document.createElement('b');
+    text.textContent = issue.text;
+    item.append(text);
+    if (WHY[issue.id]) item.append(document.createElement('br'), WHY[issue.id]);
+    return item;
+  }) :
     [Object.assign(document.createElement('li'), { textContent: track ? 'Nothing to fix right now.' : 'Start the camera for live checks.' })]));
 }
 
