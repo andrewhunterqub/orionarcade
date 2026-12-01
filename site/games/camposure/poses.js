@@ -10,84 +10,84 @@ const standing = { leftThigh: 88, leftShin: 90, rightThigh: 92, rightShin: 90 };
 
 export const POSES = [
   {
-    id: 'hip', name: 'Hand on hip', scenes: ['portrait', 'outfit'], mirror: true,
+    id: 'hip', flattering: 0.95, name: 'Hand on hip', scenes: ['portrait', 'outfit'], mirror: true,
     steps: ['Turn the body slightly to one side', 'Put one hand on the hip, elbow out', 'Let the other arm hang loose'],
     limbs: { ...relaxed, leftUpper: 55, leftFore: 150, ...standing },
     weights: { leftUpper: 1, leftFore: 1.4, rightUpper: 0.6, rightFore: 0.4 },
     hints: { leftArm: 'Put the hand on the hip, elbow pointing out', rightArm: 'Let the other arm relax down by the side' },
   },
   {
-    id: 'pockets', name: 'Hands in pockets', scenes: ['portrait', 'outfit'], mirror: false,
+    id: 'pockets', flattering: 0.8, name: 'Hands in pockets', scenes: ['portrait', 'outfit'], mirror: false,
     steps: ['Slide both hands into the front pockets', 'Relax the shoulders down', 'Shift weight onto one leg'],
     limbs: { leftUpper: 72, leftFore: 115, rightUpper: 108, rightFore: 65, ...standing },
     weights: { leftUpper: 0.6, leftFore: 1, rightUpper: 0.6, rightFore: 1 },
     hints: { leftArm: 'Both hands into the pockets, elbows slightly out', rightArm: 'Both hands into the pockets, elbows slightly out' },
   },
   {
-    id: 'crossed', name: 'Arms crossed', scenes: ['portrait'], mirror: false,
+    id: 'crossed', flattering: 0.55, name: 'Arms crossed', scenes: ['portrait'], mirror: false,
     steps: ['Fold the arms loosely at chest height', 'Keep the shoulders relaxed', 'Chin slightly forward and down'],
     limbs: { leftUpper: 82, leftFore: 190, rightUpper: 98, rightFore: -10 },
     weights: { leftUpper: 0.5, leftFore: 1.2, rightUpper: 0.5, rightFore: 1.2 },
     hints: { leftArm: 'Fold the arms loosely across the chest', rightArm: 'Fold the arms loosely across the chest' },
   },
   {
-    id: 'chin', name: 'Hand to chin', scenes: ['portrait', 'selfie'], mirror: true,
+    id: 'chin', flattering: 0.75, name: 'Hand to chin', scenes: ['portrait', 'selfie'], mirror: true,
     steps: ['Bring one hand up, resting lightly near the chin or jaw', 'Keep the touch light: no pressing on the face', 'Other arm relaxed or across the body'],
     limbs: { ...relaxed, leftUpper: 105, leftFore: -105 },
     weights: { leftUpper: 0.8, leftFore: 1.6, rightUpper: 0.3, rightFore: 0.3 },
     hints: { leftArm: 'Bring one hand up lightly to the chin', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'hair', name: 'Hand in hair', scenes: ['portrait', 'outfit', 'selfie'], mirror: true,
+    id: 'hair', flattering: 0.7, name: 'Hand in hair', scenes: ['portrait', 'outfit', 'selfie'], mirror: true,
     steps: ['Raise one hand and run it gently through the hair', 'Elbow up and out to the side', 'Look slightly away from the camera, then back'],
     limbs: { ...relaxed, leftUpper: -40, leftFore: -150, ...standing },
     weights: { leftUpper: 1.2, leftFore: 1.2, rightUpper: 0.3, rightFore: 0.3 },
     hints: { leftArm: 'Raise one hand to the hair, elbow up and out', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'step', name: 'Step forward', scenes: ['outfit'], mirror: true,
+    id: 'step', flattering: 0.95, name: 'Step forward', scenes: ['outfit'], mirror: true,
     steps: ['Weight on the back leg', 'Front foot forward, knee softly bent', 'Arms loose, or one hand on the hip'],
     limbs: { ...relaxed, leftThigh: 78, leftShin: 100, rightThigh: 95, rightShin: 92 },
     weights: { leftThigh: 1, leftShin: 1.4, rightThigh: 0.6, rightShin: 0.6, leftUpper: 0.2, rightUpper: 0.2 },
     hints: { leftLeg: 'Bend the front knee softly, foot forward', rightLeg: 'Keep the weight on the back leg' },
   },
   {
-    id: 'cheer', name: 'Arms up', scenes: ['group', 'groupSelfie', 'outfit', 'portrait'], mirror: false,
+    id: 'cheer', flattering: 0.75, name: 'Arms up', scenes: ['group', 'groupSelfie', 'outfit', 'portrait'], mirror: false,
     steps: ['Everyone throws both arms up', 'Big smiles', 'Take a burst: someone always blinks'],
     limbs: { leftUpper: -45, leftFore: -75, rightUpper: -135, rightFore: -105 },
     weights: { leftUpper: 1, leftFore: 1, rightUpper: 1, rightFore: 1 },
     hints: { leftArm: 'Both arms up high!', rightArm: 'Both arms up high!' },
   },
   {
-    id: 'wave', name: 'Wave', scenes: ['portrait', 'group', 'selfie', 'groupSelfie'], mirror: true,
+    id: 'wave', flattering: 0.5, name: 'Wave', scenes: ['portrait', 'group', 'selfie', 'groupSelfie'], mirror: true,
     steps: ['Raise one hand to shoulder height, palm to the camera', 'Big natural smile', 'Look into the lens'],
     limbs: { ...relaxed, leftUpper: 20, leftFore: UP },
     weights: { leftUpper: 0.8, leftFore: 1.4, rightUpper: 0.3, rightFore: 0.3 },
     hints: { leftArm: 'Raise one hand to shoulder height for a wave', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'hips', name: 'Hands on hips', scenes: ['portrait', 'outfit'], mirror: false,
+    id: 'hips', flattering: 0.8, name: 'Hands on hips', scenes: ['portrait', 'outfit'], mirror: false,
     steps: ['Both hands on the hips, elbows out', 'Feet hip-width apart, weight even', 'Chin forward and slightly down'],
     limbs: { leftUpper: 50, leftFore: 140, rightUpper: 130, rightFore: 40, ...standing },
     weights: { leftUpper: 1, leftFore: 1.2, rightUpper: 1, rightFore: 1.2 },
     hints: { leftArm: 'Both hands on the hips, elbows out', rightArm: 'Both hands on the hips, elbows out' },
   },
   {
-    id: 'open', name: 'Arms wide', scenes: ['outfit', 'portrait', 'group'], mirror: false,
+    id: 'open', flattering: 0.7, name: 'Arms wide', scenes: ['outfit', 'portrait', 'group'], mirror: false,
     steps: ['Open both arms out wide at shoulder height', 'Chest up, look up and out', 'Great with a big view behind'],
     limbs: { leftUpper: -10, leftFore: -20, rightUpper: 190, rightFore: 200, ...standing },
     weights: { leftUpper: 1, leftFore: 1, rightUpper: 1, rightFore: 1 },
     hints: { leftArm: 'Open both arms out wide', rightArm: 'Open both arms out wide' },
   },
   {
-    id: 'peace', name: 'Peace sign', scenes: ['selfie', 'groupSelfie', 'portrait', 'group'], mirror: true,
+    id: 'peace', flattering: 0.6, name: 'Peace sign', scenes: ['selfie', 'groupSelfie', 'portrait', 'group'], mirror: true,
     steps: ['Raise one hand beside the face', 'Peace sign, palm to the camera', 'Keep the hand clear of the face'],
     limbs: { ...relaxed, leftUpper: 75, leftFore: -80 },
     weights: { leftUpper: 0.6, leftFore: 1.6, rightUpper: 0.2, rightFore: 0.2 },
     hints: { leftArm: 'Raise one hand beside the face for a peace sign', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'jump', name: 'Jump', scenes: ['group', 'outfit'], mirror: false,
+    id: 'jump', flattering: 0.65, name: 'Jump', scenes: ['group', 'outfit'], mirror: false,
     steps: ['Count down together: 3, 2, 1', 'Everyone jumps with knees bent and arms up', 'Use the self-timer or Best of burst'],
     limbs: { leftUpper: -50, leftFore: -70, rightUpper: -130, rightFore: -110, leftThigh: 60, leftShin: 120, rightThigh: 120, rightShin: 60 },
     weights: { leftUpper: 0.8, leftFore: 0.6, rightUpper: 0.8, rightFore: 0.6, leftThigh: 0.6, leftShin: 0.6, rightThigh: 0.6, rightShin: 0.6 },
@@ -210,4 +210,20 @@ export function poseIcon(pose) {
 
 export function posesFor(scene) {
   return POSES.filter((pose) => pose.scenes.includes(scene));
+}
+
+/**
+ * The pose to suggest next: the most flattering idea for the scene, weighted towards what is easy to reach
+ * from how the subject is standing now. `exclude` skips ideas already suggested this session.
+ */
+export function suggestPose(scene, landmarks, aspect, { exclude = [] } = {}) {
+  const candidates = posesFor(scene).filter((pose) => !exclude.includes(pose.id));
+  if (!candidates.length) return null;
+  let best = null, bestScore = -1;
+  for (const pose of candidates) {
+    const closeness = landmarks ? matchPose(pose, landmarks, aspect).score / 100 : 0.5;
+    const score = (pose.flattering ?? 0.6) * 0.65 + closeness * 0.35;
+    if (score > bestScore) { best = pose; bestScore = score; }
+  }
+  return best;
 }

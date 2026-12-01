@@ -16,7 +16,7 @@ import { createSensors } from './sensors.js';
 import { createPhotoStore } from './photos.js';
 import { createGallery } from './gallery.js';
 import { sharpness, toGray, bestShot } from './shots.js';
-import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES } from './poses.js';
+import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES, suggestPose } from './poses.js';
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
@@ -28,7 +28,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, motionArrows: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, motionArrows: true, autoPose: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -67,6 +67,8 @@ let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastS
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let overlayState = null;
+// Automatic pose suggestions: which pose was suggested, which were used, and whether the user turned them off for this mode.
+let suggestedPose = null, usedSuggestions = [], suggestionsDismissed = false, framedSince = 0;
 let gallery = null, lightFinder = null, finderView = null;
 const shotsDone = new Map(); // scene -> Set of shot ids taken this session
 let trayTimer = 0, lastChime = 0, focusLocked = false;
@@ -178,6 +180,9 @@ async function selectMode(id) {
   settings.mode = id;
   save();
   director.reset();
+  if (suggestedPose) { if (activePose === suggestedPose) activePose = null; suggestedPose = null; }
+  suggestionsDismissed = false;
+  usedSuggestions = [];
   renderModes();
   renderTips();
   renderPoseTray();
@@ -602,7 +607,26 @@ function detectObjects(now) {
 }
 
 // ---------- Pose ideas ----------
+// Once the framing is right, suggest a flattering pose (then a different one after each matched shot).
+function maybeSuggestPose(assessment, subject, now) {
+  const currentScene = scene();
+  if (!settings.autoPose || suggestionsDismissed || activePose || !profiles[currentScene]?.people || !subject?.landmarks || !anchorFor(subject.landmarks)) { framedSince = 0; return; }
+  const framed = !assessment.issues.some((issue) => issue.weight >= 12 || issue.who === 'camera');
+  if (!framed) { framedSince = 0; return; }
+  if (!framedSince) { framedSince = now; return; }
+  if (now - framedSince < 1500) return;
+  const pose = suggestPose(currentScene, subject.landmarks, frameAspect, { exclude: usedSuggestions });
+  if (!pose) return;
+  suggestedPose = pose.id;
+  activePose = pose.id;
+  poseMatchedAt = 0;
+  renderPoseTray();
+  setPressed('toggle-poses', true);
+  toast(`Try a flattering pose: ${pose.name}. ${pose.steps[0]}.`, 4000);
+  speak(`Try this pose. ${pose.steps.join('. ')}.`, { force: true });
+}
 function applyPose(assessment, subject, now, people = []) {
+  maybeSuggestPose(assessment, subject, now);
   poseMatches = [];
   const pose = activePose && posesFor(scene()).find((item) => item.id === activePose);
   const badge = $('pose-badge');
@@ -625,7 +649,8 @@ function applyPose(assessment, subject, now, people = []) {
   const weakest = poseMatches.reduce((a, b) => (b.score < a.score ? b : a));
   const score = weakest.score;
   badge.hidden = false;
-  badge.textContent = candidates.length > 1 ? `${pose.name} · ${done}/${candidates.length} matched` : `${pose.name} · ${score}%`;
+  const name = suggestedPose === pose.id ? `Suggested: ${pose.name}` : pose.name;
+  badge.textContent = `${candidates.length > 1 ? `${name} · ${done}/${candidates.length} matched` : `${name} · ${score}%`}${suggestedPose === pose.id ? ' ✕' : ''}`;
   const matched = done === candidates.length;
   badge.classList.toggle('matched', matched);
   if (matched && !poseMatchedAt) { poseMatchedAt = now; vibrate([8, 30, 8]); }
@@ -669,6 +694,7 @@ function renderPoseTray() {
   if (!tray.hidden) document.documentElement.style.setProperty('--tray', `${tray.offsetHeight}px`);
 }
 function selectPose(id) {
+  if (suggestedPose && id !== suggestedPose) suggestedPose = null;
   activePose = id;
   poseMatchedAt = 0;
   director.reset();
@@ -718,9 +744,24 @@ function updateAutoScene(people, now) {
 }
 
 // ---------- Movement arrows ----------
-function motionFor(currentScene, people) {
+// Arrows only for movements the director is actually asking for, so the two never disagree.
+const MOVE_X = new Set(['centre', 'leadRoom', 'groupCentre']);
+const MOVE_Y = new Set(['eyesHigh', 'eyesLow', 'groupHeadroom', 'bodyLow', 'bodyHigh', 'feet']);
+const FURTHER = new Set(['back', 'wide']), CLOSER = new Set(['closer-camera', 'fill']), ROTATE = new Set(['level', 'horizonTilt']);
+function motionFor(currentScene, people, view) {
+  const asked = new Set([view.current, ...view.others].filter(Boolean).map((issue) => issue.id));
+  const has = (set) => [...asked].some((id) => set.has(id));
   const device = { ...sensors.state };
   const guidance = phoneGuidance({ profile: profiles[currentScene], people, mirrored: isFront(), device, horizon: horizonSeen >= 3 && currentScene === 'scenery' ? horizon : null });
+  if (guidance.move) {
+    const move = { x: has(MOVE_X) ? guidance.move.x : 0, y: has(MOVE_Y) ? guidance.move.y : 0 };
+    guidance.move = Math.hypot(move.x, move.y) >= 0.04 ? move : null;
+  }
+  if (!has(ROTATE)) guidance.rotate = 0;
+  if (guidance.distance > 0 && !has(FURTHER)) guidance.distance = 0;
+  if (guidance.distance < 0 && !has(CLOSER)) guidance.distance = 0;
+  if (has(FURTHER) && !guidance.distance) guidance.distance = 1;
+  if (has(CLOSER) && !guidance.distance) guidance.distance = -1;
   if (!guidance.move && !guidance.rotate && !guidance.distance) return null;
   const holding = isFront(); // In a selfie you move the phone itself; otherwise you (or the subject) step.
   return {
@@ -736,7 +777,7 @@ const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () =>
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlayState = { people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null };
-  overlayState.motion = settings.motionArrows && !finderView && !countdownTimer ? motionFor(currentScene, people) : null;
+  overlayState.motion = settings.motionArrows && !finderView && !countdownTimer ? motionFor(currentScene, people, view) : null;
   overlay.draw({ ...overlayState, time: now });
   const cue = $('cue');
   let who, text, arrow = '';
@@ -1072,6 +1113,14 @@ async function capture(reason = 'manual') {
     const yaw = mainSubject(best.people)?.face?.yaw || 0;
     const subject = head ? { eyeY: head.eyeY, top: head.top, x: flip ? 1 - head.x : head.x, yaw: flip ? -yaw : yaw } : null;
     await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: levelBy ? null : subject });
+    // A suggested pose that was matched for this shot: suggest a different one next time.
+    if (suggestedPose && poseMatches.length && poseMatches.every((match) => match.score >= 80)) {
+      usedSuggestions.push(suggestedPose);
+      if (activePose === suggestedPose) activePose = null;
+      suggestedPose = null;
+      framedSince = 0;
+      renderPoseTray();
+    }
     // Shot list: tick off what this capture covers.
     const summary = summariseShot({ subject: mainSubject(best.people), people: best.people, device: sensors.state, objects, horizon: horizonSeen >= 3 ? horizon : null, poseMatched: poseMatches.length > 0 && poseMatches.every((match) => match.score >= 80) });
     const done = shotsDone.get(sceneAtCapture) || new Set();
@@ -1352,6 +1401,14 @@ function init() {
   bindToggle('zebra', 'zebra');
   bindToggle('timer-series', 'timerSeries');
   bindToggle('motion-arrows', 'motionArrows');
+  bindToggle('auto-pose', 'autoPose', (on) => { suggestionsDismissed = false; if (!on && suggestedPose) { if (activePose === suggestedPose) selectPose(null); suggestedPose = null; } });
+  // Tap the pose badge to dismiss a suggestion (no more suggestions in this mode) or clear a chosen pose.
+  $('pose-badge').addEventListener('click', () => {
+    if (suggestedPose) { suggestionsDismissed = true; toast('No more pose suggestions in this mode. Poses has them all.', 2200); }
+    suggestedPose = null;
+    selectPose(null);
+    setPressed('toggle-poses', !$('pose-tray').hidden);
+  });
   bindToggle('tracking-worker', 'trackingWorker');
   bindToggle('auto-straighten', 'autoStraighten');
   bindToggle('self-directed', 'selfDirected', (on) => {

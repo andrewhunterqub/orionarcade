@@ -166,6 +166,14 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   } else if (profile.group && union.y0 < 0.01 && !headCut) {
     add({ id: 'groupHeadroom', priority: 50, weight: 8, arrow: 'up', text: 'Tilt up a little: leave space above the heads' });
   }
+  // Groups: keep the whole group centred (the movement arrows show which way).
+  if (profile.group && people.length > 1 && !headCut && !sideCut) {
+    const offset = (union.x0 + union.x1) / 2 - 0.5;
+    if (Math.abs(offset) > 0.12) {
+      const toward = offset < 0 ? 'right' : 'left'; // Where the picture should move.
+      add({ id: 'groupCentre', priority: 47, weight: 8, arrow: screen(toward), text: you ? `Move the phone ${screen(toward) === 'left' ? 'right' : 'left'} to centre everyone` : `Pan ${toward === 'right' ? 'left' : 'right'} to centre the group` });
+    }
+  }
 
   // Horizontal: keep the subject away from the edges, with space in the direction they face.
   if (!profile.group && head && !sideCut) {
@@ -402,6 +410,7 @@ export const WHY = {
   talking: 'Mid-word mouths rarely look good; wait for a pause.',
   weight: 'Weight on the back leg with a soft front knee is relaxed and flattering.',
   wide: 'The ultra-wide lens fits more people in without stepping back.',
+  groupCentre: 'A centred group feels balanced; off to one side, the empty space looks like a mistake.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
