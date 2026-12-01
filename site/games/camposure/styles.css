@@ -76,6 +76,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .cue[data-who="light"] .cue-who { color: var(--warn); }
 .cue[data-who="ready"] { border-color: #9be37a88; }
 .cue[data-who="ready"] .cue-who { color: var(--good); }
+.cue[data-who="optional"] { border-color: #9be37a55; }
+.cue[data-who="optional"] .cue-who { color: var(--good); }
+.cue[data-who="optional"] .cue-text { font-weight: 550; }
 .cue-text { font-size: clamp(17px, 4.4vw, 22px); font-weight: 650; line-height: 1.25; }
 .praise { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 700; padding: 10px 18px; border-radius: 999px; background: #9be37ae6; color: #10200a; pointer-events: none; animation: praise 1s ease-out forwards; }
 @keyframes praise { from { opacity: 0; transform: translate(-50%, -30%) scale(.9); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } to { opacity: 0; } }

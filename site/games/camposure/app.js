@@ -625,13 +625,19 @@ function updateAutoScene(people, now) {
 
 // ---------- Rendering ----------
 const youAreSubject = () => isFront() || settings.selfDirected;
-const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
+const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', optional: () => 'Ready · optional', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null });
   const cue = $('cue');
   let who, text, arrow = '';
-  if (view.current) {
+  const readyNow = view.ready && view.score >= 80;
+  if (view.current && readyNow && view.current.weight < 12) {
+    // Good enough to shoot: present small refinements as optional.
+    who = 'optional';
+    text = view.current.text;
+    arrow = arrowSymbol(view.current.arrow);
+  } else if (view.current) {
     who = view.current.who;
     text = view.current.text;
     arrow = arrowSymbol(view.current.arrow);
@@ -642,7 +648,7 @@ function render(view, people, assessment, currentScene, now) {
     who = 'tip';
     text = scenes[currentScene]?.frame || 'Compose your shot';
   }
-  if (cue.dataset.text !== text) {
+  if (cue.dataset.text !== text || cue.dataset.who !== who) {
     cue.dataset.text = text;
     cue.dataset.who = who;
     $('cue-text').textContent = text;
@@ -654,7 +660,7 @@ function render(view, people, assessment, currentScene, now) {
   }
   cue.hidden = false;
   // Voice: say a new direction once it has settled, and celebrate when ready.
-  if (view.current && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
+  if (view.current && who !== 'optional' && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
     lastSpoken = { id: view.current.id, at: now };
     speak(view.current.text);
     vibrate(12);
