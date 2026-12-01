@@ -202,7 +202,7 @@ namespace Hotel.Game
             if (r.turnedAway > 0) m.Add(Lbl($"{r.turnedAway} enquiries couldn't find a room they wanted at your rates.", "body"));
             if (r.waited > 0) m.Add(Lbl($"{r.waited} arrivals had to wait for their room to be ready.", "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
-            foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
+            foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
             m.Add(Btn("Next day", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }

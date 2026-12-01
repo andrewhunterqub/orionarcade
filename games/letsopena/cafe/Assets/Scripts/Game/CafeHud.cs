@@ -226,7 +226,7 @@ namespace Cafe.Game
             if (r.freeCoffees > 0) m.Add(Lbl($"{r.freeCoffees} free coffee{(r.freeCoffees == 1 ? "" : "s")} on stamp cards.", "body"));
             if (r.pours > 0) m.Add(Lbl($"You poured {r.pours} drink{(r.pours == 1 ? "" : "s")} yourself" + (r.perfectPours > 0 ? $", {r.perfectPours} with perfect latte art." : "."), "body"));
             if (r.noSeat > 0) m.Add(Lbl($"{r.noSeat} wanted to sit in but couldn't find a seat.", "body"));
-            foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
+            foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
             m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }

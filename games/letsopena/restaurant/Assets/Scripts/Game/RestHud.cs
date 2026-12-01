@@ -212,7 +212,7 @@ namespace Rest.Game
             m.Add(Lbl($"Takings {Money(r.takings)} - food, drink and running costs {Money(r.cogs)} - wages {Money(r.wages)} - rent {Money(r.rent)}", "card-sub"));
             if (r.best != null) m.Add(Lbl("Most ordered: " + r.best, "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
-            foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
+            foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
             m.Add(Btn("Next day", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }

@@ -268,6 +268,17 @@ namespace Orion.LetsOpenA.UI
             var k = El("kpi"); k.Add(Lbl(big, "big-num", cls)); k.Add(Lbl(small, "card-sub")); row.Add(k);
         }
 
+        static readonly string[] BadNews = { "Not enough", "nervous", "final demand", "overdrawn", "went missing", "went unsold", "has quit", "fined", "couldn't", "slipped away", "walked out", "complain" };
+        static readonly string[] GoodNews = { "Goal done", "New on", "New ", "Trophy", "People are", "Chef's new", "would like a standing order", "levelled up", "Back in the black" };
+
+        /// One of the report's notes: good news in green, warnings in red, the rest plain.
+        protected static Label Moment(string text)
+        {
+            foreach (var w in BadNews) if (text.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) return Lbl(text, "body", "bad-text");
+            foreach (var w in GoodNews) if (text.StartsWith(w, StringComparison.Ordinal) || text.Contains(w)) return Lbl(text, "body", "good-text");
+            return Lbl(text, "body");
+        }
+
         /// "REVIEWS" and the first few of them (stars, who, what they said).
         protected static void Reviews(VisualElement into, List<Review> reviews, int max = 4)
         {

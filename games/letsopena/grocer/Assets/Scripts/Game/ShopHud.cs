@@ -202,7 +202,7 @@ namespace Shop.Game
             if (r.best != null) m.Add(Lbl("Best seller: " + r.best, "body"));
             if (r.gap != null) m.Add(Lbl($"First thing to run out: {r.gap}.", "body"));
             if (r.spoiled > 0) m.Add(Lbl($"{r.spoiled} fresh items went off overnight.", "body"));
-            foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
+            foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
             m.Add(Btn("Next day", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }

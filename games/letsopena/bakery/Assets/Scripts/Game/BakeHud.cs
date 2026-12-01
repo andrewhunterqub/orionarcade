@@ -207,7 +207,7 @@ namespace Bake.Game
             m.Add(Lbl($"Shop {Money(r.takings)} + orders {Money(r.wholesale)} - ingredients {Money(r.cogs)} - wages {Money(r.wages)} - rent {Money(r.rent)}", "card-sub"));
             if (r.best != null) m.Add(Lbl("Best seller: " + r.best, "body"));
             if (r.soldOut != null) m.Add(Lbl($"Things sold out {r.soldOut}: {r.disappointed} customers couldn't get what they came for.", "body"));
-            foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
+            foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
             m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }

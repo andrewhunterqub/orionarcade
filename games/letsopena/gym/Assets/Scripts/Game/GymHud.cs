@@ -191,7 +191,7 @@ namespace Gym.Game
             if (r.busiest != null) m.Add(Lbl("Busiest: " + r.busiest + ".", "body"));
             if (r.classes > 0) m.Add(Lbl($"{r.classes} classes, {r.classPlaces} places taken.", "body"));
             if (r.worst != null) m.Add(Lbl("Biggest complaint: " + r.worst, "body"));
-            foreach (var mo in r.moments) m.Add(Lbl(mo, "body", "good-text"));
+            foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
             m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }
