@@ -21,6 +21,7 @@
     <main class="stage" id="stage" aria-label="Camera">
       <div class="frame" id="frame">
         <video id="preview" autoplay muted playsinline disablepictureinpicture aria-label="Live camera preview"></video>
+        <canvas class="blur-preview" id="blur-preview" hidden aria-hidden="true"></canvas>
         <canvas class="overlay" id="overlay" aria-hidden="true"></canvas>
         <div class="grid" id="grid" aria-hidden="true"></div>
         <div class="focus-ring" id="focus-ring" hidden aria-hidden="true"></div>

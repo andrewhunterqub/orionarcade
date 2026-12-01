@@ -257,6 +257,17 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
       const bitmap = await frameBitmap(source, 960);
       return call({ type: 'detect', bitmap, timestamp, faces: which.faces !== false, poses: which.poses !== false }, [bitmap]);
     },
+    /** Live person segmentation for the blur preview. segment() resolves to { mask (Uint8Array), width, height }. */
+    async loadSegmenter() {
+      const model = await fetchWithProgress(segmenterModelUrl);
+      await call({ type: 'init-segmenter', model: model.buffer }, [model.buffer], 30000);
+      return {
+        async segment(source, timestamp) {
+          const bitmap = await frameBitmap(source, 512);
+          return call({ type: 'segment', bitmap, timestamp }, [bitmap]);
+        },
+      };
+    },
     /** The pet and food detector, in the same worker. Same interface as loadObjects(), but detect() returns a promise. */
     async loadObjects() {
       const model = await fetchWithProgress(objectModelUrl);

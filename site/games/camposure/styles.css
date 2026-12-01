@@ -37,6 +37,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .frame { touch-action: none; position: relative; overflow: hidden; background: #050806; width: 100%; height: 100%; }
 .frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .frame video.mirror { transform: scaleX(-1); }
+.blur-preview { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .grid { position: absolute; inset: 0; pointer-events: none;
   background:

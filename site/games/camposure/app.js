@@ -1,5 +1,6 @@
 import { scenes, analyseLight, quantize } from './coaching.js';
 import { blurBackground } from './bokeh.js';
+import { createBlurPreview } from './blurpreview.js';
 import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
 import { straighten, straightenAngle, straightenPoint } from './straighten.js';
@@ -73,6 +74,8 @@ let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastS
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let overlayState = null;
+// Live blur preview: renderer, worker segmenter, latest mask.
+let blurPreview = null, liveSegmenter = null, liveSegmenterLoading = null, livePreviewFailed = false, segmentBusy = false, lastSegment = 0, maskReady = false;
 // Automatic pose suggestions: which pose was suggested, which were used, and whether the user turned them off for this mode.
 let suggestedPose = null, usedSuggestions = [], suggestionsDismissed = false, framedSince = 0, suggestionsPausedUntil = 0;
 let gallery = null, lightFinder = null, finderView = null;
@@ -224,6 +227,7 @@ async function selectMode(id) {
 // ---------- Camera ----------
 function stopCamera() {
   cameraGeneration++;
+  hideBlurPreview();
   lightFinder = null;
   finderView = null;
   lastLevelRoll = null;
@@ -486,6 +490,7 @@ function tick() {
       interval = Math.max(66, Math.min(250, (performance.now() - now) * 1.6));
     }
     drawLevel();
+    updateBlurPreview(now);
     // Redraw the overlay every frame so the movement arrows animate smoothly between tracking results.
     if (overlayState?.motion || overlayState?.headCue || overlayState?.guides?.some((guide) => guide.move)) overlay.draw({ ...overlayState, time: now });
   } catch (error) {
@@ -532,6 +537,7 @@ function trackingError(error, failed) {
   if (vision !== failed || ++detectErrors < 3) return;
   vision = null;
   if (objectModel?.worker) objectModel = null; // It lived in the same worker.
+  liveSegmenter = null; hideBlurPreview();
   try { failed.close(); } catch { /* ignore */ }
   if (failed.worker) ensureVision('GPU', { worker: false });
   else if (failed.delegate !== 'CPU') ensureVision('CPU', { worker: false });
@@ -805,6 +811,41 @@ function updateAutoScene(people, now) {
 
 function isOverhead() {
   return !isFront() && sensors.state.flat && sensors.state.pitch < -60;
+}
+
+// ---------- Live blur preview ----------
+function hideBlurPreview() {
+  maskReady = false;
+  $('blur-preview').hidden = true;
+}
+function updateBlurPreview(now) {
+  const wanted = settings.portraitBlur && profiles[scene()]?.people && vision?.worker && !livePreviewFailed && track;
+  if (!wanted) { if (!$('blur-preview').hidden) hideBlurPreview(); return; }
+  if (!liveSegmenter) {
+    liveSegmenterLoading ??= vision.loadSegmenter().then((model) => { liveSegmenter = model; })
+      .catch((error) => { console.warn('Live blur preview unavailable', error); livePreviewFailed = true; })
+      .finally(() => { liveSegmenterLoading = null; });
+    return;
+  }
+  try {
+    blurPreview ??= createBlurPreview($('blur-preview'));
+    if (!blurPreview) { livePreviewFailed = true; return; }
+  } catch (error) { console.warn(error); livePreviewFailed = true; return; }
+  // A new mask about 8 times a second; the picture itself is redrawn every frame.
+  if (!segmentBusy && now - lastSegment > 120 && video.readyState >= 2) {
+    segmentBusy = true;
+    lastSegment = now;
+    const model = liveSegmenter, generation = cameraGeneration;
+    model.segment(video, now).then(({ mask, width, height }) => {
+      if (liveSegmenter !== model || generation !== cameraGeneration) return;
+      blurPreview.setMask(mask, width, height);
+      maskReady = true;
+    }).catch((error) => console.warn(error)).finally(() => { segmentBusy = false; });
+  }
+  if (maskReady) {
+    blurPreview.draw(video, crop, isFront());
+    $('blur-preview').hidden = false;
+  }
 }
 
 // ---------- Diagnostics ----------
@@ -1570,7 +1611,7 @@ function init() {
   $('quality-select').addEventListener('change', async () => {
     settings.quality = $('quality-select').value; save();
     if (visionLoading) await visionLoading;
-    if (vision) { const old = vision; vision = null; if (objectModel?.worker) objectModel = null; old.close(); }
+    if (vision) { const old = vision; vision = null; if (objectModel?.worker) objectModel = null; liveSegmenter = null; hideBlurPreview(); old.close(); }
     if (track) await ensureVision();
   });
   bindToggle('auto-capture', 'autoCapture');

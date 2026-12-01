@@ -1,7 +1,7 @@
 // Runs MediaPipe face and pose tracking off the main thread so the camera UI stays smooth.
 // A classic worker: the MediaPipe CommonJS bundle is loaded with importScripts.
 /* global importScripts */
-let face = null, pose = null, lastTimestamp = 0, fileset = null, objects = null, lastObjectTime = 0;
+let face = null, pose = null, lastTimestamp = 0, fileset = null, objects = null, lastObjectTime = 0, segmenter = null, lastSegmentTime = 0;
 
 self.onmessage = async ({ data }) => {
   if (data.type === 'init') {
@@ -88,5 +88,38 @@ self.onmessage = async ({ data }) => {
     }
     return;
   }
-  if (data.type === 'close') { face?.close(); pose?.close(); objects?.close(); self.close(); }
+  if (data.type === 'init-segmenter') {
+    try {
+      const make = (delegate) => self.exports.ImageSegmenter.createFromOptions(fileset, {
+        baseOptions: { modelAssetBuffer: new Uint8Array(data.model), delegate },
+        runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false,
+      });
+      try { segmenter = await make('GPU'); } catch { segmenter = await make('CPU'); }
+      self.postMessage({ type: 'objects-ready', id: data.id });
+    } catch (error) {
+      self.postMessage({ type: 'objects-error', id: data.id, message: String(error?.message || error) });
+    }
+    return;
+  }
+  if (data.type === 'segment') {
+    const { bitmap, id } = data;
+    try {
+      const time = Math.max(Math.round(data.timestamp), lastSegmentTime + 1);
+      lastSegmentTime = time;
+      const result = segmenter.segmentForVideo(bitmap, time);
+      const confidence = result.confidenceMasks[0];
+      const values = confidence.getAsFloat32Array();
+      const mask = new Uint8Array(values.length);
+      for (let i = 0; i < values.length; i++) mask[i] = values[i] * 255;
+      const out = { mask, width: confidence.width, height: confidence.height };
+      result.close?.();
+      self.postMessage({ type: 'result', id, result: out }, [mask.buffer]);
+    } catch (error) {
+      self.postMessage({ type: 'detect-error', id, message: String(error?.message || error) });
+    } finally {
+      bitmap.close();
+    }
+    return;
+  }
+  if (data.type === 'close') { face?.close(); pose?.close(); objects?.close(); segmenter?.close(); self.close(); }
 };
