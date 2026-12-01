@@ -189,6 +189,88 @@ namespace Orion.LetsOpenA
         /// Starts a new day's random numbers (reproducible from the seed and the day).
         protected void Reseed() => R = new Rng(Base.seed + (ulong)Base.day * 7919UL);
 
+        // ---- Morning events (shared): rolled each morning, one at a time, with a few days between them ----
+
+        /// This game's events (null for none).
+        public virtual IList<GameEvent> Events => null;
+        /// Days between one event and the next.
+        protected virtual int EventGap => 3;
+        /// Chance of an event on a morning one is allowed (each event's Chance weighs which one it is).
+        protected virtual float EventChance => 0.35f;
+
+        /// The event waiting for a choice this morning, or null (saved in the state, so a reload keeps it).
+        public GameEvent PendingEvent
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Base.pendingCard) || Events == null) return null;
+                foreach (var e in Events) if (e.Id == Base.pendingCard) return e;
+                return null;
+            }
+        }
+
+        /// Call at the end of NextDay. Uses its own random numbers, so the day itself plays out as before.
+        protected void RollEvent()
+        {
+            Base.flags.RemoveAll(f => f.key.Contains("@") && int.TryParse(f.key.Substring(f.key.IndexOf('@') + 1), out int d) && d < Base.day);
+            if (Events == null || PendingEvent != null) return;
+            if (Base.cardHistory.Count > 0 && Base.day - Base.GetFlag("last_event_day") < EventGap) return;
+            var r = new Rng(Base.seed * 31UL + (ulong)Base.day * 104729UL + 17UL);
+            var options = new List<GameEvent>();
+            foreach (var e in Events)
+            {
+                if (Base.day < e.FromDay) continue;
+                if (e.Once && Base.cardHistory.Contains(e.Id)) continue;
+                if (e.When != null && !e.When(this)) continue;
+                options.Add(e);
+            }
+            if (options.Count == 0 || r.NextF() >= EventChance) return;
+            float total = 0; foreach (var e in options) total += e.Chance;
+            float x = r.NextF() * total;
+            foreach (var e in options) { x -= e.Chance; if (x <= 0) { Base.pendingCard = e.Id; return; } }
+            Base.pendingCard = options[options.Count - 1].Id;
+        }
+
+        /// Makes a specific event wait (tests, QA).
+        public void ForceEvent(string id) => Base.pendingCard = id;
+
+        /// Picks choice i of the waiting event; returns what happened (or why not).
+        public string ChooseEvent(int i)
+        {
+            var e = PendingEvent;
+            if (e == null) return "Nothing to decide";
+            if (i < 0 || i >= e.Choices.Length) return "No such choice";
+            Base.pendingCard = null;
+            Base.cardHistory.Add(e.Id);
+            if (Base.cardHistory.Count > 60) Base.cardHistory.RemoveAt(0);
+            Base.SetFlag("last_event_day", Base.day);
+            return e.Choices[i].Apply(this);
+        }
+
+        // ---- What events can do (shared effects; a game's own effects cast to its type) ----
+
+        /// A flag that only lasts today (e.g. "demand" +30, "slow" 25).
+        public void SetToday(string key, int value) => Base.SetFlag(key + "@" + Base.day, value);
+        public int Today(string key) => Base.GetFlag(key + "@" + Base.day);
+        /// How busy today is compared with normal (events: a festival nearby, roadworks outside). Day sims multiply by it.
+        public float DemandToday => Math.Max(0.1f, 1f + Today("demand") / 100f);
+
+        public string Pay(float amount, string text) { Base.cash -= amount; return text; }
+        public string Morale(float delta, string text)
+        {
+            foreach (var m in Base.staff) m.morale = Math.Max(0, Math.Min(100, m.morale + delta));
+            return text;
+        }
+        /// Nudges the star rating (as if a review or two came in), within 1..5.
+        public string Reputation(float delta, string text) { Base.rating = Math.Max(1f, Math.Min(5f, Base.rating + delta)); return text; }
+        /// Wears (or repairs, with a negative amount) every item that matches.
+        public string Wear(Func<ItemDef, bool> which, float amount, string text)
+        {
+            foreach (var it in Base.items) { var d = Catalog.Item(it.id); if (d != null && which(d)) it.wear = Math.Max(0, Math.Min(100, it.wear + amount)); }
+            return text;
+        }
+        public bool Has(Func<ItemDef, bool> which) => Base.items.Exists(it => { var d = Catalog.Item(it.id); return d != null && which(d); });
+
         public string Clock(float minute) { int h = (int)(minute / 60), m = (int)(minute % 60); return $"{h:00}:{m:00}"; }
     }
 }

@@ -51,6 +51,7 @@ namespace Cafe.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<GameEvent> Events => CafeEvents.All;
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
@@ -124,7 +125,7 @@ namespace Cafe.Sim
         /// Roughly how many customers today, for the top bar (worked out once a day: it builds a whole day).
         public int Expected()
         {
-            if (_expDay != S.day) { _expDay = S.day; _exp = new CafeDay(this, new Rng(1)).ExpectedTotal(); }
+            if (_expDay != S.day * 1000 + Today("demand")) { _expDay = S.day * 1000 + Today("demand"); _exp = new CafeDay(this, new Rng(1)).ExpectedTotal(); }
             return _exp;
         }
 
@@ -182,6 +183,7 @@ namespace Cafe.Sim
             Applicants();
             foreach (var p in CafeContent.Products)
                 if (p.UnlockDay == S.day && S.Menu(p.Id) != null) LastDay?.moments.Add($"New on the menu board: {p.Name}.");
+            RollEvent();
         }
 
     }

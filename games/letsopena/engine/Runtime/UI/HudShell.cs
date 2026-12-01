@@ -310,6 +310,30 @@ namespace Orion.LetsOpenA.UI
             m.Add(Btn("Back", back, "option"));
         }
 
+        // ---- Morning events (shared) ----
+
+        /// Shows the event waiting this morning: its story and a button per choice, then what happened.
+        /// It can only be closed by choosing. onDone runs after (to save).
+        public void ShowEvent(PremisesGame g, Action onDone)
+        {
+            var e = g.PendingEvent;
+            if (e == null) return;
+            var m = Modal(e.Title, e.Body);
+            for (int i = 0; i < e.Choices.Length; i++)
+            {
+                int ii = i;
+                var o = Btn("", () =>
+                {
+                    var outcome = g.ChooseEvent(ii);
+                    var done = Modal(e.Title, outcome);
+                    done.Add(Btn("OK", () => { CloseOverlay(); MarkDirty(); }, "btn-primary", "option"));
+                    onDone?.Invoke();
+                }, i == 0 ? "btn-primary" : "btn", "option");
+                o.Add(Lbl(e.Choices[i].Label, "option-label"));
+                m.Add(o);
+            }
+        }
+
         // ---- Overlays ----
 
         protected VisualElement Modal(string title, string body, bool wide = false)

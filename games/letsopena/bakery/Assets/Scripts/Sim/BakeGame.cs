@@ -51,6 +51,7 @@ namespace Bake.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<GameEvent> Events => BakeEvents.All;
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
@@ -140,7 +141,7 @@ namespace Bake.Sim
         /// Roughly how many customers today, for the top bar (worked out once a day: it builds a whole day).
         public int Expected()
         {
-            if (_expDay != S.day) { _expDay = S.day; _exp = new BakeDay(this, new Rng(1)).ExpectedTotal(); }
+            if (_expDay != S.day * 1000 + Today("demand")) { _expDay = S.day * 1000 + Today("demand"); _exp = new BakeDay(this, new Rng(1)).ExpectedTotal(); }
             return _exp;
         }
 
@@ -196,6 +197,7 @@ namespace Bake.Sim
             Applicants();
             foreach (var c in BakeContent.Wholesale)
                 if (c.UnlockDay == S.day) LastDay?.moments.Add($"{c.Name} would like a standing order: {c.Blurb} See the Shop tab.");
+            RollEvent();
         }
 
     }

@@ -64,6 +64,7 @@ namespace Orion.LetsOpenA.View
         /// Opens the doors; flashes why not if it can't.
         public void OpenUp()
         {
+            if (Game.PendingEvent != null) { Hud.ShowEvent(Game, Save); return; }
             var e = Game.Open();
             if (e != null) Hud.Flash(e); else OnOpened();
         }
@@ -90,6 +91,8 @@ namespace Orion.LetsOpenA.View
         protected void TickClock()
         {
             if (Game.IsOpen && !Hud.OverlayOpen && Game.Tick(Time.deltaTime * 2f * Speed)) DayOver();
+            // A morning event waiting (after the report, or in a save just loaded): ask before anything else.
+            if (!Game.IsOpen && !Game.InReport && !Hud.OverlayOpen && Game.PendingEvent != null) { CancelPlace(); Hud.ShowEvent(Game, Save); }
         }
 
         /// Saves between days (never mid-day).

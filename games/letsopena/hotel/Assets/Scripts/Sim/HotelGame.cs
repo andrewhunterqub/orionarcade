@@ -52,6 +52,7 @@ namespace Hotel.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<GameEvent> Events => HotelEvents.All;
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
@@ -127,7 +128,7 @@ namespace Hotel.Sim
         /// Roughly how many customers today, for the top bar (worked out once a day: it builds a whole day).
         public int Expected()
         {
-            if (_expDay != S.day) { _expDay = S.day; int keep = S.nextStay; var d = new HotelDay(this, new Rng(S.seed + (ulong)S.day)); d.TakeBookings(); _exp = d.Booked; S.nextStay = keep; }
+            if (_expDay != S.day * 1000 + Today("demand")) { _expDay = S.day * 1000 + Today("demand"); int keep = S.nextStay; var d = new HotelDay(this, new Rng(S.seed + (ulong)S.day)); d.TakeBookings(); _exp = d.Booked; S.nextStay = keep; }
             return _exp;
         }
 
@@ -183,6 +184,7 @@ namespace Hotel.Sim
             NewWeather();
             Applicants();
             if (S.day == 4) LastDay?.moments.Add("The builders say the old store room could become a family room (Build, Rooms).");
+            RollEvent();
         }
 
     }

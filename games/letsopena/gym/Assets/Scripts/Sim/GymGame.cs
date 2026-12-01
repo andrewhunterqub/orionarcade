@@ -53,6 +53,7 @@ namespace Gym.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<GameEvent> Events => GymEvents.All;
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
@@ -124,7 +125,7 @@ namespace Gym.Sim
         /// Roughly how many customers today, for the top bar (worked out once a day: it builds a whole day).
         public int Expected()
         {
-            if (_expDay != S.day) { _expDay = S.day; _exp = new GymDay(this, new Rng(1)).ExpectedTotal(); }
+            if (_expDay != S.day * 1000 + Today("demand")) { _expDay = S.day * 1000 + Today("demand"); _exp = new GymDay(this, new Rng(1)).ExpectedTotal(); }
             return _exp;
         }
 
@@ -187,6 +188,7 @@ namespace Gym.Sim
             NewWeather();
             Applicants();
             if (GymContent.January(S.day) && !GymContent.January(S.day - 1)) LastDay?.moments.Add("It's January. Half the town has decided to get fit: expect a rush of New Year joiners, and keep them coming back.");
+            RollEvent();
         }
 
         /// Joiners and leavers each day (series task Y2): word of mouth and price bring people in; a bad mood, a dear

@@ -175,7 +175,7 @@ namespace Cafe.Sim
             float aware = 0.35f + 1.6f * _s.awareness[seg];
             float rating = _s.reviewCount < 5 ? 1f : 0.7f + _s.rating / 10f;
             if (_s.loyalty) aware *= 1.12f; // stamp cards bring them back
-            return 140f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * WeatherFoot;
+            return 140f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * WeatherFoot * _g.DemandToday;
         }
 
         public int ExpectedTotal() { float t = 0; for (int i = 0; i < CafeContent.Segments.Count; i++) t += Expected(i); return (int)Math.Round(t); }

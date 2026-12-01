@@ -29,7 +29,7 @@ namespace Bake.Game
                 AddSpeed(label, () => { _run.Speed = m; MarkDirty(); });
             }
             AddSpeed("Skip to close", () => _run.SkipDay());
-            SetOpenButton("BAKE AND OPEN", () => { var e = G.Open(); if (e != null) Flash(e); else { CloseSide(); _run.OnOpened(); } MarkDirty(); });
+            SetOpenButton("BAKE AND OPEN", () => { _run.OpenUp(); if (G.IsOpen) CloseSide(); MarkDirty(); });
         }
 
         public void Update()

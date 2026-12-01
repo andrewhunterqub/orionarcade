@@ -118,7 +118,7 @@ namespace Rest.Sim
             float aware = 0.35f + 1.6f * _s.awareness[c];
             float rating = _s.reviewCount < 5 ? 1f : 0.65f + _s.rating / 9f;
             float weather = _s.weather == "Rain" ? 0.9f : 1f;
-            return 34f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * weather * (1f + 0.15f * _s.guideStars); // parties a day
+            return 34f * d.Share * aware * rating * d.Days[_s.DayOfWeek] * weather * (1f + 0.15f * _s.guideStars) * _g.DemandToday; // parties a day
         }
         public int ExpectedCovers() { float t = 0; for (int i = 0; i < RestContent.Crowds.Count; i++) { var d = RestContent.Crowds[i]; t += Expected(i) * (d.PartyMin + d.PartyMax) / 2f; } return (int)Math.Round(t); }
 

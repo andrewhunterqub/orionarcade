@@ -62,6 +62,38 @@ namespace Orion.LetsOpenA.Testing
                 e = g.Fire(a.uid); if (e != null) return "let go: " + e;
                 return g.State.staff.Count == n ? null : "still on the staff";
             });
+            T("[series] every event choice applies", () =>
+            {
+                var g0 = newCareer(2);
+                if (g0.Events == null) return null;
+                foreach (var e in g0.Events)
+                    for (int i = 0; i < e.Choices.Length; i++)
+                    {
+                        var g = newCareer(2);
+                        g.ForceEvent(e.Id);
+                        if (g.PendingEvent != e) return $"{e.Id} didn't wait";
+                        float cash = g.State.cash;
+                        var text = g.ChooseEvent(i);
+                        if (string.IsNullOrEmpty(text)) return $"{e.Id}/{i}: no outcome text";
+                        if (g.PendingEvent != null) return $"{e.Id}/{i}: still waiting";
+                        if (float.IsNaN(g.State.cash) || float.IsNaN(g.State.rating)) return $"{e.Id}/{i}: NaN";
+                        var err = RunDay(g); if (err != null) return $"{e.Id}/{i}: {err}";
+                    }
+                return null;
+            });
+            T("[series] events turn up, not too often", () =>
+            {
+                var g = newCareer(13);
+                if (g.Events == null) return null;
+                int n = 0;
+                for (int d = 0; d < 56; d++)
+                {
+                    if (g.PendingEvent != null) { n++; g.ChooseEvent(d % g.PendingEvent.Choices.Length); }
+                    var e = RunDay(g); if (e != null) return $"day {d}: {e}";
+                    g.NextDay();
+                }
+                return n >= 3 && n <= 18 ? null : $"{n} events in 8 weeks";
+            });
             T("[series] a fortnight without errors", () =>
             {
                 var g = newCareer(11);

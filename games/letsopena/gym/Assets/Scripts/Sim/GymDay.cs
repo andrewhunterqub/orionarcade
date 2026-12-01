@@ -117,7 +117,7 @@ namespace Gym.Sim
             var d = GymContent.Crowds[c];
             float weekend = _s.DayOfWeek >= 5 ? 0.75f : 1.05f;
             float january = GymContent.January(_s.day) ? 1.2f : 1f;
-            return _s.members[c] * d.Visits / 7f * weekend * january;
+            return _s.members[c] * d.Visits / 7f * weekend * january * _g.DemandToday;
         }
         public int ExpectedTotal() { float t = 0; for (int i = 0; i < GymContent.Crowds.Count; i++) t += Expected(i); return (int)Math.Round(t); }
 

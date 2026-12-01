@@ -29,7 +29,7 @@ namespace Shop.Game
                 AddSpeed(label, () => { _run.Speed = m; MarkDirty(); });
             }
             AddSpeed("Skip to close", () => _run.SkipDay());
-            SetOpenButton("OPEN UP", () => { var e = G.Open(); if (e != null) Flash(e); else { CloseSide(); _run.OnOpened(); } MarkDirty(); });
+            SetOpenButton("OPEN UP", () => { _run.OpenUp(); if (G.IsOpen) CloseSide(); MarkDirty(); });
         }
 
         public void Update()

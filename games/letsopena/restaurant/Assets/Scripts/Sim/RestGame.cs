@@ -51,6 +51,7 @@ namespace Rest.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<GameEvent> Events => RestEvents.All;
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
@@ -123,7 +124,7 @@ namespace Rest.Sim
         /// Roughly how many covers today, for the top bar (worked out once a day: it builds a whole day).
         public int Expected()
         {
-            if (_expDay != S.day) { _expDay = S.day; _exp = new RestDay(this, new Rng(1)).ExpectedCovers(); }
+            if (_expDay != S.day * 1000 + Today("demand")) { _expDay = S.day * 1000 + Today("demand"); _exp = new RestDay(this, new Rng(1)).ExpectedCovers(); }
             return _exp;
         }
 
@@ -189,6 +190,7 @@ namespace Rest.Sim
             Applicants();
             foreach (var d in RestContent.Dishes)
                 if (d.UnlockDay == S.day && S.Menu(d.Id) != null) LastDay?.moments.Add($"Chef's new dish is ready: {d.Name}.");
+            RollEvent();
         }
 
     }

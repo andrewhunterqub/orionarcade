@@ -100,7 +100,7 @@ namespace Hotel.Sim
             for (int c = 0; c < HotelContent.Crowds.Count; c++)
             {
                 var d = HotelContent.Crowds[c];
-                float want = 6f * d.Share * (0.4f + 2.2f * _s.awareness[c]) * rating * d.Days[_s.DayOfWeek] * (summer ? d.Summer : 1f);
+                float want = 6f * d.Share * (0.4f + 2.2f * _s.awareness[c]) * rating * d.Days[_s.DayOfWeek] * (summer ? d.Summer : 1f) * _g.DemandToday;
                 int n = (int)Math.Floor(want + _r.NextF());
                 for (int k = 0; k < n; k++)
                 {

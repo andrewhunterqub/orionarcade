@@ -54,6 +54,7 @@ namespace Shop.Sim
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<GameEvent> Events => ShopEvents.All;
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until you've closed" : null;
@@ -123,7 +124,7 @@ namespace Shop.Sim
         /// Roughly how many customers today, for the top bar (worked out once a day: it builds a whole day).
         public int Expected()
         {
-            if (_expDay != S.day) { _expDay = S.day; _exp = new ShopDay(this, new Rng(1)).ExpectedTotal(); }
+            if (_expDay != S.day * 1000 + Today("demand")) { _expDay = S.day * 1000 + Today("demand"); _exp = new ShopDay(this, new Rng(1)).ExpectedTotal(); }
             return _exp;
         }
 
@@ -187,6 +188,7 @@ namespace Shop.Sim
             Applicants();
             foreach (var r in ShopContent.Ranges)
                 if (r.UnlockDay == S.day) LastDay?.moments.Add($"A supplier's offering {r.Name.ToLowerInvariant()}: set an order on the Stock tab.");
+            RollEvent();
         }
 
     }

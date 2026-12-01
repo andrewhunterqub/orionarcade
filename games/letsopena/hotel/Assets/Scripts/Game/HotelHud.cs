@@ -29,7 +29,7 @@ namespace Hotel.Game
                 AddSpeed(label, () => { _run.Speed = m; MarkDirty(); });
             }
             AddSpeed("Skip to close", () => _run.SkipDay());
-            SetOpenButton("START THE DAY", () => { var e = G.Open(); if (e != null) Flash(e); else { CloseSide(); _run.OnOpened(); } MarkDirty(); });
+            SetOpenButton("START THE DAY", () => { _run.OpenUp(); if (G.IsOpen) CloseSide(); MarkDirty(); });
         }
 
         public void Update()
