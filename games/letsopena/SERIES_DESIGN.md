@@ -391,10 +391,11 @@ Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runne
 **Done, live and checked in the browser**
 - Seven games in the arcade: the bar (full) and café, restaurant, bakery, shop, gym, hotel (early access), each with a thumbnail and the "Let's Open A…" tag; `?tag=lets-open-a` filters the arcade to the series.
 - The shared engine now carries almost everything the six series games have in common (table in 6b): layout and stylesheet, aspect-ratio fitting (landscape, portrait, ultra-wide, phone), the WebGL build, the game loop and saves, the HUD tabs and screens, names, goals, morning events, trophies, the daily challenge, scenarios, the hands-on mini-game, season reviews, wear and repairs, and a headless test kit with 11 `[series]` checks every game runs.
-- Game-specific additions: menu engineering for the restaurant (R4), special offers for the shop (G4), worn kit at the gym (Y4), hotel occupancy / average rate / revenue per available room (H4).
+- Game-specific additions: menu engineering for the restaurant (R4), special offers for the shop (G4), worn kit and a smoothie bar at the gym (Y4, Y5), hotel occupancy / average rate / revenue per available room (H4), free Wi-Fi at the café (C4), and the shop's opening stock now fits its fixtures.
+- Checked on desktop, a phone held sideways and an upright tablet; fixes from that: the hands-on panel and side panels in portrait, the goal box covering side panels, "Seats 1" on gym kit, long item names, report notes coloured by meaning.
 - Every change was compiled, tested headless, built by CI, deployed and checked with screenshots (desktop, and phone or tablet where layout changed). Fixes found that way: the open button clipping on a portrait tablet, the hotel tagline beside its button on touch screens, the hands-on panel position, the goal box covering the side panel, touch wording, unearned trophies showing filled stars, crowded shop and restaurant rows.
 
-**Gates at hand-over:** bar 69/69 tests, balance 17/18, every game's UnityCheck 0 errors, `npm run check` OK; series tests café 23, restaurant 22, bakery 22, shop 23, gym 21, hotel 22.
+**Gates at hand-over (10:00):** bar 69/69 tests, balance 17/18, every game's and the engine's compile check 0 errors, `npm run check` OK; series tests café 24, restaurant 22, bakery 22, shop 23, gym 22, hotel 22 (each includes the 11 shared `[series]` checks).
 
 **Not done / next**
 1. Move the bar onto the shared HUD and runner (E13 for LOAB). The biggest remaining duplication (the bar keeps a 1,200-line HUD and a 700-line runner), but it has many bar-only features (sandbox, scenarios, daily, visiting, walk mode), so it needs a careful step-by-step move with screenshot comparison. Recommended as the next big piece.
