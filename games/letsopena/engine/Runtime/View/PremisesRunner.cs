@@ -100,6 +100,10 @@ namespace Orion.LetsOpenA.View
         /// Call every frame: runs the clock while open (paused under a modal).
         protected void TickClock()
         {
+            // Enter on the end-of-day report: on to the next morning (the report's own button does the same).
+            // Not Space: the same frame's keys would then open the doors straight away.
+            if (Game.InReport && Hud.OverlayOpen && !TextFocused && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
+            { Hud.CloseOverlay(); NextDay(); return; }
             if (!Game.IsOpen && !Game.InReport) Game.MarkSeasonStart();   // a new career's first season
             // QA (play.html?...&qa=seasonend): a new career jumps to the last day of autumn, so the review shows tonight.
             if (!_qaSeason && Game.State.day == 0 && Game.State.mode == 0 && !Hud.OverlayOpen && Application.absoluteURL != null && Application.absoluteURL.Contains("qa=seasonend"))
