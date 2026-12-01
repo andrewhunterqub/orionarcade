@@ -21,7 +21,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -249,7 +249,9 @@ async function startCamera(deviceId) {
     if (cancelled()) return false;
     stopCamera();
     const messages = {
-      NotAllowedError: 'Camera permission was refused. Allow camera access for this site in your browser settings, then try again.',
+      NotAllowedError: /iPhone|iPad|iPod/.test(navigator.userAgent) ?
+        'Camera access is blocked. Tap “aA” in the address bar › Website Settings › Camera › Allow (or Settings › Safari › Camera), then try again.' :
+        'Camera access is blocked. Tap the icon next to the web address › Permissions › Camera › Allow, then try again.',
       NotFoundError: 'No camera was found on this device.',
       NotReadableError: 'The camera is in use by another app. Close it and try again.',
       OverconstrainedError: 'That camera is not available. Try again.',
@@ -473,7 +475,7 @@ function analyse(now) {
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
@@ -543,7 +545,7 @@ function applyPose(assessment, subject, now) {
   if (!matched) poseMatchedAt = 0;
   if (!matched) {
     const side = worst?.group?.startsWith('left') ? 'left' : 'right';
-    const whose = isFront() ? 'your' : 'their';
+    const whose = youAreSubject() ? 'your' : 'their';
     const generic = `Match the outline: move ${whose} ${side} ${worst?.group?.endsWith('Leg') ? 'leg' : 'arm'}`;
     const weight = Math.min(30, Math.round((80 - score) / 2));
     assessment.issues.push({ id: 'pose', priority: 52, weight, who: 'subject', blocking: score < 60, text: worst?.hint ? `${worst.hint} (${whose} ${side})` : generic });
@@ -621,7 +623,8 @@ function updateAutoScene(people, now) {
 }
 
 // ---------- Rendering ----------
-const WHO = { camera: () => (isFront() ? 'You' : 'Camera'), subject: () => (isFront() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
+const youAreSubject = () => isFront() || settings.selfDirected;
+const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null });
@@ -1187,6 +1190,11 @@ function init() {
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
+  bindToggle('self-directed', 'selfDirected', (on) => {
+    director.reset();
+    if (on && !settings.voice) { settings.voice = true; save(); syncQuick(); }
+    toast(on ? 'In the shot: directions are spoken to you. Raise a hand to start the timer.' : 'Directing someone else', 2600);
+  });
   bindToggle('sounds', 'sounds', (on) => { if (on) { sounds.unlock(); sounds.ready(); } });
   bindToggle('smile-shutter', 'smileShutter', (on) => toast(on ? 'Smile shutter on: the photo is taken when everyone smiles' : 'Smile shutter off', 2000));
   bindToggle('screen-flash', 'screenFlash');

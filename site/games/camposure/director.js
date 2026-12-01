@@ -20,13 +20,35 @@ const ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
  * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
  * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
  */
-export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null }) {
+// With the phone on a tripod, "hold the phone…" directions become things you can do yourself.
+const TRIPOD = [
+  [/^Hold the phone further away/, 'Step back from the camera'],
+  [/^Hold the phone a little further away/, 'Step back a little'],
+  [/^Bring the phone a little closer/, 'Step a little closer to the camera'],
+  [/^Someone is cut off: hold the phone further away/, 'Someone is cut off: everyone step back'],
+  [/^Raise the phone to eye level or a little above/, 'Raise the camera to your eye level'],
+  [/^Tilt the phone down a little/, 'Tilt the camera down a little'],
+  [/^Tilt the phone up a little/, 'Tilt the camera up a little'],
+];
+export function assess(input) {
+  const result = assessFrame(input);
+  if (input.selfDirected && !input.frontCamera) {
+    for (const issue of result.issues) {
+      // Keep any reason after the colon, e.g. "…: your head is cut off".
+      for (const [pattern, replacement] of TRIPOD) if (pattern.test(issue.text)) { issue.text = issue.text.replace(pattern, replacement); break; }
+    }
+  }
+  return result;
+}
+
+function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
   // Screen arrow for "the subject should move this way in the picture". Mirrored previews flip left/right.
   const screen = (direction) => (mirrored && (direction === 'left' || direction === 'right') ? (direction === 'left' ? 'right' : 'left') : direction);
-  const you = frontCamera;
+  // "You" phrasing when you are the subject: front camera, or the rear camera on a tripod with you in the shot.
+  const you = frontCamera || selfDirected;
 
   if (device.known && Math.abs(device.roll) > 2.5 && Math.abs(device.roll) < 30 && scene !== 'concert') {
     add({ id: 'level', priority: profile.people ? 45 : 70, weight: Math.min(15, Math.abs(device.roll) * 2), text: `Level the phone (${Math.round(Math.abs(device.roll))}° tilt)`, arrow: device.roll > 0 ? 'ccw' : 'cw' });
@@ -143,7 +165,7 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
     const x = head.x;
     if (x < 0.2 || x > 0.8) {
       const toward = x < 0.5 ? 'right' : 'left';
-      add({ id: 'centre', priority: 48, weight: 10, arrow: screen(toward), text: you ? `Move ${screen(toward) === 'left' ? 'left' : 'right'} a little on screen` : `Pan ${toward === 'right' ? 'left' : 'right'} a little to bring them in from the edge` });
+      add({ id: 'centre', priority: 48, weight: 10, arrow: screen(toward), text: selfDirected && !frontCamera ? `Step to your ${toward === 'right' ? 'left' : 'right'} a little` : you ? `Move ${screen(toward) === 'left' ? 'left' : 'right'} a little on screen` : `Pan ${toward === 'right' ? 'left' : 'right'} a little to bring them in from the edge` });
     } else if (Math.abs(yaw) > 22 && ((yaw > 0 && x > 0.6) || (yaw < 0 && x < 0.4))) {
       const toward = yaw > 0 ? 'left' : 'right';
       add({ id: 'leadRoom', priority: 30, weight: 6, arrow: screen(toward), text: 'Leave space on the side they are looking towards' });
