@@ -4,6 +4,7 @@ import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
 import { straighten, straightenAngle } from './straighten.js';
 import { enhancePixels, reframe } from './enhance.js';
+import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -62,6 +63,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
+const shotsDone = new Map(); // scene -> Set of shot ids taken this session
 let trayTimer = 0, lastChime = 0, focusLocked = false;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
@@ -969,7 +971,15 @@ async function capture(reason = 'manual') {
     const yaw = mainSubject(best.people)?.face?.yaw || 0;
     const subject = head ? { eyeY: head.eyeY, top: head.top, x: flip ? 1 - head.x : head.x, yaw: flip ? -yaw : yaw } : null;
     await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: levelBy ? null : subject });
+    // Shot list: tick off what this capture covers.
+    const summary = summariseShot({ subject: mainSubject(best.people), people: best.people, device: sensors.state, objects, horizon: horizonSeen >= 3 ? horizon : null, poseMatched: poseMatches.length > 0 && poseMatches.every((match) => match.score >= 80) });
+    const done = shotsDone.get(sceneAtCapture) || new Set();
+    const fresh = shotsFor(sceneAtCapture, summary).filter((id) => !done.has(id));
+    fresh.forEach((id) => done.add(id));
+    shotsDone.set(sceneAtCapture, done);
+    const list = SHOT_LISTS[sceneAtCapture] || [];
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
+    else if (fresh.length && list.length) toast(`Shot list ✓ ${list.find((item) => item.id === fresh[0]).label} (${done.size}/${list.length})`, 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
     else if (reason === 'auto') toast('Auto-captured', 1200);
     else if (reason === 'smile') toast('Smile!', 1000);
@@ -1102,6 +1112,11 @@ function renderTips() {
     return item;
   }));
   renderLiveIssues(lastAnalysis?.assessment);
+  const done = shotsDone.get(current) || new Set();
+  const list = SHOT_LISTS[current] || [];
+  $('shot-list').replaceChildren(...(list.length ? list.map((item) => Object.assign(document.createElement('li'), {
+    className: done.has(item.id) ? 'done' : '', textContent: `${done.has(item.id) ? '✓' : '○'} ${item.label}`,
+  })) : [Object.assign(document.createElement('li'), { textContent: 'No shot list for this mode.' })]));
 }
 function renderLiveIssues(assessment) {
   const issues = assessment?.issues || [];
@@ -1272,6 +1287,12 @@ function init() {
   });
   $('open-settings').addEventListener('click', () => $('settings').showModal());
   $('cue').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
+  $('reset-settings').addEventListener('click', () => {
+    if (!confirm('Reset all settings to their defaults? Your photos are not affected.')) return;
+    try { localStorage.removeItem('camposure.settings'); } catch { /* ignore */ }
+    location.reload();
+  });
+  $('reset-shots').addEventListener('click', () => { shotsDone.delete(scene()); renderTips(); });
   $('score').addEventListener('click', () => { renderTips(); $('tips').showModal(); });
   for (const id of ['open-about', 'open-about-welcome']) $(id).addEventListener('click', () => { $('settings').close(); $('about').showModal(); });
   for (const dialog of document.querySelectorAll('dialog')) {

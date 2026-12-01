@@ -229,3 +229,7 @@ dialog.coach { margin: auto; border-radius: 22px; border: 1px solid var(--line);
   .cue-text { font-size: 16px; }
   .pose-steps { display: none; }
 }
+.shot-list { list-style: none; padding-left: 0; }
+.shot-list li { padding: 2px 0; }
+.shot-list li.done { color: var(--good); }
+.sheet h3 .chip { margin-left: 8px; height: 26px; font-size: 11px; vertical-align: middle; color: var(--text); }
