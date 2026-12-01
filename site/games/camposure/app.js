@@ -498,7 +498,7 @@ function analyse(now) {
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);

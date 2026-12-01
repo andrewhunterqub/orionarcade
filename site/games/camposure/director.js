@@ -41,7 +41,7 @@ export function assess(input) {
   return result;
 }
 
-function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false }) {
+function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1 }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -96,6 +96,13 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       }
     }
     const heads = people.filter((person) => person.head).map((person) => person.head);
+    if (heads.length === 2) {
+      // Couples: heads close together reads as connection; a big gap reads as two separate people.
+      const [a, b] = heads, size = (a.size + b.size) / 2;
+      if (Math.abs(a.x - b.x) * aspect > size * 2.2 && Math.abs(a.eyeY - b.eyeY) < size) {
+        add({ id: 'couple', priority: 38, weight: 5, who: 'subject', text: you ? 'Lean your heads a little closer together' : 'Ask them to lean their heads a little closer' });
+      }
+    }
     if (heads.length >= 2 && !you) {
       const sizes = heads.map((h) => h.size);
       // Very different head sizes mean very different distances: not everyone will be sharp.
@@ -395,6 +402,7 @@ export const WHY = {
   talking: 'Mid-word mouths rarely look good; wait for a pause.',
   weight: 'Weight on the back leg with a soft front knee is relaxed and flattering.',
   wide: 'The ultra-wide lens fits more people in without stepping back.',
+  couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
 };
