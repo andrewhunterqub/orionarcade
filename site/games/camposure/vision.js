@@ -190,6 +190,18 @@ export function normalisePoses(result) {
  * detect() returns a promise. Resolves to null where the worker could not use the GPU
  * (the main thread usually can, and is faster than the CPU there).
  */
+/**
+ * A copy of the current video frame, scaled so its long side is at most `maxSide` pixels. The models work at a
+ * few hundred pixels anyway, and landmarks are normalised, so this only saves copying full camera frames.
+ */
+export function frameBitmap(source, maxSide) {
+  const width = source.videoWidth || source.width, height = source.videoHeight || source.height;
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  if (scale >= 1 || !width) return createImageBitmap(source);
+  return createImageBitmap(source, { resizeWidth: Math.round(width * scale), resizeHeight: Math.round(height * scale), resizeQuality: 'medium' })
+    .catch(() => createImageBitmap(source)); // Older browsers without resize options.
+}
+
 export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProgress = () => {}, workerUrl = new URL('./vision-worker.js', import.meta.url) } = {}) {
   if (typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return null;
   const poseUrl = quality === 'full' ? modelUrls.poseFull : modelUrls.poseLite;
@@ -242,7 +254,7 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
     delegate: 'GPU',
     worker: true,
     async detect(source, timestamp, which = { faces: true, poses: true }) {
-      const bitmap = await createImageBitmap(source);
+      const bitmap = await frameBitmap(source, 960);
       return call({ type: 'detect', bitmap, timestamp, faces: which.faces !== false, poses: which.poses !== false }, [bitmap]);
     },
     /** The pet and food detector, in the same worker. Same interface as loadObjects(), but detect() returns a promise. */
@@ -252,7 +264,7 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
       return {
         worker: true,
         async detect(source, timestamp) {
-          const bitmap = await createImageBitmap(source);
+          const bitmap = await frameBitmap(source, 640);
           return call({ type: 'detect-objects', bitmap, timestamp }, [bitmap]);
         },
         close() {},
