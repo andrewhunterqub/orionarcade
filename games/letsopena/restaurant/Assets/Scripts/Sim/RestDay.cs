@@ -216,12 +216,29 @@ namespace Rest.Sim
                 h.cooking.left -= dt;
                 if (h.cooking.left > 0) continue;
                 var done = h.cooking; h.cooking = null; cooking--; h.doing = "";
-                done.ready = true; done.readyAt = Minute;
-                // How good it is: the dishes, the chef, the ingredients.
-                foreach (var id in done.p.order) { var dd = RestContent.Dish(id); if (dd.Course != done.c) continue; float q = dd.Quality * (0.75f + h.m.skill / 40f) * (0.85f + 0.1f * _s.produce); done.p.quality += q; done.p.qN++; }
-                _tasks.Add(new WTask { kind = TaskKind.Run, p = done.p, made = Minute });
+                Plate(done, h.m.skill);
             }
             _s.cleanliness = Math.Max(0, _s.cleanliness - dt * (porter ? 0.005f : 0.02f));
+        }
+
+        /// A course is ready at the pass: how good it is (the dishes, the cook, the ingredients), then a waiter runs it.
+        void Plate(Ticket done, float skill)
+        {
+            done.ready = true; done.readyAt = Minute;
+            foreach (var id in done.p.order) { var dd = RestContent.Dish(id); if (dd.Course != done.c) continue; float q = dd.Quality * (0.75f + skill / 40f) * (0.85f + 0.1f * _s.produce); done.p.quality += q; done.p.qN++; }
+            _tasks.Add(new WTask { kind = TaskKind.Run, p = done.p, made = Minute });
+        }
+
+        // ---- Hands-on (shared timing bar): cook the next ticket on the pass yourself ----
+        public int AssistWaiting { get { int n = 0; foreach (var t in _tickets) if (!t.ready && !Staff.Exists(o => o.cooking == t)) n++; return n; } }
+        public string Assist(float quality)
+        {
+            var t = _tickets.Find(x => !x.ready && !Staff.Exists(o => o.cooking == x));
+            if (t == null) return null;
+            if (quality < 0.35f) return "Burnt it. That one goes back on the stove.";
+            Plate(t, 6 + 14 * quality);
+            string course = RestContent.CourseNames[(int)t.c].ToLowerInvariant();
+            return quality >= 0.8f ? $"A beautiful {course} for table of {t.p.size}, straight to the pass." : $"The {course} for table of {t.p.size} is up.";
         }
 
         // Waiters take the oldest job: take an order, run plates from the pass, bring the bill.

@@ -328,6 +328,17 @@ namespace Orion.LetsOpenA
             return Base.scenarioResult;
         }
 
+        // ---- Hands-on (shared mini-game: a timing bar, series tasks C5, R5, B5, G5, Y5, H7) ----
+
+        /// How many jobs the player could help with right now (the panel shows from two).
+        public virtual int AssistWaiting => 0;
+        /// The panel's heading; {0} is the number waiting ("{0} drinks waiting. Lend a hand?").
+        public virtual string AssistText => "{0} waiting. Lend a hand?";
+        public virtual string AssistHow => "Press when the marker is over the green (or P).";
+        public virtual string AssistButton => "Help";
+        /// Does one job at quality 0..1 (from the timing bar); returns what happened, or null if nothing to do.
+        public virtual string Assist(float quality) => null;
+
         // ---- Trophies (shared): checked as each day closes ----
 
         /// This game's own trophies, added to the common ones.

@@ -46,6 +46,12 @@ namespace Rest.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => RestEvents.All;
+        // Hands-on (shared timing bar).
+        public override int AssistWaiting => Phase == Phase.Open && Day != null ? Day.AssistWaiting : 0;
+        public override string AssistText => "{0} tickets waiting on the pass. Lend a hand?";
+        public override string AssistHow => "Press Cook (or P) when the marker is over the green.";
+        public override string AssistButton => "Cook";
+        public override string Assist(float quality) => Day?.Assist(quality);
         public override IList<Scenario> Scenarios => ScenarioList;
         static readonly List<Scenario> ScenarioList = new List<Scenario>
         {

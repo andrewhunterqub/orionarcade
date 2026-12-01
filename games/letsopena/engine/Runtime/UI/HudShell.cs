@@ -397,6 +397,73 @@ namespace Orion.LetsOpenA.UI
             _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : allDone;
         }
 
+        // ---- Hands-on (shared): the timing bar for helping out mid-day ----
+
+        VisualElement _hands, _handsBand, _handsDot;
+        Label _handsMsg, _handsHow;
+        Button _handsBtn;
+        float _handsT, _handsTarget = 0.5f, _handsHide;
+        Sfx _sfx;
+
+        void BuildHandsOn()
+        {
+            _hands = El("panel");
+            _hands.style.position = Position.Absolute; _hands.style.bottom = 16; _hands.style.left = Length.Percent(50);
+            _hands.style.translate = new Translate(Length.Percent(-50), 0); _hands.style.width = 360;
+            _hands.style.display = DisplayStyle.None;
+            _handsMsg = Lbl("", "card-title"); _hands.Add(_handsMsg);
+            _handsHow = Lbl("", "card-sub"); _hands.Add(_handsHow);
+            var track = El("bar-bg"); track.style.height = 22; track.style.marginTop = 8; track.style.marginBottom = 8;
+            _handsBand = new VisualElement(); _handsBand.style.position = Position.Absolute; _handsBand.style.top = 0; _handsBand.style.bottom = 0;
+            _handsBand.style.width = Length.Percent(16); _handsBand.style.backgroundColor = new Color(0.47f, 0.86f, 0.55f, 0.85f);
+            _handsDot = new VisualElement(); _handsDot.style.position = Position.Absolute; _handsDot.style.top = -3; _handsDot.style.bottom = -3;
+            _handsDot.style.width = 8; _handsDot.style.backgroundColor = new Color(0.95f, 0.9f, 0.8f);
+            track.Add(_handsBand); track.Add(_handsDot);
+            _hands.Add(track);
+            _handsBtn = Btn("Help", () => DoHandsOn(_handsGame), "btn-primary");
+            _hands.Add(_handsBtn);
+            AddLayer(_hands);
+        }
+
+        PremisesGame _handsGame;
+        float HandsPos => 0.5f + 0.5f * Mathf.Sin(_handsT * 2.6f);
+
+        /// Press: scores the marker against the green and does one job. Returns the quality, or -1 if nothing to do.
+        public float DoHandsOn(PremisesGame g)
+        {
+            if (g == null || !g.IsOpen || g.AssistWaiting == 0) return -1;
+            float miss = Mathf.Abs(HandsPos - _handsTarget);
+            float q = Mathf.Clamp01(1f - Mathf.Max(0, miss - 0.06f) / 0.3f);
+            var msg = g.Assist(q);
+            if (msg != null)
+            {
+                Flash(msg, q >= 0.35f);
+                if (_sfx == null) _sfx = UnityEngine.Object.FindAnyObjectByType<Sfx>();
+                _sfx?.Play(q >= 0.8f ? "coin" : q >= 0.35f ? "place" : "error", 0.5f);
+            }
+            _handsTarget = 0.15f + 0.7f * UnityEngine.Random.value;
+            _handsHide = Time.unscaledTime + 3f;
+            MarkDirty();
+            return q;
+        }
+
+        /// Call every frame: shows the panel while two or more jobs are waiting (and for a moment after helping).
+        protected void UpdateHandsOn(PremisesGame g)
+        {
+            _handsGame = g;
+            if (_hands == null) BuildHandsOn();
+            int n = g.IsOpen ? g.AssistWaiting : 0;
+            bool want = n >= 2 || (Time.unscaledTime < _handsHide && n > 0);
+            _hands.style.display = want ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!want) return;
+            _handsT += Time.unscaledDeltaTime;
+            _handsDot.style.left = Length.Percent(HandsPos * 100f - 1f);
+            _handsBand.style.left = Length.Percent((_handsTarget - 0.08f) * 100f);
+            _handsMsg.text = string.Format(g.AssistText, n);
+            _handsHow.text = g.AssistHow;
+            _handsBtn.text = g.AssistButton;
+        }
+
         // ---- Trophies (shared) ----
 
         /// A "Trophies (3 of 9)" button for the Money tab; opens the list.

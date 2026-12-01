@@ -213,6 +213,17 @@ namespace Gym.Sim
             }
         }
 
+        // ---- Hands-on (shared timing bar): help someone who's waiting for the kit ----
+        public int AssistWaiting { get { int n = 0; foreach (var v in Visits) if (v.state == VState.Waiting) n++; return n; } }
+        public string Assist(float quality)
+        {
+            var v = Visits.Find(x => x.state == VState.Waiting);
+            if (v == null) return null;
+            if (quality < 0.35f) return "They'd rather wait for the machine.";
+            v.waited = 0; v.sat += 10 * quality;
+            return quality >= 0.8f ? "You set them up with a circuit on the mats while they wait. They love it." : "You show them a stretch routine while they wait.";
+        }
+
         void FindKitIfFree(Visit v)
         {
             foreach (var kv in _use)

@@ -37,6 +37,7 @@ namespace Orion.LetsOpenA.View
         protected virtual void GameKeys()
         {
             if (Input.GetKeyDown(KeyCode.Space) && !Game.IsOpen && !Game.InReport) OpenUp();
+            if (Input.GetKeyDown(KeyCode.P)) Hud.DoHandsOn(Game);
         }
         protected virtual void OnBuilt() => Save();
 

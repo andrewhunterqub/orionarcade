@@ -52,6 +52,7 @@ namespace Hotel.Game
             _openBtn.style.display = G.Phase == Phase.Prep ? DisplayStyle.Flex : DisplayStyle.None;
             _speedBox.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             int i = 0; foreach (var c in _speedBox.Children()) { if (i < 3) c.EnableInClassList("btn-on", Mathf.Approximately(_run.Speed, new[] { 1f, 2f, 4f }[i])); i++; }
+            UpdateHandsOn(G);
             ShowGoal(G, "Every goal done. Chase the five-star reviews.");
             UpdateShell(_run.Placing);
         }

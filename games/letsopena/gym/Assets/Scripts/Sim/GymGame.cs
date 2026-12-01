@@ -48,6 +48,12 @@ namespace Gym.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => GymEvents.All;
+        // Hands-on (shared timing bar).
+        public override int AssistWaiting => Phase == Phase.Open && Day != null ? Day.AssistWaiting : 0;
+        public override string AssistText => "{0} waiting for the kit. Help them out?";
+        public override string AssistHow => "Press Help (or P) when the marker is over the green.";
+        public override string AssistButton => "Help";
+        public override string Assist(float quality) => Day?.Assist(quality);
         public override IList<Scenario> Scenarios => ScenarioList;
         static readonly List<Scenario> ScenarioList = new List<Scenario>
         {

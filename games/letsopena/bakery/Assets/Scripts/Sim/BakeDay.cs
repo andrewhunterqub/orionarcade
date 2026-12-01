@@ -253,6 +253,18 @@ namespace Bake.Sim
             Buy(s);
         }
 
+        // ---- Hands-on (shared timing bar): serve the next in the queue yourself ----
+        public int AssistWaiting { get { int n = 0; foreach (var q in _queue) if (q != _paying && q.state == SState.Queue) n++; return n; } }
+        public string Assist(float quality)
+        {
+            var q = _queue.Find(x => x != _paying && x.state == SState.Queue);
+            if (q == null) return null;
+            if (quality < 0.35f) { q.sat -= 4; return "You drop the tongs. They wait a bit longer."; }
+            _queue.Remove(q); q.sat += 8 * quality;
+            Buy(q);
+            return quality >= 0.8f ? "Served with a smile and a broken biscuit for the little one." : "Served.";
+        }
+
         void Buy(Shopper s)
         {
             var d = BakeContent.Crowds[s.crowd];

@@ -244,6 +244,18 @@ namespace Shop.Sim
             for (int i = 0; i < _queue.Count; i++) if (_queue[i].state == BState.Queue) { var sp = Spot(i); if (Math.Abs(_queue[i].x - sp.x) + Math.Abs(_queue[i].y - sp.y) > 0.6f) WalkTo(_queue[i], sp, BState.Queue); }
         }
 
+        // ---- Hands-on (shared timing bar): put the next one through a till yourself ----
+        public int AssistWaiting { get { int n = 0; foreach (var q in _queue) if (!_paying.ContainsKey(q) && q.state == BState.Queue) n++; return n; } }
+        public string Assist(float quality)
+        {
+            var q = _queue.Find(x => !_paying.ContainsKey(x) && x.state == BState.Queue);
+            if (q == null) return null;
+            if (quality < 0.35f) { q.sat -= 4; return "The scanner beeps at you twice. They wait a bit longer."; }
+            _queue.Remove(q); q.sat += 8 * quality;
+            Pay(q);
+            return quality >= 0.8f ? "Scanned, packed and a cheery goodbye." : "Through the till.";
+        }
+
         void Pay(Basket b)
         {
             var d = ShopContent.Crowds[b.crowd];

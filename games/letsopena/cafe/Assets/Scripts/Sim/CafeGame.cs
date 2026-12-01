@@ -46,6 +46,12 @@ namespace Cafe.Sim
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
         public override IList<GameEvent> Events => CafeEvents.All;
+        // Hands-on: pour drinks yourself when they back up (latte art if it's perfect).
+        public override int AssistWaiting => Phase == Phase.Open && Day != null && !Day.LastOrders ? Day.DrinksWaiting : 0;
+        public override string AssistText => "{0} drinks waiting. Lend a hand?";
+        public override string AssistHow => "Press Pour (or P) when the jug is over the green.";
+        public override string AssistButton => "Pour";
+        public override string Assist(float quality) => Day?.Pour(quality);
         public override IList<Scenario> Scenarios => ScenarioList;
         static readonly List<Scenario> ScenarioList = new List<Scenario>
         {

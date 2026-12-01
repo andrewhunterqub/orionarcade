@@ -216,6 +216,11 @@ namespace Hotel.Sim
             _deskLeft -= dt;
             if (_deskLeft > 0) return;
             var g = _atDesk; _atDesk = null; _deskQueue.Remove(g);
+            FinishDesk(g);
+        }
+
+        void FinishDesk(Mover g)
+        {
             var d = HotelContent.Crowds[g.stay.crowd];
             if (g.wait > 6) { g.stay.sat -= (g.wait - 6) * 2f; Complain("queue at reception"); }
             g.wait = 0;
@@ -229,6 +234,19 @@ namespace Hotel.Sim
             {
                 Depart(g);
             }
+        }
+
+        // ---- Hands-on (shared timing bar): check the next guest in or out yourself ----
+        public int AssistWaiting { get { int n = 0; foreach (var m in _deskQueue) if (m != _atDesk && (m.state == HState.CheckingIn || m.state == HState.CheckingOut)) n++; return n; } }
+        public string Assist(float quality)
+        {
+            var g = _deskQueue.Find(m => m != _atDesk && (m.state == HState.CheckingIn || m.state == HState.CheckingOut));
+            if (g == null) return null;
+            if (quality < 0.35f) { g.stay.sat -= 3; return "The card machine won't connect. They wait a bit longer."; }
+            bool arriving = g.state == HState.CheckingIn;
+            _deskQueue.Remove(g); g.stay.sat += 6 * quality;
+            FinishDesk(g);
+            return arriving ? (quality >= 0.8f ? "Checked in, with directions to the best breakfast in town." : "Checked in.") : (quality >= 0.8f ? "Checked out, with a promise to come back." : "Checked out.");
         }
 
         void WaitInLobby(Mover m)

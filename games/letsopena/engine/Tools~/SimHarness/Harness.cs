@@ -169,6 +169,30 @@ namespace Orion.LetsOpenA.Testing
                 }
                 return null;
             });
+            T("[series] hands-on: helping out through a day works", () =>
+            {
+                var g = newCareer(9);
+                int helped = 0, missed = 0, guard = 0;
+                for (int d = 0; d < 5; d++)
+                {
+                    var e = g.Open(); if (e != null) return "couldn't open: " + e;
+                    while (!g.Tick(0.5f))
+                    {
+                        if (++guard > 100000) return "a day never ended";
+                        if (g.AssistWaiting > 0 && guard % 6 == 0)
+                        {
+                            bool good = guard % 5 != 0;
+                            var msg = g.Assist(good ? 0.9f : 0.1f);
+                            if (msg == null) return "nothing happened with jobs waiting";
+                            if (good) helped++; else missed++;
+                        }
+                    }
+                    g.NextDay();
+                    if (g.PendingEvent != null) g.ChooseEvent(0);
+                }
+                if (float.IsNaN(g.State.cash) || float.IsNaN(g.State.rating)) return "NaN in the books";
+                return helped > 0 ? null : "never anything to help with in five days";
+            });
             T("[series] a fortnight without errors", () =>
             {
                 var g = newCareer(11);
