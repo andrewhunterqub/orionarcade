@@ -1215,7 +1215,11 @@ async function start() {
   if (settings.smartScenes) enableSmartScenes();
   let seen = false;
   try { seen = localStorage.getItem('camposure.onboarded') === '1'; localStorage.setItem('camposure.onboarded', '1'); } catch { /* ignore */ }
-  if (!seen) $('coach').showModal();
+  if (!seen) {
+    const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+    $('coach-ios').hidden = standalone || !/iPhone|iPod/.test(navigator.userAgent);
+    $('coach').showModal();
+  }
 }
 
 function init() {
