@@ -853,6 +853,9 @@ async function start() {
   $('start').disabled = false;
   if (!ok) return;
   ensureVision();
+  let seen = false;
+  try { seen = localStorage.getItem('camposure.onboarded') === '1'; localStorage.setItem('camposure.onboarded', '1'); } catch { /* ignore */ }
+  if (!seen) $('coach').showModal();
 }
 
 function init() {

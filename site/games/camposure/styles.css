@@ -176,6 +176,11 @@ dialog::backdrop { background: #000a; }
 .viewer-actions .primary { margin: 10px 0 0; padding: 10px 24px; font-size: 15px; }
 .viewer-notes { font-size: 14px; }
 
+dialog.coach { margin: auto; border-radius: 22px; border: 1px solid var(--line); max-width: min(440px, calc(100% - 32px)); padding: 22px 22px 18px; text-align: center; }
+.coach-steps { text-align: left; padding-left: 20px; margin: 14px 0 6px; }
+.coach-steps li { margin-bottom: 10px; }
+.coach .primary { margin-top: 8px; }
+
 /* Landscape phones: controls on the right, like a camera app. */
 @media (orientation: landscape) {
   :root { --bar: 52px; }
