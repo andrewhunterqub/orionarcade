@@ -283,19 +283,23 @@ function finish(issues, light, scene, subject) {
  * Smooths directions over time so the on-screen cue does not flicker.
  * An issue must be seen in most recent frames before it is shown, and a shown cue stays for a minimum time.
  */
-export function createDirector({ showAfter = 0.55, hideBelow = 0.25, minShowMs = 1400, rate = 0.35 } = {}) {
+export function createDirector({ showAfter = 0.55, hideBelow = 0.25, minShowMs = 1400, timeConstant = 230 } = {}) {
   const presence = new Map();
-  let current = null, shownAt = 0, score = 0;
+  let current = null, shownAt = 0, score = 0, lastNow = null;
   const resolved = [];
   return {
     update(assessment, now) {
+      // Smoothing depends on elapsed time, not frame count, so fast and slow devices behave alike.
+      const dt = lastNow === null ? 100 : Math.min(1000, Math.max(1, now - lastNow));
+      lastNow = now;
+      const rate = 1 - Math.exp(-dt / timeConstant);
       const seen = new Map(assessment.issues.map((issue) => [issue.id, issue]));
       for (const id of new Set([...presence.keys(), ...seen.keys()])) {
         const value = (presence.get(id)?.value || 0) * (1 - rate) + (seen.has(id) ? rate : 0);
         if (value < 0.02 && !seen.has(id)) presence.delete(id);
         else presence.set(id, { value, issue: seen.get(id) || presence.get(id).issue });
       }
-      score = score ? score * 0.7 + assessment.score * 0.3 : assessment.score;
+      score = score ? score * (1 - rate) + assessment.score * rate : assessment.score;
       const candidates = [...presence.values()].filter(({ value }) => value >= showAfter).map(({ issue }) => issue).sort((a, b) => b.priority - a.priority);
       const currentState = current && presence.get(current.id);
       const keep = currentState && (currentState.value >= hideBelow) && (now - shownAt < minShowMs || currentState.value >= showAfter);
@@ -314,7 +318,7 @@ export function createDirector({ showAfter = 0.55, hideBelow = 0.25, minShowMs =
         ready: assessment.ready,
       };
     },
-    reset() { presence.clear(); current = null; score = 0; },
+    reset() { presence.clear(); current = null; score = 0; lastNow = null; },
   };
 }
 
