@@ -19,7 +19,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -775,10 +775,18 @@ async function capture(reason = 'manual') {
       const started = performance.now();
       while (someoneBlinking() && performance.now() - started < 900) await wait(60);
     }
-    const flash = $('flash');
-    flash.classList.remove('on');
-    void flash.offsetWidth;
-    flash.classList.add('on');
+    // Front camera in low light: light the face with a white screen while the burst is taken.
+    const faceLevel = lastAnalysis?.assessment?.issues?.some((issue) => ['faceDark', 'backlit', 'dark'].includes(issue.id));
+    const useScreenFlash = isFront() && settings.screenFlash && (faceLevel || (frameLight && frameLight.mean < 70));
+    if (useScreenFlash) {
+      $('screen-flash').hidden = false;
+      await wait(450); // Give auto-exposure time to adjust to the extra light.
+    } else {
+      const flash = $('flash');
+      flash.classList.remove('on');
+      void flash.offsetWidth;
+      flash.classList.add('on');
+    }
     vibrate(30);
     // Best of burst: keep only the best frame so far to limit memory on phones.
     const frames = settings.burst ? 4 : 1;
@@ -790,6 +798,7 @@ async function capture(reason = 'manual') {
       kept++;
       if (!best || bestShot([best, candidate]) === 1) best = candidate;
     }
+    $('screen-flash').hidden = true;
     if (!best) return;
     let output = best.canvas, blurred = false;
     if (settings.portraitBlur && profiles[scene()]?.people && best.people.length) {
@@ -812,6 +821,7 @@ async function capture(reason = 'manual') {
     else if (kept > 1) toast(`Kept the best of ${kept}`, 1100);
   } finally {
     capturing = false;
+    $('screen-flash').hidden = true;
   }
 }
 
@@ -962,7 +972,35 @@ function syncQuick() {
   $('quality-select').value = settings.quality;
 }
 
+// Hide the browser's bars where the Fullscreen API allows it (not on iPhone; installing as an app does that there).
+function enterFullscreen() {
+  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  if (!settings.fullscreenStart || standalone || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+}
+let installEvent = null;
+function setupInstall() {
+  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('install-help').textContent = standalone ? 'Running as an installed app.' :
+    ios ? 'To use it like an app, full screen: tap Share, then Add to Home Screen.' : '';
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installEvent = event;
+    $('install-app').hidden = false;
+  });
+  $('install-app').addEventListener('click', async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    await installEvent.userChoice.catch(() => {});
+    installEvent = null;
+    $('install-app').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { $('install-app').hidden = true; $('install-help').textContent = 'Installed. Open Camposure from your home screen.'; });
+}
+
 async function start() {
+  enterFullscreen();
   $('start').disabled = true;
   $('start-status').textContent = 'Starting the camera…';
   sensors.start();
@@ -1070,6 +1108,9 @@ function init() {
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
+  bindToggle('screen-flash', 'screenFlash');
+  bindToggle('fullscreen-start', 'fullscreenStart', (on) => { if (on) enterFullscreen(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+  setupInstall();
   bindToggle('portrait-blur', 'portraitBlur', (on) => { if (on) ensureSegmenter(); });
   bindToggle('voice', 'voice');
   bindToggle('haptics', 'haptics');

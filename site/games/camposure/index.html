@@ -84,6 +84,8 @@
       </div>
     </section>
 
+    <div class="screen-flash" id="screen-flash" hidden aria-hidden="true"></div>
+
     <dialog class="sheet coach" id="coach" aria-labelledby="coach-title">
       <h2 id="coach-title">Your photo director</h2>
       <ol class="coach-steps">
@@ -135,6 +137,7 @@
         <label class="switch"><input type="checkbox" id="hand-trigger" checked> <span>Raise a hand to start the self-timer</span></label>
         <label class="switch"><input type="checkbox" id="blink-guard" checked> <span>Blink guard: wait for open eyes when you press the shutter</span></label>
         <label class="switch"><input type="checkbox" id="burst" checked> <span>Best of burst: take 4 frames, keep the one with open eyes and the least blur</span></label>
+        <label class="switch"><input type="checkbox" id="screen-flash" checked> <span>Screen flash for selfies in low light</span></label>
         <label class="switch"><input type="checkbox" id="portrait-blur"> <span>Portrait blur: soften the background behind people in saved photos</span></label>
         <label class="switch"><input type="checkbox" id="voice"> <span>Speak directions</span></label>
         <label class="switch"><input type="checkbox" id="haptics" checked> <span>Vibrate on cues and capture</span></label>
@@ -151,6 +154,9 @@
           <label class="switch"><input type="checkbox" id="smart-scenes"> <span>Extra photo-type model for Auto (concerts and more)</span></label>
           <p class="fine" id="smart-status">Optional: downloads a ~150&nbsp;MB image model once. Images stay on this device.</p>
         </div>
+        <label class="switch"><input type="checkbox" id="fullscreen-start" checked> <span>Go full screen when the camera starts</span></label>
+        <button id="install-app" hidden>Install Camposure as an app</button>
+        <p class="fine" id="install-help"></p>
         <p class="fine" id="capabilities"></p>
         <button id="open-about">How it works &amp; privacy</button>
       </div>

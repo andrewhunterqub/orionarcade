@@ -44,6 +44,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
     linear-gradient(to bottom, transparent calc(33.333% - .5px), #ffffff55 calc(33.333% - .5px), #ffffff55 calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #ffffff55 calc(66.666% - .5px), #ffffff55 calc(66.666% + .5px), transparent calc(66.666% + .5px)); }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .flash.on { animation: flash .35s ease-out; }
+.screen-flash { position: fixed; inset: 0; z-index: 50; background: #fffdf6; pointer-events: none; }
 @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
 .focus-ring { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; border: 2px solid var(--accent); border-radius: 12px; pointer-events: none; animation: focus .8s ease-out forwards; }
 @keyframes focus { from { transform: scale(1.4); opacity: 1; } 70% { transform: scale(1); opacity: 1; } to { opacity: 0; } }
