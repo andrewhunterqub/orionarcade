@@ -8,6 +8,7 @@ import { nextPrompt } from './prompts.js';
 import { lightScore, createLightFinder } from './lightfinder.js';
 import { phoneGuidance } from './guidance.js';
 import { findEdgeShadow } from './shadow.js';
+import { flatteringChecklist } from './flattering.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -1179,7 +1180,19 @@ function renderTips() {
     className: done.has(item.id) ? 'done' : '', textContent: `${done.has(item.id) ? '✓' : '○'} ${item.label}`,
   })) : [Object.assign(document.createElement('li'), { textContent: 'No shot list for this mode.' })]));
 }
+function renderFlattering() {
+  const people = profiles[scene()]?.people && !profiles[scene()]?.group;
+  $('flattering-section').hidden = !people;
+  if (!people) return;
+  const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
+  const list = flatteringChecklist({ subject: lastAnalysis?.subject, device, frontCamera: isFront() });
+  $('flattering-list').replaceChildren(...list.map((item) => Object.assign(document.createElement('li'), {
+    className: item.state === true ? 'done' : item.state === null ? 'unknown' : '',
+    textContent: `${item.state === true ? '✓' : item.state === null ? '·' : '○'} ${item.label}`,
+  })));
+}
 function renderLiveIssues(assessment) {
+  renderFlattering();
   const issues = assessment?.issues || [];
   $('live-issues').replaceChildren(...(issues.length ? issues.map((issue) => {
     const item = document.createElement('li');

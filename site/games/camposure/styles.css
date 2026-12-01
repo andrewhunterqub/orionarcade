@@ -237,3 +237,4 @@ dialog.coach { margin: auto; border-radius: 22px; border: 1px solid var(--line);
 .cue-progress { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--progress, 0%), #ffffff22 var(--progress, 0%)); }
 .session { margin: 0 0 4px; font-size: 14px; color: var(--accent) !important; }
 .session:empty { display: none; }
+.shot-list li.unknown { opacity: .55; }
