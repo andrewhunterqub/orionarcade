@@ -5,6 +5,7 @@ import { assess, createDirector, profiles, arrowSymbol } from './director.js';
 import { createOverlay } from './overlay.js';
 import { createSensors } from './sensors.js';
 import { createPhotoStore, fileName } from './photos.js';
+import { sharpness, toGray, bestShot } from './shots.js';
 import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES } from './poses.js';
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
@@ -17,7 +18,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -39,7 +40,8 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0;
-let activePose = null, poseMatch = null, poseMatchedAt = 0;
+let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
+let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] };
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
 const sensors = createSensors();
@@ -154,6 +156,7 @@ async function selectMode(id) {
 
 // ---------- Camera ----------
 function stopCamera() {
+  cachedRaw = { faces: [], poses: [] };
   stream?.getTracks().forEach((item) => item.stop());
   stream = track = null;
   video.srcObject = null;
@@ -356,7 +359,20 @@ function measureLight(now, subject) {
 }
 
 function analyse(now) {
-  const raw = vision ? vision.detect(video, now) : { faces: [], poses: [] };
+  // On slower devices run the face and pose models on alternate frames, reusing the other's latest result.
+  let raw = { faces: [], poses: [] };
+  if (vision) {
+    const alternate = detectCost > 45;
+    const which = alternate ? { faces: tickCount % 2 === 0, poses: tickCount % 2 === 1 } : { faces: true, poses: true };
+    const started = performance.now();
+    const result = vision.detect(video, now, which);
+    const cost = performance.now() - started;
+    detectCost = detectCost ? detectCost * 0.8 + (alternate ? cost * 2 : cost) * 0.2 : cost;
+    if (result.faces) cachedRaw.faces = result.faces;
+    if (result.poses) cachedRaw.poses = result.poses;
+    raw = cachedRaw;
+    tickCount++;
+  }
   const faces = (raw.faces || []).map((face) => ({ ...face, landmarks: mapLandmarks(face.landmarks) }));
   const poses = (raw.poses || []).map((pose) => ({ ...pose, landmarks: mapLandmarks(pose.landmarks) }));
   let people = vision ? buildPeople({ faces, poses }, frameAspect) : [];
@@ -626,13 +642,8 @@ function someoneBlinking() {
   const people = lastAnalysis?.people || [];
   return people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
 }
-async function capture(reason = 'manual') {
-  if (!track || video.readyState < 2) return;
-  lastCapture = performance.now();
-  if (settings.blinkGuard && someoneBlinking()) {
-    const started = performance.now();
-    while (someoneBlinking() && performance.now() - started < 900) await new Promise((resolve) => setTimeout(resolve, 60));
-  }
+const sharpCanvas = document.createElement('canvas');
+function grabFrame() {
   const vw = video.videoWidth, vh = video.videoHeight;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(crop.w * vw);
@@ -640,17 +651,56 @@ async function capture(reason = 'manual') {
   const context = canvas.getContext('2d');
   if (isFront() && settings.mirrorSave) { context.translate(canvas.width, 0); context.scale(-1, 1); }
   context.drawImage(video, crop.x * vw, crop.y * vh, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
-  const flash = $('flash');
-  flash.classList.remove('on');
-  void flash.offsetWidth;
-  flash.classList.add('on');
-  vibrate(30);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-  if (!blob) { toast('Could not capture that frame. Try again.'); return; }
-  const view = lastView;
-  const notes = view?.current ? [view.current.text, ...view.others.slice(0, 2).map((issue) => issue.text)] : [];
-  await store.add(blob, { scene: scene(), score: view?.score ?? null, notes, reason, width: canvas.width, height: canvas.height });
-  if (reason === 'auto') toast('Auto-captured', 1200);
+  // Sharpness on a small copy of the middle of the frame, where the subject usually is.
+  const size = 192;
+  sharpCanvas.width = sharpCanvas.height = size;
+  const small = sharpCanvas.getContext('2d', { willReadFrequently: true });
+  const side = Math.min(canvas.width, canvas.height) * 0.6;
+  small.drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, size, size);
+  const sharp = sharpness(toGray(small.getImageData(0, 0, size, size).data), size, size);
+  return { canvas, sharp, people: lastAnalysis?.people || [], shake: sensors.state.shake, view: lastView };
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function capture(reason = 'manual') {
+  if (!track || video.readyState < 2 || capturing) return;
+  capturing = true;
+  lastCapture = performance.now();
+  try {
+    if (settings.blinkGuard && someoneBlinking()) {
+      const started = performance.now();
+      while (someoneBlinking() && performance.now() - started < 900) await wait(60);
+    }
+    const flash = $('flash');
+    flash.classList.remove('on');
+    void flash.offsetWidth;
+    flash.classList.add('on');
+    vibrate(30);
+    // Best of burst: keep only the best frame so far to limit memory on phones.
+    const frames = settings.burst ? 4 : 1;
+    let best = null, kept = 0;
+    for (let index = 0; index < frames; index++) {
+      if (index) await wait(170);
+      if (!track) break;
+      const candidate = grabFrame();
+      kept++;
+      if (!best || bestShot([best, candidate]) === 1) best = candidate;
+    }
+    if (!best) return;
+    const blob = await new Promise((resolve) => best.canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob) { toast('Could not capture that frame. Try again.'); return; }
+    const view = best.view;
+    const notes = view?.current ? [view.current.text, ...view.others.slice(0, 2).map((issue) => issue.text)] : [];
+    const blinked = best.people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
+    if (blinked) notes.unshift('Someone may have blinked');
+    if (best.shake > 0.8) notes.unshift('The phone was moving: this may be blurred');
+    await store.add(blob, { scene: scene(), score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept });
+    if (blinked) toast('Someone may have blinked. Take another?', 2200);
+    else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
+    else if (reason === 'auto') toast('Auto-captured', 1200);
+    else if (kept > 1) toast(`Kept the best of ${kept}`, 1100);
+  } finally {
+    capturing = false;
+  }
 }
 
 // ---------- Gallery ----------
@@ -690,7 +740,7 @@ function openPhoto(photo) {
   $('save-photo').href = photo.url;
   $('save-photo').download = fileName(photo.time);
   const name = SCENE_NAMES[photo.scene] || photo.scene;
-  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : ''}${photo.burst > 1 ? ` · best of ${photo.burst}` : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
   const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
   $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
 }
@@ -850,6 +900,7 @@ function init() {
   bindToggle('auto-capture', 'autoCapture');
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
+  bindToggle('burst', 'burst');
   bindToggle('voice', 'voice');
   bindToggle('haptics', 'haptics');
   bindToggle('show-skeleton', 'showSkeleton');
