@@ -130,7 +130,8 @@ export async function loadVision({ quality = 'lite', maxPeople = 6, delegate = '
     fetchWithProgress(modelUrls.face, report('face')),
     fetchWithProgress(poseUrl, report('pose')),
   ]);
-  const [face, pose] = await Promise.all([
+  // If one tracker fails to build, close the other so its GPU and WASM memory is released.
+  const settled = await Promise.allSettled([
     create(vision.FaceLandmarker, fileset, {
       baseOptions: { modelAssetBuffer: faceModel },
       runningMode: 'VIDEO',
@@ -150,6 +151,12 @@ export async function loadVision({ quality = 'lite', maxPeople = 6, delegate = '
       minTrackingConfidence: 0.5,
     }, delegate),
   ]);
+  const failure = settled.find((item) => item.status === 'rejected');
+  if (failure) {
+    for (const item of settled) if (item.status === 'fulfilled') item.value.close();
+    throw failure.reason;
+  }
+  const [face, pose] = settled.map((item) => item.value);
   let lastTimestamp = 0;
   return {
     delegate,

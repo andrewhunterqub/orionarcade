@@ -56,5 +56,7 @@ export function blurBackground(photo, segment, { strength = 1 } = {}) {
   fg.imageSmoothingQuality = 'high';
   fg.drawImage(maskCanvas, 0, 0, width, height);
   bg.drawImage(person, 0, 0);
+  // Release the temporary canvases now: iOS limits total canvas memory and frees it lazily.
+  for (const canvas of [small, maskCanvas, person]) canvas.width = canvas.height = 0;
   return background;
 }

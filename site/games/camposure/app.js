@@ -34,6 +34,7 @@ export const MODES = [
 const SCENE_NAMES = { portrait: 'Portrait', outfit: 'Full body', group: 'Group', groupSelfie: 'Group selfie', selfie: 'Selfie', food: 'Food', scenery: 'Scenery', pet: 'Pet', concert: 'Concert' };
 
 // ---------- Runtime state ----------
+let cameraGeneration = 0, pendingStart = null;
 let stream = null, track = null, capabilities = {}, cameraStarting = false, wakeLock = null, resumeOnVisible = false;
 let vision = null, visionLoading = null, visionFailed = false;
 let crop = { x: 0, y: 0, w: 1, h: 1 }, frameAspect = 0.75;
@@ -145,7 +146,7 @@ function updateAutoLabel() {
   if (label) label.textContent = settings.mode === 'auto' && track ? SCENE_NAMES[scene()] : '';
 }
 async function selectMode(id) {
-  if (settings.mode === id) return;
+  if (settings.mode === id || capturing) return;
   settings.mode = id;
   save();
   director.reset();
@@ -164,6 +165,8 @@ async function selectMode(id) {
 
 // ---------- Camera ----------
 function stopCamera() {
+  cameraGeneration++;
+  cancelCountdown();
   cachedRaw = { faces: [], poses: [] };
   objects = [];
   stream?.getTracks().forEach((item) => item.stop());
@@ -179,13 +182,16 @@ function stopCamera() {
   $('cue').hidden = true;
 }
 async function startCamera(deviceId) {
-  if (cameraStarting) return false;
+  // A start requested while another is running (e.g. returning to the tab) runs once that one finishes.
+  if (cameraStarting) { pendingStart = { deviceId }; return false; }
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     $('start-status').textContent = 'The camera needs a secure (https) page in a current browser.';
     return false;
   }
   cameraStarting = true;
   stopCamera();
+  const generation = ++cameraGeneration;
+  const cancelled = () => generation !== cameraGeneration;
   try {
     const constraints = {
       audio: false,
@@ -194,12 +200,18 @@ async function startCamera(deviceId) {
         width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 },
       },
     };
-    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    const nextStream = await navigator.mediaDevices.getUserMedia(constraints);
+    if (cancelled()) { nextStream.getTracks().forEach((item) => item.stop()); return false; }
+    stream = nextStream;
     track = stream.getVideoTracks()[0];
     capabilities = track.getCapabilities?.() || {};
     video.srcObject = stream;
     await video.play().catch(() => {});
-    if (!video.videoWidth) await new Promise((resolve) => video.addEventListener('loadedmetadata', resolve, { once: true }));
+    if (!video.videoWidth && !cancelled()) {
+      await Promise.race([new Promise((resolve) => video.addEventListener('loadedmetadata', resolve, { once: true })), wait(3000)]);
+    }
+    if (cancelled()) return false;
+    if (!video.videoWidth) throw new Error('The camera sent no picture');
     const actual = track.getSettings();
     currentFacing = actual.facingMode || (coarse ? settings.facing : 'user');
     if (actual.facingMode) settings.facing = actual.facingMode;
@@ -211,6 +223,7 @@ async function startCamera(deviceId) {
     setupZoom();
     setupExposure();
     await listCameras();
+    if (cancelled() || !track) return false;
     const activeTrack = track;
     activeTrack.addEventListener('ended', () => {
       if (track !== activeTrack) return;
@@ -229,6 +242,7 @@ async function startCamera(deviceId) {
     renderPoseTray();
     return true;
   } catch (error) {
+    if (cancelled()) return false;
     stopCamera();
     const messages = {
       NotAllowedError: 'Camera permission was refused. Allow camera access for this site in your browser settings, then try again.',
@@ -243,6 +257,11 @@ async function startCamera(deviceId) {
     return false;
   } finally {
     cameraStarting = false;
+    if (pendingStart && !document.hidden) {
+      const next = pendingStart;
+      pendingStart = null;
+      setTimeout(() => startCamera(next.deviceId));
+    }
   }
 }
 async function listCameras() {
@@ -461,6 +480,8 @@ function analyse(now) {
   lastView = view;
   render(view, people, assessment, currentScene, now);
   cameraAssist(assessment, subject, now);
+  // Nothing fires by itself while a sheet (settings, photos, tips) is open.
+  if (document.querySelector('dialog[open]')) { handSince = readySince = smileSince = 0; return; }
   handTrigger(people, now);
   autoCapture(view, now);
   smileShutter(people, now);
@@ -739,6 +760,7 @@ function startCountdown(seconds) {
   const element = $('countdown');
   $('shutter').classList.add('timing');
   const step = () => {
+    if (document.querySelector('dialog[open]')) { cancelCountdown(); return; }
     if (remaining <= 0) {
       cancelCountdown();
       capture('timer');
@@ -763,12 +785,16 @@ function someoneBlinking() {
   return people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
 }
 const sharpCanvas = document.createElement('canvas');
-function grabFrame() {
+// Two reusable full-size canvases (best so far and the latest candidate) keep memory low on phones.
+const frameCanvases = [document.createElement('canvas'), document.createElement('canvas')];
+function grabFrame(canvas) {
   const vw = video.videoWidth, vh = video.videoHeight;
-  const canvas = document.createElement('canvas');
+  if (!vw || !vh) return null;
   canvas.width = Math.round(crop.w * vw);
   canvas.height = Math.round(crop.h * vh);
   const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.setTransform(1, 0, 0, 1, 0, 0);
   if (isFront() && settings.mirrorSave) { context.translate(canvas.width, 0); context.scale(-1, 1); }
   context.drawImage(video, crop.x * vw, crop.y * vh, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
   // Sharpness on a small copy of the middle of the frame, where the subject usually is.
@@ -789,8 +815,10 @@ function ensureSegmenter() {
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function capture(reason = 'manual') {
-  if (!track || video.readyState < 2 || capturing) return;
+  if (!track || video.readyState < 2 || capturing || document.querySelector('dialog[open]')) return;
   capturing = true;
+  const generation = cameraGeneration;
+  const sceneAtCapture = scene();
   lastCapture = performance.now();
   try {
     if (settings.blinkGuard && someoneBlinking()) {
@@ -815,15 +843,18 @@ async function capture(reason = 'manual') {
     let best = null, kept = 0;
     for (let index = 0; index < frames; index++) {
       if (index) await wait(170);
-      if (!track) break;
-      const candidate = grabFrame();
+      // Stop if the camera changed (flip, lens, tab hidden): never mix frames from two cameras.
+      if (!track || generation !== cameraGeneration) break;
+      const spare = frameCanvases.find((canvas) => canvas !== best?.canvas);
+      const candidate = grabFrame(spare);
+      if (!candidate) break;
       kept++;
       if (!best || bestShot([best, candidate]) === 1) best = candidate;
     }
     $('screen-flash').hidden = true;
-    if (!best) return;
+    if (!best) { toast('The camera changed before the photo was taken. Try again.'); return; }
     let output = best.canvas, blurred = false;
-    if (settings.portraitBlur && profiles[scene()]?.people && best.people.length) {
+    if (settings.portraitBlur && profiles[sceneAtCapture]?.people && best.people.length) {
       try {
         const model = await ensureSegmenter();
         if (model) { output = blurBackground(best.canvas, model.segment); blurred = true; }
@@ -836,15 +867,20 @@ async function capture(reason = 'manual') {
     const blinked = best.people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
     if (blinked) notes.unshift('Someone may have blinked');
     if (best.shake > 0.8) notes.unshift('The phone was moving: this may be blurred');
-    await store.add(blob, { scene: scene(), score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred });
+    if (output !== best.canvas) output.width = output.height = 0;
+    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred });
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
     else if (reason === 'auto') toast('Auto-captured', 1200);
     else if (reason === 'smile') toast('Smile!', 1000);
     else if (kept > 1) toast(`Kept the best of ${kept}`, 1100);
+  } catch (error) {
+    console.warn(error);
+    toast('Could not save that photo. Try again.');
   } finally {
     capturing = false;
     $('screen-flash').hidden = true;
+    for (const canvas of frameCanvases) canvas.width = canvas.height = 0;
   }
 }
 
@@ -1031,6 +1067,7 @@ async function start() {
   $('start').disabled = false;
   if (!ok) return;
   ensureVision();
+  if (settings.smartScenes) enableSmartScenes();
   let seen = false;
   try { seen = localStorage.getItem('camposure.onboarded') === '1'; localStorage.setItem('camposure.onboarded', '1'); } catch { /* ignore */ }
   if (!seen) $('coach').showModal();
@@ -1048,13 +1085,15 @@ function init() {
     if (seconds) startCountdown(seconds); else capture('manual');
   });
   $('flip').addEventListener('click', async () => {
+    if (capturing) return;
+    cancelCountdown();
     settings.facing = isFront() ? 'environment' : 'user';
     save();
     if (settings.mode === 'selfie' && settings.facing === 'environment') settings.mode = 'portrait';
     renderModes();
     await startCamera();
   });
-  $('camera-select').addEventListener('change', () => startCamera($('camera-select').value));
+  $('camera-select').addEventListener('change', () => { if (!capturing) startCamera($('camera-select').value); });
   $('open-gallery').addEventListener('click', () => { showGrid(); $('gallery').showModal(); });
   $('prev-photo').addEventListener('click', () => stepPhoto(-1));
   $('next-photo').addEventListener('click', () => stepPhoto(1));
@@ -1108,7 +1147,7 @@ function init() {
   $('toggle-guides').addEventListener('click', () => { settings.showSkeleton = !settings.showSkeleton; save(); syncQuick(); });
   $('toggle-voice').addEventListener('click', () => {
     settings.voice = !settings.voice; save(); syncQuick();
-    if (settings.voice) speak('Voice directions on.', { force: true }); else speechSynthesis?.cancel();
+    if (settings.voice) speak('Voice directions on.', { force: true }); else window.speechSynthesis?.cancel();
   });
   $('toggle-auto').addEventListener('click', () => {
     settings.autoCapture = !settings.autoCapture; save(); syncQuick();
@@ -1125,7 +1164,9 @@ function init() {
   $('timer-select').addEventListener('change', () => { settings.timer = Number($('timer-select').value); save(); syncQuick(); });
   $('quality-select').addEventListener('change', async () => {
     settings.quality = $('quality-select').value; save();
-    if (vision) { const old = vision; vision = null; old.close(); await ensureVision(); }
+    if (visionLoading) await visionLoading;
+    if (vision) { const old = vision; vision = null; old.close(); }
+    if (track) await ensureVision();
   });
   bindToggle('auto-capture', 'autoCapture');
   bindToggle('hand-trigger', 'handTrigger');
@@ -1207,7 +1248,7 @@ function init() {
   video.addEventListener('resize', layout);
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) {
-      if (track) { resumeOnVisible = true; stopCamera(); }
+      if (track || cameraStarting) { resumeOnVisible = true; pendingStart = null; stopCamera(); }
     } else if (resumeOnVisible) {
       resumeOnVisible = false;
       await startCamera();
