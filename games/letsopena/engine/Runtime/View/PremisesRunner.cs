@@ -15,7 +15,7 @@ namespace Orion.LetsOpenA.View
         public string PlaceId; protected int _placeRot, _moveUid;
         public int SelectedUid;
         public bool Placing => PlaceId != null;
-        Vector2 _downPos; bool _down, _dragging; float _pinch;
+        Vector2 _downPos; bool _down, _dragging, _qaEvent; float _pinch;
 
         /// Game minutes per real second at 1x is 2; the speed buttons multiply it.
         public float Speed = 1f;
@@ -91,6 +91,9 @@ namespace Orion.LetsOpenA.View
         protected void TickClock()
         {
             if (Game.IsOpen && !Hud.OverlayOpen && Game.Tick(Time.deltaTime * 2f * Speed)) DayOver();
+            // QA (play.html?...&qa=event): the first event waits on day one, so the event screen can be checked.
+            if (!_qaEvent && !Hud.OverlayOpen && Game.State.day == 0 && Game.Events != null && Application.absoluteURL != null && Application.absoluteURL.Contains("qa=event"))
+            { _qaEvent = true; Game.ForceEvent(Game.Events[0].Id); }
             // A morning event waiting (after the report, or in a save just loaded): ask before anything else.
             if (!Game.IsOpen && !Game.InReport && !Hud.OverlayOpen && Game.PendingEvent != null) { CancelPlace(); Hud.ShowEvent(Game, Save); }
         }
