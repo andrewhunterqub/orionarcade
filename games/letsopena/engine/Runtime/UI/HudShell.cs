@@ -220,7 +220,8 @@ namespace Orion.LetsOpenA.UI
                 var card = El("card", "item-card");
                 if (!unlocked) card.AddToClassList("card-locked");
                 if (run.PlaceId == d.Id) card.AddToClassList("card-sel");
-                card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
+                var title = Lbl(d.Name, "card-title"); title.style.flexShrink = 1; title.style.whiteSpace = WhiteSpace.Normal;   // long names wrap, the price stays
+                card.Add(Row(title, Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
                 // "Seats" for seating; kit, rooms and the like say how many it takes (one-person kit says nothing).
                 string cap = d.Fn == ItemFn.Seat ? $"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : "") : d.Capacity > 1 ? $"For {d.Capacity} people" : null;
                 if (d.Capacity > 0 && cap != null) card.Add(Lbl(cap, "card-sub"));
