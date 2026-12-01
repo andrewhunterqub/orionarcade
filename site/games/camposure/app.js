@@ -2,6 +2,7 @@ import { scenes, analyseLight, quantize } from './coaching.js';
 import { blurBackground } from './bokeh.js';
 import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
+import { straighten, straightenAngle } from './straighten.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
@@ -22,7 +23,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -898,6 +899,12 @@ async function capture(reason = 'manual') {
   capturing = true;
   const generation = cameraGeneration;
   const sceneAtCapture = scene();
+  // How far to rotate the saved photo to level it, measured as the shutter is pressed.
+  let levelBy = 0;
+  if (settings.autoStraighten && sceneAtCapture !== 'concert') {
+    if (sensors.state.known) levelBy = straightenAngle(sensors.state.roll, { rawFront: isFront() && !settings.mirrorSave });
+    else if (sceneAtCapture === 'scenery' && horizon && horizonSeen >= 3) levelBy = straightenAngle(-horizon.tilt, { rawFront: isFront() && settings.mirrorSave });
+  }
   lastCapture = performance.now();
   try {
     if (settings.blinkGuard && someoneBlinking()) {
@@ -941,6 +948,11 @@ async function capture(reason = 'manual') {
         if (model) { output = blurBackground(best.canvas, model.segment); blurred = true; }
       } catch (error) { console.warn('Background blur failed', error); }
     }
+    if (levelBy) {
+      const level = straighten(output, levelBy);
+      if (output !== best.canvas) output.width = output.height = 0;
+      output = level;
+    }
     const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/jpeg', 0.92));
     if (!blob) { toast('Could not capture that frame. Try again.'); return; }
     const view = best.view;
@@ -950,6 +962,7 @@ async function capture(reason = 'manual') {
     if (best.shake > 0.8) notes.unshift('The phone was moving: this may be blurred');
     if (best.stacked > 1) notes.unshift(`Night mode: ${best.stacked} frames combined`);
     if (output !== best.canvas) output.width = output.height = 0;
+    if (levelBy) notes.unshift(`Straightened by ${Math.abs(levelBy).toFixed(1)}°`);
     await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred });
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
@@ -1269,6 +1282,7 @@ function init() {
   bindToggle('burst', 'burst');
   bindToggle('night-mode', 'nightMode');
   bindToggle('zebra', 'zebra');
+  bindToggle('auto-straighten', 'autoStraighten');
   bindToggle('self-directed', 'selfDirected', (on) => {
     director.reset();
     if (on && !settings.voice) { settings.voice = true; save(); syncQuick(); }
