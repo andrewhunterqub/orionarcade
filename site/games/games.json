@@ -179,6 +179,22 @@
         "code": "Build/hotel.wasm.unityweb"
       },
       "thumbnail": "thumbnail.jpg"
+    },
+    {
+      "slug": "camposure",
+      "title": "Camposure",
+      "description": "A live photo director in your browser. On-device face and pose tracking coaches posing, framing and light, then helps you take the shot.",
+      "tags": [
+        "camera",
+        "photography",
+        "tools"
+      ],
+      "added": "2026-12-01",
+      "controls": "Allow camera access. Follow the on-screen directions, tap the shutter, or let auto-capture take the shot.",
+      "thumbnail": "thumbnail.jpg",
+      "type": "html",
+      "entry": "index.html",
+      "standalone": true
     }
   ]
 }

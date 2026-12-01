@@ -65,6 +65,7 @@ Plain HTML/JS games work too: put the game in `site/games/<slug>/` with an `inde
 | `added` | | `YYYY-MM-DD`, newest games are listed first |
 | `version`, `company` | | Passed to Unity |
 | `hidden` | | `true` keeps a game out of the library but still playable by direct link |
+| `standalone` | | `true` opens a plain web app directly at `games/<slug>/` instead of inside the player iframe. Use it for apps that need the camera, their own full-screen layout, or installing as an app (e.g. Camposure) |
 | `type`, `entry` | | `"html"` and an entry page for plain web games (no Unity), set automatically by `add-game` |
 
 ### Size rule (applies to every game and project in this repo)

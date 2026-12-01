@@ -1,0 +1,31 @@
+export const resources = {
+  purewow: { unverified: true, label: 'PureWow · Looking better in pictures', url: 'https://www.purewow.com/beauty/how-to-look-better-in-pictures' },
+  gq: { unverified: true, label: 'GQ · Photographing your partner', url: 'https://www.gq-magazine.co.uk/article/how-to-take-a-photo-of-your-girlfriend' },
+  soloTraveler: { unverified: true, label: 'Solo Traveler · Travel selfies', url: 'https://solotravelerworld.com/how-to-take-a-great-selfie-and-why/' },
+  snappySnaps: { label: 'Snappy Snaps · Selfie tips', url: 'https://www.snappysnaps.co.uk/blog/how-to-take-good-selfies' },
+  nicolaLight: { label: 'Nicola Light Photography · Selfie guidance', url: 'https://nicolalightphotography.co.uk/how-to-take-a-good-selfie/' },
+  clickLoveGrow: { unverified: true, label: 'Click Love Grow · Pet photography', url: 'https://clicklovegrow.com/8-pet-photography-tips/' },
+  zooplus: { unverified: true, label: 'zooplus · Photographing your dog', url: 'https://www.zooplus.co.uk/magazine/dog/dog-adoption/10-tips-for-taking-the-perfect-photo-of-your-dog' },
+  thatTogSpot: { label: 'That Tog Spot · Outdoor dog portraits', url: 'https://thattogspot.com/how-to-shoot-a-stunning-dog-portrait-outdoors/' },
+  dps: { label: 'Digital Photography School · Concert shoot', url: 'https://digital-photography-school.com/anatomy-concert-photography-shoot/' },
+  steveGerrard: { label: 'Steve Gerrard · Concert photography', url: 'https://stevegerrard.com/tips-settings-for-better-concert-photography/' },
+  format: { unverified: true, label: 'Format · Music photography guide', url: 'https://www.format.com/online-portfolio-website/music/guide' },
+  timShields: { label: 'Tim Shields · Landscape photography', url: 'https://timshields.com/landscape-photography-tips/' },
+  buzzfeed: { unverified: true, label: 'BuzzFeed · Food photography', url: 'https://www.buzzfeed.com/jesseszewczyk/how-to-photograph-food-for-instagram' },
+  leiths: { label: 'Leiths Online · Food photography tips', url: 'https://www.leithsonline.com/post/10-tips-for-food-photography' },
+  lensLounge: { label: 'The Lens Lounge · Full-body portraits', url: 'https://thelenslounge.com/full-body-portraits/' },
+  kellyMcPhail: { label: 'Kelly McPhail · Posing guidance', url: 'https://kellymcphail.com/how-to-pose-7-simple-ways-to-look-better-in-photos/' },
+  ninaLalor: { label: 'N. Lalor Photography · Portrait troubleshooting', url: 'https://www.nlalorphotography.com/blog/10-reasons-you-look-bad-in-photos-and-how-to-fix-them' },
+};
+
+export const sceneResources = {
+  food: ['buzzfeed', 'leiths'],
+  scenery: ['timShields', 'soloTraveler'],
+  portrait: ['purewow', 'gq', 'kellyMcPhail', 'ninaLalor'],
+  outfit: ['lensLounge', 'gq', 'kellyMcPhail', 'ninaLalor'],
+  selfie: ['soloTraveler', 'snappySnaps', 'nicolaLight', 'purewow'],
+  groupSelfie: ['snappySnaps', 'soloTraveler', 'nicolaLight'],
+  group: ['kellyMcPhail', 'timShields'],
+  pet: ['clickLoveGrow', 'zooplus', 'thatTogSpot'],
+  concert: ['dps', 'steveGerrard', 'format'],
+};

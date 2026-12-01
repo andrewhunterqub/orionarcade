@@ -104,6 +104,8 @@ async function start() {
     return showError(err.message);
   }
   if (!game) return showError("We couldn't find that game.");
+  // Standalone apps run at the top level (camera access, install, own full-screen UI).
+  if (game.standalone) return location.replace(gameUrl(game, game.entry || "index.html"));
 
   document.title = `${game.title} | Orion Arcade`;
   $("title").textContent = game.title;

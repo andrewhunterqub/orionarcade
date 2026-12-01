@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101916">
+  <meta name="description" content="Private, on-device camera coaching for better everyday photos.">
+  <title>Camposure — Find your better angle</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./">◉ camposure</a>
+    <span class="privacy">On your device. Not in the cloud.</span>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">A LITTLE GUIDANCE. A BETTER PHOTO.</p>
+      <h1>Find your better angle.</h1>
+      <p>Choose your moment. We’ll help with the light, framing, and finishing touches.</p>
+    </section>
+    <div class="workspace">
+      <section class="camera-panel" id="camera-panel" aria-label="Camera and framing guide">
+        <div class="camera-toolbar">
+          <span class="eyebrow">YOUR PRIVATE PHOTO COACH</span>
+          <button id="fullscreen" aria-pressed="false">Full screen</button>
+        </div>
+        <div class="preview-stage" id="preview-stage">
+        <div class="viewfinder" id="viewfinder">
+          <video id="preview" autoplay muted playsinline aria-label="Live camera preview"></video>
+          <div class="grid" id="grid" aria-hidden="true"></div>
+          <div class="subject-guide" id="subject-guide" aria-hidden="true"></div>
+          <div class="guidance-arrow" id="guidance-arrow" hidden aria-hidden="true"></div>
+          <div class="camera-badge" id="camera-badge">CAMERA OFF</div>
+          <div class="welcome" id="welcome">
+            <span class="camera-icon" aria-hidden="true">◎</span>
+            <h2>Your moment, in focus.</h2>
+            <p>Allow camera access to get live, private photo guidance. No microphone needed.</p>
+            <button id="start" class="primary">Open camera</button>
+          </div>
+          <div class="live-tip" id="live-tip">Place your subject along a grid line.</div>
+        </div>
+        </div>
+        <div class="camera-tools">
+        <p id="status" role="status" aria-live="polite">Ready when you are. Camera access requires HTTPS or localhost.</p>
+        <details class="camera-settings">
+          <summary>Camera settings</summary>
+        <div class="camera-controls">
+          <label class="camera-select">Camera <select id="camera" disabled><option>Open camera to discover lenses</option></select></label>
+          <button id="stop" disabled>Stop camera</button>
+        </div>
+        <div class="zoom-row">
+          <label for="zoom">Zoom <output id="zoom-value">—</output></label>
+          <input id="zoom" type="range" min="1" max="1" step="0.1" value="1" disabled>
+          <label class="toggle"><input id="show-grid" type="checkbox" checked> Grid</label>
+          <label class="toggle"><input id="show-arrows" type="checkbox" checked> Arrows</label>
+        </div>
+        </details>
+        <div class="capture-row">
+          <span>Tap the preview to request focus, if supported.</span>
+          <button id="capture" class="shutter" disabled aria-label="Take photo"><span></span></button>
+          <a id="download" hidden>Save photo</a>
+        </div>
+        </div>
+        <div class="guidance">
+          <div class="guidance-heading">
+            <h2>Step-by-step guidance</h2>
+            <span id="guidance-progress" class="small"></span>
+          </div>
+          <progress id="guidance-progress-bar" value="0" max="1" aria-label="Suggestions reviewed"></progress>
+          <div class="current-prompt" aria-live="polite" aria-atomic="true">
+            <p id="prompt-kind" class="eyebrow"></p>
+            <p id="current-prompt"></p>
+          </div>
+          <p id="guidance-status" class="small"></p>
+          <div class="guidance-footer">
+            <div class="guidance-actions">
+              <button id="tip-done" class="primary">✓ Mark done</button>
+              <button id="tip-skip">Skip</button>
+            </div>
+            <div class="guidance-navigation">
+              <button id="tip-undo" disabled>Undo last</button>
+              <button id="tips-restart">Start again</button>
+            </div>
+          </div>
+          <details class="guidance-history">
+            <summary>Suggestion history</summary>
+            <ol id="guidance-steps"></ol>
+          </details>
+        </div>
+        <img id="photo" hidden alt="Your latest captured photo">
+      </section>
+      <aside>
+        <section class="card">
+          <p class="eyebrow">01 / THE MOMENT</p>
+          <label for="scene"><h2>What are we shooting?</h2></label>
+          <select id="scene">
+            <option value="auto">Automatic (requires model download)</option>
+            <option value="food" selected>Food &amp; drink</option>
+            <option value="scenery">Scenery &amp; travel</option>
+            <option value="portrait">Partner &amp; portrait</option>
+            <option value="outfit">Outfit &amp; full length</option>
+            <option value="selfie">Selfie</option>
+            <option value="groupSelfie">Group selfie</option>
+            <option value="group">Group at a location</option>
+            <option value="pet">Pets</option>
+            <option value="concert">Concert &amp; live music</option>
+          </select>
+          <button id="enable-detection">Enable automatic photo type</button>
+          <p id="detection-status" class="small" role="status">Manual mode. Automatic detection downloads a large model (around 150 MB or more) and runtime from third parties, then analyses frames on this device. No frames are uploaded. Choose any photo type to override it.</p>
+          <details>
+            <summary>How does detection work?</summary>
+            <p class="small">An optional CLIP machine-learning model compares the whole frame with several descriptions for each photo type. It runs on your device, not a server. Two matching estimates are needed before the guide changes. This is not pose or identity recognition; if the scene is unclear, the current guide stays active.</p>
+          </details>
+          <p id="active-scene" class="small"></p>
+          <p id="scene-tip"></p>
+          <details>
+            <summary>Photography references for this scene</summary>
+            <p class="small">Original coaching informed by accessible indexed excerpts, not full-page reviews. Unverified reading-list links are marked. External articles may use dedicated-camera settings this browser cannot control. Links open third-party sites; some articles may be unavailable.</p>
+            <ul id="scene-resources"></ul>
+          </details>
+        </section>
+        <section class="card">
+          <p class="eyebrow">02 / LIVE COACH</p>
+          <h2>Work with the light.</h2>
+          <ul id="feedback"><li>Open your camera for live lighting feedback.</li></ul>
+          <p id="face-status" class="small"></p>
+          <label class="toggle"><input id="auto" type="checkbox" checked> Automatic camera assistance</label>
+          <p id="adjustments" class="small">Uses the preferred camera direction for your scene, plus supported focus, white balance, zoom, and exposure controls.</p>
+        </section>
+        <section class="card details">
+          <p class="eyebrow">03 / YOUR KIT</p>
+          <h2>Know your camera.</h2>
+          <p id="device">Device details appear when available.</p>
+          <p id="capabilities">Browsers may hide device models, lens names, and manual camera controls.</p>
+        </section>
+      </aside>
+    </div>
+    <footer>Private by design: frames are analysed locally, never uploaded. Automatic photo type is optional and downloads third-party model/runtime files; it may be wrong. Lighting guidance is heuristic, not a professional exposure meter. Face framing requires native browser face detection.</footer>
+  </main>
+</body>
+</html>
