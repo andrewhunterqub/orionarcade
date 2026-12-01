@@ -816,6 +816,9 @@ function renderDiagnostics() {
   $('diagnostics-text').textContent = lines.join('\n');
 }
 setInterval(renderDiagnostics, 1000);
+document.getElementById('copy-diagnostics').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('diagnostics-text').textContent); toast('Diagnostics copied', 1500); } catch { toast('Copy not available: select the text instead.', 2000); }
+});
 
 // ---------- Movement arrows ----------
 function headCueFor(view, subject) {
