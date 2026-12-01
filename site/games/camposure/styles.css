@@ -124,7 +124,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .pose-steps:empty { display: none; }
 .app.posing .modes { visibility: hidden; }
 .app.posing .cue { bottom: calc(var(--safe-bottom) + var(--controls) + var(--tray, 150px) + 10px); }
-.pose-badge { color: inherit; cursor: pointer; position: absolute; right: calc(12px + var(--safe-right)); top: calc(var(--safe-top) + var(--bar) + 6px); padding: 6px 10px; border-radius: 999px; background: #000b; border: 1px solid #ffffff2a; font-size: 13px; font-weight: 700; }
+.pose-badge { color: inherit; cursor: pointer; position: absolute; right: calc(12px + var(--safe-right)); top: calc(var(--safe-top) + var(--bar) + 60px); padding: 6px 10px; border-radius: 999px; background: #000b; border: 1px solid #ffffff2a; font-size: 13px; font-weight: 700; }
 .pose-badge.matched { border-color: var(--good); color: var(--good); }
 
 /* Bottom controls */

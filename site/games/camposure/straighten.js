@@ -28,3 +28,11 @@ export function straighten(photo, degrees) {
   context.drawImage(photo, -width / 2, -height / 2);
   return out;
 }
+
+/** Where a point (0..1 photo coordinates) ends up after straighten(photo, degrees). */
+export function straightenPoint({ x, y }, degrees, width, height) {
+  const scale = straightenScale(width, height, degrees), a = degrees * Math.PI / 180;
+  const px = (x - 0.5) * width, py = (y - 0.5) * height;
+  const rx = (px * Math.cos(a) - py * Math.sin(a)) / scale, ry = (px * Math.sin(a) + py * Math.cos(a)) / scale;
+  return { x: 0.5 + rx / width, y: 0.5 + ry / height };
+}

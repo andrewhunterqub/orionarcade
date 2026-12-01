@@ -2,7 +2,7 @@ import { scenes, analyseLight, quantize } from './coaching.js';
 import { blurBackground } from './bokeh.js';
 import { findHorizon } from './horizon.js';
 import { createSounds } from './sounds.js';
-import { straighten, straightenAngle } from './straighten.js';
+import { straighten, straightenAngle, straightenPoint } from './straighten.js';
 import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
 import { nextPrompt } from './prompts.js';
 import { lightScore, createLightFinder } from './lightfinder.js';
@@ -59,7 +59,7 @@ export const MODES = [
 const SCENE_NAMES = { portrait: 'Portrait', outfit: 'Full body', group: 'Group', groupSelfie: 'Group selfie', selfie: 'Selfie', food: 'Food', scenery: 'Scenery', pet: 'Pet', concert: 'Concert' };
 
 // ---------- Runtime state ----------
-let cameraGeneration = 0, pendingStart = null;
+let cameraGeneration = 0, pendingStart = null, resumeState = null;
 let stream = null, track = null, capabilities = {}, cameraStarting = false, wakeLock = null, resumeOnVisible = false;
 let vision = null, visionLoading = null, visionFailed = false;
 let crop = { x: 0, y: 0, w: 1, h: 1 }, frameAspect = 0.75;
@@ -73,7 +73,8 @@ let overlayState = null;
 let suggestedPose = null, usedSuggestions = [], suggestionsDismissed = false, framedSince = 0, suggestionsPausedUntil = 0;
 let gallery = null, lightFinder = null, finderView = null;
 const shotsDone = new Map(); // scene -> Set of shot ids taken this session
-let trayTimer = 0, lastChime = 0, focusLocked = false;
+let lastLevelRoll = null;
+let trayTimer = 0, lastChime = 0, focusLocked = false, handsDown = true;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
@@ -203,6 +204,9 @@ async function selectMode(id) {
 // ---------- Camera ----------
 function stopCamera() {
   cameraGeneration++;
+  lightFinder = null;
+  finderView = null;
+  lastLevelRoll = null;
   focusLocked = false;
   $('lock-badge').hidden = true;
   cancelCountdown();
@@ -547,7 +551,7 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, autoStraighten: settings.autoStraighten, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
@@ -593,7 +597,9 @@ function ensureObjects() {
 let objectsBusy = false;
 function detectObjects(now) {
   if (!objectModel) { ensureObjects(); return; }
-  if (now - lastObjectRun < 350 || objectsBusy) return;
+  // Pet/Food modes check often; Auto with nobody around checks about once a second.
+  const gap = ['pet', 'food'].includes(settings.mode) ? 350 : 1200;
+  if (now - lastObjectRun < gap || objectsBusy) return;
   lastObjectRun = now;
   const toFrameObjects = (found) => found.map((object) => {
       const kind = PET_LABELS.includes(object.label) ? 'pet' : FOOD_LABELS.includes(object.label) ? 'food' : null;
@@ -621,7 +627,7 @@ function detectObjects(now) {
 // Once the framing is right, suggest a flattering pose (then a different one after each matched shot).
 function maybeSuggestPose(assessment, subject, now) {
   const currentScene = scene();
-  if (now < suggestionsPausedUntil || countdownTimer || capturing || document.querySelector('dialog[open]')) { framedSince = 0; return; }
+  if (now < suggestionsPausedUntil || countdownTimer || capturing || lightFinder || document.querySelector('dialog[open]')) { framedSince = 0; return; }
   if (!settings.autoPose || suggestionsDismissed || activePose || !profiles[currentScene]?.people || !subject?.landmarks || !anchorFor(subject.landmarks)) { framedSince = 0; return; }
   const framed = !assessment.issues.some((issue) => issue.weight >= 12 || issue.who === 'camera');
   if (!framed) { framedSince = 0; return; }
@@ -682,10 +688,13 @@ function applyPose(assessment, subject, now, people = []) {
     const weight = Math.min(30, Math.round((80 - score) / 2));
     // Name the side only for one-sided poses (hand on hip); symmetric ones (arms up) don't need it.
     const hint = worst?.hint ? (pose.mirror ? `${worst.hint} (${whose} ${side})` : worst.hint) : generic;
-    assessment.issues.push({ id: 'pose', priority: 52, weight, who: 'subject', blocking: score < 60, text: who + (who ? hint.charAt(0).toLowerCase() + hint.slice(1) : hint) });
+    // A pose you chose must be matched; a suggested one is only advice and never holds the shot back.
+    const suggested = suggestedPose === pose.id;
+    const used = suggested ? Math.min(weight, 6) : weight;
+    assessment.issues.push({ id: 'pose', priority: suggested ? 30 : 52, weight: used, who: 'subject', blocking: !suggested && score < 60, text: who + (who ? hint.charAt(0).toLowerCase() + hint.slice(1) : hint) });
     assessment.issues.sort((a, b) => b.priority - a.priority);
-    assessment.score = Math.max(0, assessment.score - weight);
-    assessment.ready = assessment.ready && score >= 60;
+    assessment.score = Math.max(0, assessment.score - used);
+    if (!suggested) assessment.ready = assessment.ready && score >= 60;
   }
 }
 // The joint at the end of each limb: where the "move this" arrow starts (live) and ends (outline).
@@ -700,7 +709,7 @@ function poseGuides() {
       diffs: Object.fromEntries(Object.entries(match.pose.limbs).map(([limb, target]) => [limb, limb in match.angles ? Math.abs(((match.angles[limb] - target + 540) % 360) - 180) : null])),
       score: match.score,
       // Arrow from where the hand (or knee, foot…) is to where the outline wants it.
-      move: live && (live.visibility ?? 1) > 0.5 && match.score < 80 ? { from: { x: live.x, y: live.y }, to: points[end] } : null,
+      move: live && (live.visibility ?? 1) > 0.5 && match.score < 80 && lastView?.current?.id === 'pose' ? { from: { x: live.x, y: live.y }, to: points[end] } : null,
     };
   });
 }
@@ -795,9 +804,10 @@ const MOVE_X = new Set(['centre', 'leadRoom', 'groupCentre', 'foodEdge']);
 const MOVE_Y = new Set(['eyesHigh', 'eyesLow', 'groupHeadroom', 'bodyLow', 'bodyHigh', 'feet']);
 const FURTHER = new Set(['back', 'wide', 'petCut', 'phoneShadow']), CLOSER = new Set(['closer-camera', 'fill', 'petSmall', 'foodSmall']), ROTATE = new Set(['level', 'horizonTilt']);
 function motionFor(currentScene, people, view) {
-  const asked = new Set([view.current, ...view.others].filter(Boolean).map((issue) => issue.id));
+  // Only the direction on the card drives the arrows, so they never compete with it.
+  const asked = new Set([view.current].filter(Boolean).map((issue) => issue.id));
   // Only show "Raise the phone" when the shadow direction actually suggests it (camera can zoom back in).
-  if (![view.current, ...view.others].some((issue) => issue?.id === 'phoneShadow' && issue.raise)) asked.delete('phoneShadow');
+  if (!(view.current?.id === 'phoneShadow' && view.current.raise)) asked.delete('phoneShadow');
   const has = (set) => [...asked].some((id) => set.has(id));
   const device = { ...sensors.state };
   const kind = currentScene === 'pet' ? 'pet' : currentScene === 'food' ? 'food' : null;
@@ -909,11 +919,15 @@ function render(view, people, assessment, currentScene, now) {
 function drawLevel() {
   const level = $('level');
   const state = sensors.state;
-  const show = settings.showLevel && state.known && Math.abs(state.roll) < 30 && track;
-  level.hidden = !show;
+  const show = Boolean(settings.showLevel && state.known && Math.abs(state.roll) < 30 && track);
+  if (level.hidden === show) level.hidden = !show;
   if (!show) return;
-  level.style.setProperty('--roll', `${-state.roll}deg`);
-  level.classList.toggle('flat', Math.abs(state.roll) <= 1.5);
+  // Write styles only when the reading changes visibly (this runs every frame).
+  const roll = Math.round(state.roll * 4) / 4;
+  if (roll === lastLevelRoll) return;
+  lastLevelRoll = roll;
+  level.style.setProperty('--roll', `${-roll}deg`);
+  level.classList.toggle('flat', Math.abs(roll) <= 1.5);
 }
 
 // ---------- Camera assist ----------
@@ -931,7 +945,8 @@ async function cameraAssist(assessment, subject, now) {
     }
   }
   const range = capabilities.exposureCompensation;
-  if (!manualExposure && range && Number.isFinite(range.min) && range.max > range.min) {
+  // Keep exposure fixed during a light-finder sweep so every direction is scored alike.
+  if (!manualExposure && !lightFinder && range && Number.isFinite(range.min) && range.max > range.min) {
     const ids = new Set(assessment.issues.map((issue) => issue.id));
     const target = ids.has('backlit') || ids.has('faceDark') ? 1 : ids.has('faceBright') || ids.has('bright') || ids.has('stageBright') ? -0.7 : 0;
     const next = exposureBias + Math.sign(target - exposureBias) * Math.min(0.35, Math.abs(target - exposureBias));
@@ -946,15 +961,19 @@ async function cameraAssist(assessment, subject, now) {
 function handTrigger(people, now) {
   // Poses with a raised hand (hair, wave, arms up) would trigger it by accident.
   const raisedPose = activePose && POSES.find((pose) => pose.id === activePose)?.raisesHand;
-  if (!settings.handTrigger || raisedPose || countdownTimer || now - lastCapture < 3000) { handSince = 0; return; }
+  // Only when you are in the picture yourself (selfie, or "I'm in the shot" on a tripod), and never for concerts.
+  const youInShot = (isFront() || settings.selfDirected) && profiles[scene()]?.people;
   const raised = people.some((person) => person.landmarks && person.head && [15, 16].some((index) => {
     const wrist = person.landmarks[index];
     return (wrist.visibility ?? 1) > 0.6 && wrist.y < person.head.top && wrist.y > -0.05;
   }));
+  if (!raised) handsDown = true;
+  if (!settings.handTrigger || !youInShot || raisedPose || !handsDown || countdownTimer || now - lastCapture < 3000) { handSince = 0; return; }
   if (!raised) { handSince = 0; return; }
   if (!handSince) handSince = now;
   else if (now - handSince > 800) {
     handSince = 0;
+    handsDown = false; // Hands must come down before another raise counts.
     toast('Hand raised: self-timer started. Put your hand down and pose!', 2500);
     startCountdown(Math.max(3, Number(settings.timer) || 3));
   }
@@ -1095,6 +1114,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function capture(reason = 'manual') {
   if (!track || video.readyState < 2 || capturing || document.querySelector('dialog[open]')) return;
   capturing = true;
+  handsDown = false; // Arms up in the photo shouldn't immediately start the raised-hand timer.
   const generation = cameraGeneration;
   const sceneAtCapture = scene();
   // How far to rotate the saved photo to level it, measured as the shutter is pressed.
@@ -1168,7 +1188,14 @@ async function capture(reason = 'manual') {
     const head = mainSubject(best.people)?.head, flip = isFront() && settings.mirrorSave;
     const yaw = mainSubject(best.people)?.face?.yaw || 0;
     const subject = head ? { eyeY: head.eyeY, top: head.top, x: flip ? 1 - head.x : head.x, yaw: flip ? -yaw : yaw } : null;
-    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: levelBy ? null : subject });
+    // After straightening, move the face position the same way so Reframe still lines up.
+    let stored = subject;
+    if (subject && levelBy) {
+      const w = best.canvas.width, h = best.canvas.height;
+      const eye = straightenPoint({ x: subject.x, y: subject.eyeY }, levelBy, w, h), top = straightenPoint({ x: subject.x, y: subject.top }, levelBy, w, h);
+      stored = { ...subject, x: eye.x, eyeY: eye.y, top: top.y };
+    }
+    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: stored });
     // A suggested pose that was matched for this shot: suggest a different one next time.
     if (suggestedPose && poseMatches.length && poseMatches.every((match) => match.score >= 80)) {
       usedSuggestions.push(suggestedPose);
@@ -1406,6 +1433,8 @@ function init() {
     syncQuick();
     layout();
     director.reset();
+    window.speechSynthesis?.cancel();
+    $('quality-select').dispatchEvent(new Event('change')); // Reload tracking to match the reset quality.
     toast('Settings reset', 1500);
   });
   $('find-light').addEventListener('click', () => {
@@ -1578,10 +1607,19 @@ function init() {
   video.addEventListener('resize', layout);
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) {
-      if (track || cameraStarting) { resumeOnVisible = true; pendingStart = null; stopCamera(); }
+      if (track || cameraStarting) {
+        // Remember zoom and torch so the camera comes back as it was.
+        resumeState = { zoom: track?.getSettings().zoom, torch: torchOn, facing: currentFacing };
+        resumeOnVisible = true; pendingStart = null; stopCamera();
+      }
     } else if (resumeOnVisible) {
       resumeOnVisible = false;
-      await startCamera();
+      const restore = resumeState;
+      resumeState = null;
+      if (await startCamera() && restore && restore.facing === currentFacing) {
+        if (Number.isFinite(restore.zoom) && zoomRange()) await setZoom(restore.zoom);
+        if (restore.torch && capabilities.torch && await applyConstraint({ torch: true })) { torchOn = true; setPressed('toggle-torch', true); }
+      }
     }
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

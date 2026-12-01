@@ -135,7 +135,8 @@ export function createOverlay(canvas) {
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
     draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guides = [], objects = [], horizon = null, zebra = null, motion = null, time = 0, shadowEdge = null, headCue = null }) {
-      resize();
+      // Measured in layout() (resize); only measure here if that hasn't happened yet.
+      if (!width || !height) resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
       const X = (x) => (mirrored ? 1 - x : x) * width, Y = (y) => y * height;

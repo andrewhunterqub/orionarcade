@@ -41,7 +41,7 @@ export function assess(input) {
   return result;
 }
 
-function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1, overhead = null }) {
+function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1, overhead = null, autoStraighten = false }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -51,7 +51,9 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   const you = frontCamera || selfDirected;
 
   if (device.known && Math.abs(device.roll) > 2.5 && Math.abs(device.roll) < 30 && scene !== 'concert') {
-    add({ id: 'level', priority: profile.people ? 45 : 70, weight: Math.min(15, Math.abs(device.roll) * 2), text: `Level the phone (${Math.round(Math.abs(device.roll))}° tilt)`, arrow: device.roll > 0 ? 'ccw' : 'cw' });
+    // Auto-straighten will level small tilts in the saved photo, so then it's only advice.
+    const fixedLater = autoStraighten && Math.abs(device.roll) <= 8 && scene !== 'concert';
+    add({ id: 'level', priority: profile.people ? 45 : 70, weight: fixedLater ? 4 : Math.min(15, Math.abs(device.roll) * 2), text: `Level the phone (${Math.round(Math.abs(device.roll))}° tilt)`, arrow: device.roll > 0 ? 'ccw' : 'cw' });
   }
   if (motion > 1.2) add({ id: 'steady', priority: 85, weight: 15, text: 'Hold still', blocking: true });
 

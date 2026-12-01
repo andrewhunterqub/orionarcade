@@ -230,10 +230,12 @@ export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProg
   // A crashed or killed worker sends nothing: reject everything so the app can fall back.
   worker.onerror = () => failAll('worker crashed');
   worker.onmessageerror = () => failAll('worker message error');
-  const call = (message, transfer = [], ms = 4000) => new Promise((resolve, reject) => {
+  // The first inference can be slow (GPU shader compilation), so it gets a generous limit; later ones 8 s.
+  let warmedUp = false;
+  const call = (message, transfer = [], ms = warmedUp ? 8000 : 30000) => new Promise((resolve, reject) => {
     if (closed) { transfer.forEach((item) => item.close?.()); reject(new Error('closed')); return; }
     const id = nextId++;
-    pending.set(id, { resolve, reject, timer: setTimeout(() => settle(id, 'reject', new Error('timed out')), ms) });
+    pending.set(id, { resolve: (value) => { warmedUp = true; resolve(value); }, reject, timer: setTimeout(() => settle(id, 'reject', new Error('timed out')), ms) });
     worker.postMessage({ ...message, id }, transfer);
   });
   return {
