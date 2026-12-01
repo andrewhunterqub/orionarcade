@@ -130,6 +130,17 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       // Very different head sizes mean very different distances: not everyone will be sharp.
       if (Math.max(...sizes) > Math.min(...sizes) * 1.9) add({ id: 'depth', priority: 40, weight: 6, who: 'subject', text: 'Bring everyone to about the same distance from the camera' });
     }
+    if (people.length >= 3 && !you) {
+      // The tallest at one end makes the group lopsided: middle or back looks balanced.
+      const order = [...people].filter((person) => person.head).sort((a, b) => (mirrored ? b.center.x - a.center.x : a.center.x - b.center.x));
+      const tops = order.map((person) => person.head.top);
+      const tallest = tops.indexOf(Math.min(...tops));
+      const sorted = [...tops].sort((a, b) => a - b), median = sorted[sorted.length >> 1];
+      const size = order[tallest]?.head.size || 0.05;
+      if ((tallest === 0 || tallest === order.length - 1) && median - tops[tallest] > size * 0.6) {
+        add({ id: 'tallestEdge', priority: 22, weight: 3, who: 'subject', soft: true, text: `Move the tallest person (${positionName(tallest, order.length)}) to the middle or the back` });
+      }
+    }
     if (heads.length >= 3 && !you) {
       const sizes = heads.map((h) => h.size), ys = heads.map((h) => h.eyeY);
       const spread = Math.max(...ys) - Math.min(...ys), size = sizes.reduce((a, b) => a + b, 0) / sizes.length;
@@ -457,6 +468,7 @@ export const WHY = {
   performerAway: 'Faces and expressions make concert photos; wait for the moment the performer turns your way.',
   foodTallOverhead: 'From above, a drink or a tall dish becomes a circle; from the side you see its layers and shape.',
   foodFlatSide: 'Flat dishes like pizza show their toppings best from straight above.',
+  tallestEdge: 'A group slopes when the tallest stands at one end; in the middle or at the back the shape is balanced.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
