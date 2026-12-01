@@ -38,7 +38,7 @@ export const POSES = [
     hints: { leftArm: 'Bring one hand up lightly to the chin', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'hair', flattering: 0.7, name: 'Hand in hair', scenes: ['portrait', 'outfit', 'selfie'], mirror: true,
+    id: 'hair', raisesHand: true, flattering: 0.7, name: 'Hand in hair', scenes: ['portrait', 'outfit', 'selfie'], mirror: true,
     steps: ['Raise one hand and run it gently through the hair', 'Elbow up and out to the side', 'Look slightly away from the camera, then back'],
     limbs: { ...relaxed, leftUpper: -40, leftFore: -150, ...standing },
     weights: { leftUpper: 1.2, leftFore: 1.2, rightUpper: 0.3, rightFore: 0.3 },
@@ -52,14 +52,14 @@ export const POSES = [
     hints: { leftLeg: 'Bend the front knee softly, foot forward', rightLeg: 'Keep the weight on the back leg' },
   },
   {
-    id: 'cheer', flattering: 0.75, name: 'Arms up', scenes: ['group', 'groupSelfie', 'outfit', 'portrait'], mirror: false,
+    id: 'cheer', raisesHand: true, flattering: 0.75, name: 'Arms up', scenes: ['group', 'groupSelfie', 'outfit', 'portrait'], mirror: false,
     steps: ['Everyone throws both arms up', 'Big smiles', 'Take a burst: someone always blinks'],
     limbs: { leftUpper: -45, leftFore: -75, rightUpper: -135, rightFore: -105 },
     weights: { leftUpper: 1, leftFore: 1, rightUpper: 1, rightFore: 1 },
     hints: { leftArm: 'Both arms up high!', rightArm: 'Both arms up high!' },
   },
   {
-    id: 'wave', flattering: 0.5, name: 'Wave', scenes: ['portrait', 'group', 'selfie', 'groupSelfie'], mirror: true,
+    id: 'wave', raisesHand: true, flattering: 0.5, name: 'Wave', scenes: ['portrait', 'group', 'selfie', 'groupSelfie'], mirror: true,
     steps: ['Raise one hand to shoulder height, palm to the camera', 'Big natural smile', 'Look into the lens'],
     limbs: { ...relaxed, leftUpper: 20, leftFore: UP },
     weights: { leftUpper: 0.8, leftFore: 1.4, rightUpper: 0.3, rightFore: 0.3 },
@@ -80,14 +80,14 @@ export const POSES = [
     hints: { leftArm: 'Open both arms out wide', rightArm: 'Open both arms out wide' },
   },
   {
-    id: 'peace', flattering: 0.6, name: 'Peace sign', scenes: ['selfie', 'groupSelfie', 'portrait', 'group'], mirror: true,
+    id: 'peace', raisesHand: true, flattering: 0.6, name: 'Peace sign', scenes: ['selfie', 'groupSelfie', 'portrait', 'group'], mirror: true,
     steps: ['Raise one hand beside the face', 'Peace sign, palm to the camera', 'Keep the hand clear of the face'],
     limbs: { ...relaxed, leftUpper: 75, leftFore: -80 },
     weights: { leftUpper: 0.6, leftFore: 1.6, rightUpper: 0.2, rightFore: 0.2 },
     hints: { leftArm: 'Raise one hand beside the face for a peace sign', rightArm: 'Relax the other arm' },
   },
   {
-    id: 'jump', flattering: 0.65, name: 'Jump', scenes: ['group', 'outfit'], mirror: false,
+    id: 'jump', raisesHand: true, flattering: 0.65, name: 'Jump', scenes: ['group', 'outfit'], mirror: false,
     steps: ['Count down together: 3, 2, 1', 'Everyone jumps with knees bent and arms up', 'Use the self-timer or Best of burst'],
     limbs: { leftUpper: -50, leftFore: -70, rightUpper: -130, rightFore: -110, leftThigh: 60, leftShin: 120, rightThigh: 120, rightShin: 60 },
     weights: { leftUpper: 0.8, leftFore: 0.6, rightUpper: 0.8, rightFore: 0.6, leftThigh: 0.6, leftShin: 0.6, rightThigh: 0.6, rightShin: 0.6 },

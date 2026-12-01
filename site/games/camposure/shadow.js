@@ -37,6 +37,12 @@ export function findEdgeShadow(data, width, height, { minArea = 0.04, maxArea = 
   }
   const fraction = area / count;
   if (fraction < minArea || fraction > maxArea) return null;
-  const edge = Object.entries(touches).sort((a, b) => b[1] - a[1])[0][0];
+  // A cast shadow comes in from one side. Dark surroundings (a slate or table around a plate) touch
+  // opposite edges or most of the border, so they don't count.
+  if ((touches.top && touches.bottom) || (touches.left && touches.right)) return null;
+  const ranked = Object.entries(touches).sort((a, b) => b[1] - a[1]);
+  const total = ranked.reduce((sum, [, n]) => sum + n, 0);
+  if (ranked.filter(([, n]) => n > 0).length > 2 || ranked[0][1] < total * 0.6) return null;
+  const edge = ranked[0][0];
   return { edge, area: fraction, depth: 1 - sum / area / median };
 }

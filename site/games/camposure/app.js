@@ -70,7 +70,7 @@ let classifier = null, classifierLoading = false, clipCandidate = { scene: null,
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let overlayState = null;
 // Automatic pose suggestions: which pose was suggested, which were used, and whether the user turned them off for this mode.
-let suggestedPose = null, usedSuggestions = [], suggestionsDismissed = false, framedSince = 0;
+let suggestedPose = null, usedSuggestions = [], suggestionsDismissed = false, framedSince = 0, suggestionsPausedUntil = 0;
 let gallery = null, lightFinder = null, finderView = null;
 const shotsDone = new Map(); // scene -> Set of shot ids taken this session
 let trayTimer = 0, lastChime = 0, focusLocked = false;
@@ -544,7 +544,7 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, overhead: isOverhead() ? { shadow: shadowSeen >= 2 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
@@ -618,6 +618,7 @@ function detectObjects(now) {
 // Once the framing is right, suggest a flattering pose (then a different one after each matched shot).
 function maybeSuggestPose(assessment, subject, now) {
   const currentScene = scene();
+  if (now < suggestionsPausedUntil || countdownTimer || capturing || document.querySelector('dialog[open]')) { framedSince = 0; return; }
   if (!settings.autoPose || suggestionsDismissed || activePose || !profiles[currentScene]?.people || !subject?.landmarks || !anchorFor(subject.landmarks)) { framedSince = 0; return; }
   const framed = !assessment.issues.some((issue) => issue.weight >= 12 || issue.who === 'camera');
   if (!framed) { framedSince = 0; return; }
@@ -634,6 +635,12 @@ function maybeSuggestPose(assessment, subject, now) {
   speak(`Try this pose. ${pose.steps.join('. ')}.`, { force: true });
 }
 function applyPose(assessment, subject, now, people = []) {
+  // A suggestion that no longer fits (Auto switched scene) is dropped, so new ones can follow.
+  if (suggestedPose && activePose === suggestedPose && !posesFor(scene()).some((pose) => pose.id === suggestedPose)) {
+    activePose = null;
+    suggestedPose = null;
+    renderPoseTray();
+  }
   maybeSuggestPose(assessment, subject, now);
   poseMatches = [];
   const pose = activePose && posesFor(scene()).find((item) => item.id === activePose);
@@ -702,6 +709,9 @@ function renderPoseTray() {
   if (!tray.hidden) document.documentElement.style.setProperty('--tray', `${tray.offsetHeight}px`);
 }
 function selectPose(id) {
+  // Turning off a suggested pose means "no more suggestions here"; clearing a chosen one pauses them.
+  if (id === null && suggestedPose && activePose === suggestedPose) suggestionsDismissed = true;
+  else if (id === null && activePose) suggestionsPausedUntil = performance.now() + 30000;
   if (suggestedPose && id !== suggestedPose) suggestedPose = null;
   activePose = id;
   poseMatchedAt = 0;
@@ -762,8 +772,8 @@ const MOVE_Y = new Set(['eyesHigh', 'eyesLow', 'groupHeadroom', 'bodyLow', 'body
 const FURTHER = new Set(['back', 'wide', 'petCut', 'phoneShadow']), CLOSER = new Set(['closer-camera', 'fill', 'petSmall', 'foodSmall']), ROTATE = new Set(['level', 'horizonTilt']);
 function motionFor(currentScene, people, view) {
   const asked = new Set([view.current, ...view.others].filter(Boolean).map((issue) => issue.id));
-  // Raising the phone only clears its shadow if you can zoom back in.
-  if (!(zoomRange()?.max >= 2)) asked.delete('phoneShadow');
+  // Only show "Raise the phone" when the shadow direction actually suggests it (camera can zoom back in).
+  if (![view.current, ...view.others].some((issue) => issue?.id === 'phoneShadow' && issue.raise)) asked.delete('phoneShadow');
   const has = (set) => [...asked].some((id) => set.has(id));
   const device = { ...sensors.state };
   const kind = currentScene === 'pet' ? 'pet' : currentScene === 'food' ? 'food' : null;
@@ -773,6 +783,8 @@ function motionFor(currentScene, people, view) {
     guidance.move = Math.hypot(move.x, move.y) >= 0.04 ? move : null;
   }
   if (!has(ROTATE)) guidance.rotate = 0;
+  // On a tripod with you in the shot, you move, not the phone.
+  if (settings.selfDirected && !isFront()) guidance.move = null;
   if (guidance.distance > 0 && !has(FURTHER)) guidance.distance = 0;
   if (guidance.distance < 0 && !has(CLOSER)) guidance.distance = 0;
   if (has(FURTHER) && !guidance.distance) guidance.distance = 1;
@@ -795,7 +807,7 @@ const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () =>
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlayState = { people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null };
-  overlayState.shadowEdge = isOverhead() && shadowSeen >= 2 ? shadow?.edge : null;
+  overlayState.shadowEdge = isOverhead() && shadowSeen >= 6 ? shadow?.edge : null;
   overlayState.motion = settings.motionArrows && !finderView && !countdownTimer ? motionFor(currentScene, people, view) : null;
   overlay.draw({ ...overlayState, time: now });
   const cue = $('cue');
@@ -908,7 +920,7 @@ async function cameraAssist(assessment, subject, now) {
 // ---------- Capture ----------
 function handTrigger(people, now) {
   // Poses with a raised hand (hair, wave, arms up) would trigger it by accident.
-  const raisedPose = activePose && Object.entries(POSES.find((pose) => pose.id === activePose)?.limbs || {}).some(([limb, angle]) => limb.endsWith('Fore') && angle < -45 && angle > -135);
+  const raisedPose = activePose && POSES.find((pose) => pose.id === activePose)?.raisesHand;
   if (!settings.handTrigger || raisedPose || countdownTimer || now - lastCapture < 3000) { handSince = 0; return; }
   const raised = people.some((person) => person.landmarks && person.head && [15, 16].some((index) => {
     const wrist = person.landmarks[index];

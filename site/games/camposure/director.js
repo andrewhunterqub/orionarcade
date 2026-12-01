@@ -79,7 +79,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       const text = shadow.edge === 'bottom' ? `Your shadow is in the frame: turn so the light is beside you, not behind you${zoomTip}` :
         shadow.edge === 'top' ? `A shadow is coming in from the far side: move the dish or the lamp${zoomTip}` :
           `A shadow is coming in from the ${shadow.edge}: shift the phone or step aside so it clears the frame${zoomTip}`;
-      add({ id: 'phoneShadow', priority: 75, weight: 14, who: 'light', text });
+      add({ id: 'phoneShadow', priority: 75, weight: 14, who: 'light', text, raise: Boolean(zoomTip) });
     } else {
       add({ id: 'overheadTip', priority: 12, weight: 1, who: 'light', soft: true, text: 'From above, keep the light beside you so the phone’s shadow stays out of the picture' });
     }
@@ -184,7 +184,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
     const offset = (union.x0 + union.x1) / 2 - 0.5;
     if (Math.abs(offset) > 0.12) {
       const toward = offset < 0 ? 'right' : 'left'; // Where the picture should move.
-      add({ id: 'groupCentre', priority: 47, weight: 8, arrow: screen(toward), text: you ? `Move the phone ${screen(toward) === 'left' ? 'right' : 'left'} to centre everyone` : `Pan ${toward === 'right' ? 'left' : 'right'} to centre the group` });
+      add({ id: 'groupCentre', priority: 47, weight: 8, arrow: you ? (screen(toward) === 'left' ? 'right' : 'left') : screen(toward), text: you ? `Move the phone ${screen(toward) === 'left' ? 'right' : 'left'} to centre everyone` : `Pan ${toward === 'right' ? 'left' : 'right'} to centre the group` });
     }
   }
 
@@ -194,7 +194,9 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
     const x = head.x;
     if (x < 0.2 || x > 0.8) {
       const toward = x < 0.5 ? 'right' : 'left';
-      add({ id: 'centre', priority: 48, weight: 10, arrow: screen(toward), text: selfDirected && !frontCamera ? `Step to your ${toward === 'right' ? 'left' : 'right'} a little` : you ? `Move ${screen(toward) === 'left' ? 'left' : 'right'} a little on screen` : `Pan ${toward === 'right' ? 'left' : 'right'} a little to bring them in from the edge` });
+      // Selfies: say it in phone terms (the picture moves the opposite way to the phone), matching the arrows.
+      const phoneWay = screen(toward) === 'left' ? 'right' : 'left';
+      add({ id: 'centre', priority: 48, weight: 10, arrow: frontCamera ? phoneWay : screen(toward), text: selfDirected && !frontCamera ? `Step to your ${toward === 'right' ? 'left' : 'right'} a little` : frontCamera ? `Move the phone ${phoneWay} a little` : you ? `Move ${screen(toward) === 'left' ? 'left' : 'right'} a little on screen` : `Pan ${toward === 'right' ? 'left' : 'right'} a little to bring them in from the edge` });
     } else if (Math.abs(yaw) > 22 && ((yaw > 0 && x > 0.6) || (yaw < 0 && x < 0.4))) {
       const toward = yaw > 0 ? 'left' : 'right';
       add({ id: 'leadRoom', priority: 30, weight: 6, arrow: screen(toward), text: 'Leave space on the side they are looking towards' });

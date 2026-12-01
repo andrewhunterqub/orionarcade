@@ -48,6 +48,8 @@ export function phoneGuidance({ profile, people = [], mirrored = false, device =
   let shiftY = targetEye === null ? 0 : targetEye - eyeY;
   // Only nudge vertically when the eyes are outside the comfortable band.
   if (targetEye !== null && eyeY >= low - 0.03 && eyeY <= high + 0.04) shiftY = 0;
+  // Groups: the only vertical direction is room above the tallest head (matching the director).
+  if (profile.group) shiftY = top < 0.03 ? 0.08 - top : 0;
   if (Math.abs(shiftX) < 0.08) shiftX = 0;
   const screenShiftX = mirrored ? -shiftX : shiftX;
   const move = { x: clamp(-screenShiftX, -0.5, 0.5), y: clamp(-shiftY, -0.5, 0.5) };
