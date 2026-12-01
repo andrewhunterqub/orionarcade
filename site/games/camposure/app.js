@@ -39,7 +39,7 @@ let lastAnalysis = null, lastView = null, lastRun = 0, interval = 80, loopHandle
 let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
-let lastAssist = 0, exposureBias = 0, lastPoi = null;
+let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
@@ -205,6 +205,7 @@ async function startCamera(deviceId) {
     $('shutter').disabled = false;
     layout();
     setupZoom();
+    setupExposure();
     await listCameras();
     const activeTrack = track;
     activeTrack.addEventListener('ended', () => {
@@ -310,6 +311,22 @@ async function setZoom(value) {
   await applyConstraint({ zoom: quantize(value, range) });
   zoomPending = false;
   showZoom();
+}
+
+// ---------- Exposure and torch ----------
+function exposureRange() {
+  const range = capabilities.exposureCompensation;
+  return range && Number.isFinite(range.min) && Number.isFinite(range.max) && range.max > range.min ? range : null;
+}
+function setupExposure() {
+  const range = exposureRange();
+  manualExposure = false;
+  exposureBias = 0;
+  $('exposure-row').hidden = !range;
+  if (range) Object.assign($('exposure-range'), { min: Math.max(range.min, -2), max: Math.min(range.max, 2), step: range.step || 0.1, value: 0 });
+  torchOn = false;
+  $('toggle-torch').hidden = !capabilities.torch;
+  setPressed('toggle-torch', false);
 }
 
 // ---------- Tracking ----------
@@ -419,7 +436,7 @@ function analyse(now) {
   const currentScene = scene();
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
-  const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, max: range.max } : null;
+  const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
   const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, objects: objectModel ? objects : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
@@ -647,7 +664,7 @@ async function cameraAssist(assessment, subject, now) {
     }
   }
   const range = capabilities.exposureCompensation;
-  if (range && Number.isFinite(range.min) && range.max > range.min) {
+  if (!manualExposure && range && Number.isFinite(range.min) && range.max > range.min) {
     const ids = new Set(assessment.issues.map((issue) => issue.id));
     const target = ids.has('backlit') || ids.has('faceDark') ? 1 : ids.has('faceBright') || ids.has('bright') || ids.has('stageBright') ? -0.7 : 0;
     const next = exposureBias + Math.sign(target - exposureBias) * Math.min(0.35, Math.abs(target - exposureBias));
@@ -986,6 +1003,23 @@ function init() {
   bindToggle('keep-photos', 'keepPhotos', (on) => { store.setPersist(on); renderGallery(); });
   bindToggle('smart-scenes', 'smartScenes', (on) => { if (on) enableSmartScenes(); });
   if (settings.smartScenes) $('smart-status').textContent = 'The photo-type model loads when you start the camera.';
+  $('exposure-range').addEventListener('input', () => {
+    const range = exposureRange();
+    if (!range) return;
+    manualExposure = true;
+    applyConstraint({ exposureCompensation: quantize(Number($('exposure-range').value), range) });
+  });
+  $('exposure-auto').addEventListener('click', () => {
+    manualExposure = false;
+    exposureBias = 0;
+    $('exposure-range').value = 0;
+    if (exposureRange()) applyConstraint({ exposureCompensation: quantize(0, exposureRange()) });
+  });
+  $('toggle-torch').addEventListener('click', async () => {
+    torchOn = !torchOn;
+    if (!(await applyConstraint({ torch: torchOn }))) { torchOn = false; toast('This camera could not turn on the torch.'); }
+    setPressed('toggle-torch', torchOn);
+  });
   $('zoom-range').addEventListener('input', () => setZoom(Number($('zoom-range').value)));
 
   // Tap to focus, pinch to zoom.

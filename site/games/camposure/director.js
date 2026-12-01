@@ -80,7 +80,10 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
   const headCut = head && head.top < -0.01 && (profile.extents.includes('closeup') ? head.eyeY < 0.2 || head.top < -head.size * 0.35 : true);
   const sideCut = subjects.some((person) => person.head && (person.head.x < 0.04 || person.head.x > 0.96));
   const tooBig = head && head.size > profile.maxHead;
-  if (headCut || tooBig || sideCut) {
+  const wideAvailable = zoom && Number.isFinite(zoom.min) && zoom.min < 0.9 && zoom.value > zoom.min + 0.2;
+  if ((headCut || sideCut) && profile.group && wideAvailable) {
+    add({ id: 'wide', priority: 91, weight: 25, blocking: true, text: `Someone is cut off: switch to ${zoom.min.toFixed(1).replace(/^0/, '')}× to fit everyone in` });
+  } else if (headCut || tooBig || sideCut) {
     add({ id: 'back', priority: 90, weight: 25, blocking: headCut || sideCut,
       text: headCut ? (you ? 'Hold the phone further away: your head is cut off' : 'Step back: the head is cut off') :
         sideCut ? (profile.group ? (you ? 'Someone is cut off: hold the phone further away' : 'Someone is cut off at the edge: step back') : (you ? 'Move into the middle' : 'Step back or re-centre: the face is at the edge')) :

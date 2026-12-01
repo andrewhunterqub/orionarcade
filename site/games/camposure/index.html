@@ -51,6 +51,7 @@
         <button class="chip" id="toggle-timer" title="Self-timer">Timer off</button>
         <button class="chip" id="toggle-auto" aria-pressed="false" title="Take the photo automatically when everything looks right">Auto</button>
         <button class="chip" id="toggle-aspect" title="Photo shape">Full</button>
+        <button class="chip" id="toggle-torch" aria-pressed="false" title="Torch (continuous light)" hidden>Torch</button>
       </div>
       <div class="score" id="score" title="Shot readiness" hidden><span id="score-value">0</span></div>
     </header>
@@ -134,6 +135,7 @@
         <label class="switch"><input type="checkbox" id="keep-photos"> <span>Keep photos on this device between visits</span></label>
         <label class="switch"><input type="checkbox" id="camera-assist" checked> <span>Camera assist: expose and focus on faces where supported</span></label>
         <label>Tracking quality <select id="quality-select"><option value="lite">Fast (recommended on phones)</option><option value="full">Accurate (slower)</option></select></label>
+        <label id="exposure-row" hidden>Brightness <input type="range" id="exposure-range" min="-1" max="1" step="0.1" value="0"> <button class="chip" id="exposure-auto" type="button">Auto</button></label>
         <label>Zoom <input type="range" id="zoom-range" min="1" max="1" step="0.1" value="1" disabled> <output id="zoom-value">—</output></label>
         <div class="setting-block">
           <label class="switch"><input type="checkbox" id="smart-scenes"> <span>Extra photo-type model for Auto (concerts and more)</span></label>
