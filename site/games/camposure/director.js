@@ -264,7 +264,8 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
     }
   }
 
-  if (profile.pose && subject.landmarks) {
+  // Body posing advice assumes someone facing the camera: skip it for a back view (calibrated on real photos).
+  if (profile.pose && subject.landmarks && !subject.pose.facingAway) {
     const pose = subject.pose;
     if (profile.turn && pose.shouldersVisible && Number.isFinite(pose.shoulderTurn) && pose.shoulderTurn < 12 && ['waist', 'threeQuarter', 'full'].includes(subject.extent)) {
       add({ id: 'square', priority: 32, weight: 7, who: 'subject', text: 'Turn the body slightly to one side, face to the camera' });
@@ -272,7 +273,8 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
     if (pose.arms && pose.arms.some((arm) => arm.pressed) && ['waist', 'threeQuarter', 'full'].includes(subject.extent)) {
       add({ id: 'arms', priority: 31, weight: 6, who: 'subject', text: 'Give the arms some space: a hand on the hip or in a pocket' });
     }
-    if (Number.isFinite(pose.shoulderTilt) && Math.abs(pose.shoulderTilt) > 12) {
+    // Side-on, perspective makes level shoulders look tilted, so only judge them when roughly facing the camera.
+    if (Number.isFinite(pose.shoulderTilt) && Math.abs(pose.shoulderTilt) > 12 && !(pose.shoulderTurn > 45)) {
       add({ id: 'shoulders', priority: 28, weight: 5, who: 'subject', text: 'Relax and level the shoulders' });
     }
     if (profile.feet && Number.isFinite(pose.stance) && pose.stance < 0.8 && Math.abs(pose.hipTilt || 0) < 3 &&
