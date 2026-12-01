@@ -1175,15 +1175,20 @@ function syncQuick() {
   $('quality-select').value = settings.quality;
 }
 
+// Running as an installed app? (Fullscreen API also makes display-mode: fullscreen match, so exclude that.)
+function isInstalled() {
+  return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ||
+    (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement);
+}
 // Hide the browser's bars where the Fullscreen API allows it (not on iPhone; installing as an app does that there).
 function enterFullscreen() {
-  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const standalone = isInstalled();
   if (!settings.fullscreenStart || standalone || document.fullscreenElement) return;
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 }
 let installEvent = null;
 function setupInstall() {
-  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const standalone = isInstalled();
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   $('install-help').textContent = standalone ? 'Running as an installed app.' :
     ios ? 'To use it like an app, full screen: tap Share, then Add to Home Screen.' : '';
@@ -1216,7 +1221,7 @@ async function start() {
   let seen = false;
   try { seen = localStorage.getItem('camposure.onboarded') === '1'; localStorage.setItem('camposure.onboarded', '1'); } catch { /* ignore */ }
   if (!seen) {
-    const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+    const standalone = isInstalled();
     $('coach-ios').hidden = standalone || !/iPhone|iPod/.test(navigator.userAgent);
     $('coach').showModal();
   }
