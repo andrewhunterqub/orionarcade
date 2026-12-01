@@ -12,6 +12,7 @@ static class Program
     static int Main(string[] args)
     {
         string cmd = args.Length > 0 ? args[0] : "test";
+        if (cmd == "career") return Harness.CareerReport(seed => CafeGame.NewCareer(seed), g => Script((CafeGame)g));
         if (cmd == "scenarios") return Harness.ScenarioReport(seed => CafeGame.NewCareer(seed), g => Script((CafeGame)g));
         if (cmd == "play") { Play(args.Length > 1 ? int.Parse(args[1]) : 28, args.Length > 2 ? ulong.Parse(args[2]) : 1UL, true); return 0; }
         return Tests();
@@ -66,7 +67,7 @@ static class Program
             int n = 0; while (!g.Tick(0.5f)) if (++n > 20000) return "never ended";
             var r = g.LastDay;
             if (r.served <= 10) return $"only {r.served} served";
-            if (Math.Abs(g.S.cash - (cash + r.profit)) > 0.01f) return "cash doesn't match profit";
+            if (Math.Abs(g.S.cash - (cash + r.profit + Harness.GoalRewards(g))) > 0.01f) return "cash doesn't match profit";
             return null;
         });
         T("four weeks without going bust", () =>

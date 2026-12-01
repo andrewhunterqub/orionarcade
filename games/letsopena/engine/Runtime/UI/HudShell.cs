@@ -394,7 +394,7 @@ namespace Orion.LetsOpenA.UI
             if (g.CurrentScenario is Scenario sc) { _goalText.text = $"{sc.Target} (day {Math.Min(g.State.day + 1, sc.Days)} of {sc.Days})"; return; }
             if (g.State.mode == 3) { _goalText.text = $"Daily challenge: day {Math.Min(g.State.day + 1, PremisesRunner.DailyDays)} of {PremisesRunner.DailyDays}. Finish with as much cash as you can."; return; }
             var goal = g.CurrentGoal;
-            _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") : allDone;
+            _goalText.text = goal != null ? goal.Text + (goal.Reward > 0 ? $"  (+{Money(goal.Reward)})" : "") + $"\n<size=80%><color=#9a8a78>Goal {g.GoalsDone + 1} of {g.GoalCount}</color></size>" : allDone;
         }
 
         // ---- Hands-on (shared): the timing bar for helping out mid-day ----

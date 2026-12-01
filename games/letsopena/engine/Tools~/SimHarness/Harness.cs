@@ -22,6 +22,9 @@ namespace Orion.LetsOpenA.Testing
             return _fail == 0 ? 0 : 1;
         }
 
+        /// What the goals done so far have paid (so a test can check cash = start + profit + rewards).
+        public static float GoalRewards(PremisesGame g) { float t = 0; for (int i = 0; i < g.GoalCount; i++) if (g.GoalDone(i)) t += g.AllGoals[i].Reward; return t; }
+
         /// Opens and runs one whole day to its report. Null, or what went wrong.
         public static string RunDay(PremisesGame g)
         {
@@ -56,6 +59,23 @@ namespace Orion.LetsOpenA.Testing
                 }
                 Console.WriteLine($"{sc.Id,-10} {wins}/5 won" + (days.Count > 0 ? $", in {string.Join(", ", days)} days (limit {sc.Days})" : $" (limit {sc.Days})") + "  reached: " + string.Join(" | ", reached));
             }
+            return 0;
+        }
+
+        /// Plays a career with the scripted player and prints when each goal was done: dotnet run -c Release -- career
+        public static int CareerReport(Func<ulong, PremisesGame> newCareer, Action<PremisesGame> script, int days = 168)
+        {
+            var g = newCareer(3);
+            int last = 0;
+            for (int d = 0; d < days; d++)
+            {
+                if (g.PendingEvent != null) g.ChooseEvent(0);
+                script(g);
+                if (RunDay(g) != null) break;
+                g.NextDay();
+                for (int i = 0; i < g.GoalCount; i++) if (g.GoalDone(i) && (last & (1 << i)) == 0) { last |= 1 << i; Console.WriteLine($"day {g.State.day,3}: done \"{g.AllGoals[i].Text}\""); }
+            }
+            Console.WriteLine($"{g.GoalsDone} of {g.GoalCount} goals in {days} days; next: {g.CurrentGoal?.Text ?? "none"} (cash £{g.State.cash:0}, {g.State.rating:0.0}★ from {g.State.reviewCount})");
             return 0;
         }
 

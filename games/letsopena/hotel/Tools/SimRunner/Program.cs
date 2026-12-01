@@ -12,6 +12,7 @@ static class Program
     static int Main(string[] args)
     {
         string cmd = args.Length > 0 ? args[0] : "test";
+        if (cmd == "career") return Harness.CareerReport(seed => HotelGame.NewCareer(seed), g => Script((HotelGame)g));
         if (cmd == "scenarios") return Harness.ScenarioReport(seed => HotelGame.NewCareer(seed), g => Script((HotelGame)g));
         if (cmd == "play") { Play(args.Length > 1 ? int.Parse(args[1]) : 28, args.Length > 2 ? ulong.Parse(args[2]) : 1UL, true); return 0; }
         return Tests();
@@ -60,7 +61,7 @@ static class Program
             int n = 0; while (!g.Tick(0.5f)) if (++n > 40000) return "never ended";
             var r = g.LastDay;
             if (r.arrivals < 1) return "nobody arrived";
-            return Math.Abs(g.S.cash - (cash + r.profit)) > 0.01f ? "cash doesn't match profit" : null;
+            return Math.Abs(g.S.cash - (cash + r.profit + Harness.GoalRewards(g))) > 0.01f ? "cash doesn't match profit" : null;
         });
         T("guests stay several nights and leave", () =>
         {

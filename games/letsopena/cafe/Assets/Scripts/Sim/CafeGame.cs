@@ -171,10 +171,10 @@ namespace Cafe.Sim
             foreach (var m in S.staff) m.nightsWorked++;
             // Goals: celebrate and pay out.
             LastDay = rec;
-            CheckGoals(rec.moments);
             if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Cut costs or raise prices.");
             S.history.Add(rec);
             if (S.history.Count > 28) S.history.RemoveAt(0);
+            CheckGoals(rec.moments);   // after the day is in the history (so "your first day" counts today)
             Phase = Phase.Report;
         }
 

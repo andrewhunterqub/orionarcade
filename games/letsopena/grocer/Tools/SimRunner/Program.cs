@@ -12,6 +12,7 @@ static class Program
     static int Main(string[] args)
     {
         string cmd = args.Length > 0 ? args[0] : "test";
+        if (cmd == "career") return Harness.CareerReport(seed => ShopGame.NewCareer(seed), g => Script((ShopGame)g));
         if (cmd == "scenarios") return Harness.ScenarioReport(seed => ShopGame.NewCareer(seed), g => Script((ShopGame)g));
         if (cmd == "play") { Play(args.Length > 1 ? int.Parse(args[1]) : 28, args.Length > 2 ? ulong.Parse(args[2]) : 1UL, true); return 0; }
         return Tests();
@@ -77,7 +78,7 @@ static class Program
             int n = 0; while (!g.Tick(0.5f)) if (++n > 40000) return "never ended";
             var r = g.LastDay;
             if (r.served < 40) return $"only {r.served} served";
-            return Math.Abs(g.S.cash - (cash + r.profit)) > 0.01f ? "cash doesn't match profit" : null;
+            return Math.Abs(g.S.cash - (cash + r.profit + Harness.GoalRewards(g))) > 0.01f ? "cash doesn't match profit" : null;
         });
         T("fresh stock spoils overnight", () => { var g = ShopGame.NewCareer(4); g.Open(); g.Day.Minute = ShopContent.Close; int n = 0; while (!g.Tick(0.5f) && ++n < 40000) { } return g.LastDay.spoiled > 0 ? null : "nothing spoiled"; });
         T("deliveries respect fixture space", () => { var g = ShopGame.NewCareer(5); foreach (var l in g.S.stock) l.order = 500; g.Open(); int cap = ShopGame.Capacity(g.S, Fixture.Shelf); g.Tick(1000); int on = g.S.stock.Where(l => ShopContent.Range(l.id).Fixture == Fixture.Shelf).Sum(l => l.stock + l.soldToday); return on <= cap + 1 ? null : $"{on} on {cap} of shelving"; });

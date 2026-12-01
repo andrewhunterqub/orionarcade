@@ -280,20 +280,38 @@ namespace Orion.LetsOpenA
 
         // ---- Goals (shared): one at a time in the goal box, paid out at closing ----
 
+        /// This game's own goals, in order (the shared long-game goals follow them).
         public virtual IList<Goal> Goals => null;
-        public Goal CurrentGoal => Goals != null && Base.goalIndex < Goals.Count ? Goals[Base.goalIndex] : null;
+        public List<Goal> AllGoals
+        {
+            get
+            {
+                if (Goals == null) return null;
+                var l = new List<Goal>(Goals);
+                if (Base.mode == 0) l.AddRange(Goal.CareerCommon);   // careers only
+                return l;
+            }
+        }
+        /// The goal box shows the first goal not yet done; goals further down the list still count (and pay)
+        /// if you get there first, so one hard goal never holds the whole career up.
+        public Goal CurrentGoal { get { var all = AllGoals; return all != null && Base.goalIndex < all.Count ? all[Base.goalIndex] : null; } }
+        public bool GoalDone(int i) => i < Base.goalIndex || Base.tags.Contains("goal:" + i);
+        public int GoalsDone { get { int n = 0; for (int i = 0; i < GoalCount; i++) if (GoalDone(i)) n++; return n; } }
+        public int GoalCount => AllGoals?.Count ?? 0;
 
-        /// Call at closing (after the day's record is in place): pays out every goal now done, in order.
+        /// Call at closing (after the day's record is in place): pays out every goal now done.
         protected void CheckGoals(List<string> moments)
         {
-            var goal = CurrentGoal;
-            while (goal != null && goal.Done(this))
+            var all = AllGoals;
+            if (all == null) return;
+            for (int i = Base.goalIndex; i < all.Count; i++)
             {
-                Base.cash += goal.Reward;
-                moments.Add($"Goal done: {goal.Text}" + (goal.Reward > 0 ? $". +£{goal.Reward}" : "."));
-                Base.goalIndex++;
-                goal = CurrentGoal;
+                if (GoalDone(i) || !all[i].Done(this)) continue;
+                Base.cash += all[i].Reward;
+                moments.Add($"Goal done: {all[i].Text}" + (all[i].Reward > 0 ? $". +£{all[i].Reward}" : "."));
+                Base.tags.Add("goal:" + i);
             }
+            while (Base.goalIndex < all.Count && GoalDone(Base.goalIndex)) { Base.tags.Remove("goal:" + Base.goalIndex); Base.goalIndex++; }
         }
 
         // ---- Scenarios (shared) ----

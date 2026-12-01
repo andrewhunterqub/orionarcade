@@ -12,6 +12,7 @@ static class Program
     static int Main(string[] args)
     {
         string cmd = args.Length > 0 ? args[0] : "test";
+        if (cmd == "career") return Harness.CareerReport(seed => BakeGame.NewCareer(seed), g => Script((BakeGame)g));
         if (cmd == "scenarios") return Harness.ScenarioReport(seed => BakeGame.NewCareer(seed), g => Script((BakeGame)g));
         if (cmd == "play") { Play(args.Length > 1 ? int.Parse(args[1]) : 28, args.Length > 2 ? ulong.Parse(args[2]) : 1UL, true); return 0; }
         return Tests();
@@ -46,7 +47,7 @@ static class Program
             {
                 if (BakeContent.Bake(l.id).UnlockDay > s.day) continue;
                 if (l.plan == 0 && BakeContent.Bake(l.id).UnlockDay == s.day) { l.plan = 12; continue; }
-                if (l.baked > 0 && l.left <= 0) l.plan = (int)(l.plan * 1.2f) + 2;
+                if (l.baked > 0 && l.left <= 0 && l.baked >= l.plan) l.plan = (int)(l.plan * 1.2f) + 2;   // only if the ovens fitted it all
                 else if (l.left > 3) l.plan = Math.Max(4, l.plan - l.left / 2);
             }
         if (s.day >= 4 && !s.items.Any(i => i.id == "prover") && s.cash > 2500) g.Place("prover", 3, 8, 0);
@@ -71,7 +72,7 @@ static class Program
             var r = g.LastDay;
             if (r.sold < 40) return $"only {r.sold} sold";
             if (r.baked != r.sold + r.wasted + g.S.lines.Sum(l => l.wholesale)) return "bakes don't add up";
-            return Math.Abs(g.S.cash - (cash + r.profit)) > 0.01f ? "cash doesn't match profit" : null;
+            return Math.Abs(g.S.cash - (cash + r.profit + Harness.GoalRewards(g))) > 0.01f ? "cash doesn't match profit" : null;
         });
         T("an empty plan won't open", () => { var g = BakeGame.NewCareer(2); foreach (var l in g.S.lines) l.plan = 0; return g.Open() != null ? null : "opened with nothing baked"; });
         T("ovens limit the bake", () => { var g = BakeGame.NewCareer(2); foreach (var l in g.S.lines) l.plan *= 4; g.Open(); int n = 0; while (!g.Tick(0.5f) && ++n < 40000) { } return g.LastDay.baked < g.S.lines.Sum(l => l.plan) ? null : "baked everything"; });
