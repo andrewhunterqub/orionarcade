@@ -20,7 +20,7 @@ const ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
  * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
  * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
  */
-export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0 }) {
+export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -33,6 +33,12 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
   }
   if (motion > 1.2) add({ id: 'steady', priority: 85, weight: 15, text: 'Hold still', blocking: true });
 
+  if (scene === 'pet' && device.known && device.pitch < -30) {
+    add({ id: 'petLevel', priority: 60, weight: 10, arrow: 'down', text: 'Get down to your pet’s eye level' });
+  }
+  if (scene === 'food' && device.known && device.pitch < -15 && device.pitch > -65) {
+    add({ id: 'foodAngle', priority: 20, weight: 2, soft: true, text: 'Try straight overhead for flat dishes, or lower for tall ones' });
+  }
   if (!profile.people) return finish(issues, light, scene, null);
 
   if (!people.length) {
@@ -165,6 +171,19 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
   }
   if (profile.tallCamera && device.known && device.pitch < -12) {
     add({ id: 'pitchDown', priority: 44, weight: 7, text: 'Hold the phone upright at waist height: tilting down shortens legs' });
+  }
+  // Camera height for faces: looking up from below is rarely flattering; looking far down shrinks people.
+  const close = ['closeup', 'headShoulders', 'waist'].includes(subject.extent);
+  if (device.known && close && !profile.feet) {
+    if (device.pitch > 12) {
+      add({ id: 'lowAngle', priority: 44, weight: 7, arrow: 'up', text: you ? 'Raise the phone to eye level or a little above' : 'Raise the camera to their eye level: shooting from below is rarely flattering' });
+    } else if (device.pitch < -25 && !you) {
+      add({ id: 'highAngle', priority: 36, weight: 5, arrow: 'down', text: 'Lower the camera towards their eye level' });
+    }
+  }
+  // Wide-angle distortion: very close faces at 1× look stretched; step back and zoom in.
+  if (!you && head && head.size > 0.3 && zoom && zoom.max >= 2 && zoom.value < 1.5 && ['portrait'].includes(scene)) {
+    add({ id: 'zoomIn', priority: 37, weight: 6, text: 'Step back and zoom to 2× for a more flattering face' });
   }
   if (profile.smile && subject.face?.hasBlendshapes && subject.face.smile < 0.15 && !issues.some((issue) => issue.who === 'subject')) {
     add({ id: 'smile', priority: 10, weight: 2, who: 'subject', soft: true, text: you ? 'Relax your face: think of something fun' : 'Relax: a soft, natural smile' });

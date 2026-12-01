@@ -365,7 +365,9 @@ function analyse(now) {
   if (settings.mode === 'auto') updateAutoScene(people, now);
   const currentScene = scene();
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake });
+  const range = zoomRange();
+  const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, max: range.max } : null;
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
