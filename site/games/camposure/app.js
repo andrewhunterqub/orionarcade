@@ -757,14 +757,17 @@ function isOverhead() {
 
 // ---------- Movement arrows ----------
 // Arrows only for movements the director is actually asking for, so the two never disagree.
-const MOVE_X = new Set(['centre', 'leadRoom', 'groupCentre']);
+const MOVE_X = new Set(['centre', 'leadRoom', 'groupCentre', 'foodEdge']);
 const MOVE_Y = new Set(['eyesHigh', 'eyesLow', 'groupHeadroom', 'bodyLow', 'bodyHigh', 'feet']);
-const FURTHER = new Set(['back', 'wide']), CLOSER = new Set(['closer-camera', 'fill']), ROTATE = new Set(['level', 'horizonTilt']);
+const FURTHER = new Set(['back', 'wide', 'petCut', 'phoneShadow']), CLOSER = new Set(['closer-camera', 'fill', 'petSmall', 'foodSmall']), ROTATE = new Set(['level', 'horizonTilt']);
 function motionFor(currentScene, people, view) {
   const asked = new Set([view.current, ...view.others].filter(Boolean).map((issue) => issue.id));
+  // Raising the phone only clears its shadow if you can zoom back in.
+  if (!(zoomRange()?.max >= 2)) asked.delete('phoneShadow');
   const has = (set) => [...asked].some((id) => set.has(id));
   const device = { ...sensors.state };
-  const guidance = phoneGuidance({ profile: profiles[currentScene], people, mirrored: isFront(), device, horizon: horizonSeen >= 3 && currentScene === 'scenery' ? horizon : null });
+  const kind = currentScene === 'pet' ? 'pet' : currentScene === 'food' ? 'food' : null;
+  const guidance = phoneGuidance({ profile: profiles[currentScene], people, mirrored: isFront(), device, horizon: horizonSeen >= 3 && currentScene === 'scenery' ? horizon : null, objects, kind });
   if (guidance.move) {
     const move = { x: has(MOVE_X) ? guidance.move.x : 0, y: has(MOVE_Y) ? guidance.move.y : 0 };
     guidance.move = Math.hypot(move.x, move.y) >= 0.04 ? move : null;
@@ -776,6 +779,9 @@ function motionFor(currentScene, people, view) {
   if (has(CLOSER) && !guidance.distance) guidance.distance = -1;
   if (!guidance.move && !guidance.rotate && !guidance.distance) return null;
   const holding = isFront(); // In a selfie you move the phone itself; otherwise you (or the subject) step.
+  // Held flat over the subject, the phone slides rather than tilts, and 'further' means higher.
+  if (isOverhead()) return { ...guidance, slide: true, furtherText: 'Raise the phone', closerText: 'Lower the phone' };
+  if (kind) return { ...guidance, furtherText: 'Step back', closerText: 'Move closer' };
   return {
     ...guidance,
     furtherText: holding ? 'Hold the phone further away' : settings.selfDirected ? 'Step back from the camera' : 'Step back',

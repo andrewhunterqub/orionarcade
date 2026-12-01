@@ -83,7 +83,7 @@ function drawMotion(context, motion, width, height, time) {
     const reach = length * (0.75 + 0.25 * pulse);
     arrow(context, cx, cy, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, Math.max(6, unit * 0.025), '#d3ef9b');
     const horizontal = Math.abs(x * width) > Math.abs(y * height);
-    const text = horizontal ? `Move phone ${x > 0 ? 'right' : 'left'}` : `Tilt phone ${y > 0 ? 'down' : 'up'}`;
+    const text = horizontal ? `Move phone ${x > 0 ? 'right' : 'left'}` : `${motion.slide ? 'Move' : 'Tilt'} phone ${y > 0 ? 'down' : 'up'}`;
     label(context, text, ...keep(cx - Math.cos(angle) * 40, cy - Math.sin(angle) * 40 + (horizontal ? 36 : 0)));
   }
   if (Math.abs(motion.rotate) > 0) {

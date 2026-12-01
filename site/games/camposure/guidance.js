@@ -13,12 +13,23 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
  * returns { move: { x, y } | null, rotate: degrees (positive = turn the phone clockwise) | 0, distance: -1 closer | 0 | 1 further, target }
  * move is in frame fractions (x right, y down) and only present when the offset is worth fixing.
  */
-export function phoneGuidance({ profile, people = [], mirrored = false, device = {}, horizon = null, minMove = 0.06 }) {
+export function phoneGuidance({ profile, people = [], mirrored = false, device = {}, horizon = null, minMove = 0.06, objects = [], kind = null }) {
   const result = { move: null, rotate: 0, distance: 0, target: null };
   // Rotation: from the level sensor, or a detected horizon when there is no sensor.
   if (device.known && Math.abs(device.roll) > 2 && Math.abs(device.roll) < 30) result.rotate = -device.roll;
   // A horizon sloping down to the right means the phone is turned anticlockwise: turn it clockwise.
   else if (!device.known && horizon && Math.abs(horizon.tilt) > 2) result.rotate = mirrored ? -horizon.tilt : horizon.tilt;
+  if (!profile?.people && kind && objects.length) {
+    // Pets and dishes: bring the largest one towards the centre.
+    const found = objects.filter((object) => object.kind === kind);
+    if (found.length) {
+      const main = found.reduce((a, b) => (a.box.w * a.box.h >= b.box.w * b.box.h ? a : b));
+      const shiftX = 0.5 - (main.box.x + main.box.w / 2), shiftY = 0.5 - (main.box.y + main.box.h / 2);
+      const move = { x: clamp(-(mirrored ? -shiftX : shiftX), -0.5, 0.5), y: clamp(-shiftY, -0.5, 0.5) };
+      if (Math.hypot(move.x, move.y) >= minMove) result.move = move;
+    }
+    return result;
+  }
   if (!profile?.people || !people.length) return result;
 
   const subjects = profile.group ? people.filter((person) => person.head) : [mainSubject(people)].filter((person) => person?.head);
