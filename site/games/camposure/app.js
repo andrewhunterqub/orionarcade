@@ -34,7 +34,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, motionArrows: true, autoPose: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, fullRes: false, motionArrows: true, autoPose: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -1125,6 +1125,29 @@ function ensureSegmenter() {
     .finally(() => { segmenterLoading = null; });
   return segmenterLoading;
 }
+// A full-sensor photo via ImageCapture (Chrome on Android), cropped to the photo shape. Null where unavailable.
+async function fullResCapture(generation) {
+  if (typeof ImageCapture === 'undefined' || !track) return null;
+  try {
+    const blob = await new ImageCapture(track).takePhoto();
+    if (generation !== cameraGeneration) return null;
+    const bitmap = await createImageBitmap(blob);
+    // Same framing as the preview: the centred crop for the chosen photo shape.
+    const area = cropRect(bitmap.width, bitmap.height, frameAspect);
+    const canvas = frameCanvases[0];
+    canvas.width = Math.round(area.w * bitmap.width);
+    canvas.height = Math.round(area.h * bitmap.height);
+    const context = canvas.getContext('2d');
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    if (isFront() && settings.mirrorSave) { context.translate(canvas.width, 0); context.scale(-1, 1); }
+    context.drawImage(bitmap, area.x * bitmap.width, area.y * bitmap.height, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    return { canvas, sharp: 0, people: lastAnalysis?.people || [], shake: sensors.state.shake, view: lastView, fullRes: true };
+  } catch (error) {
+    console.warn('Full-resolution capture failed; using the video frame', error);
+    return null;
+  }
+}
 // Night mode: average up to 8 frames while nothing moves. Capped at 1600 px to keep memory reasonable on phones.
 async function nightCapture(generation) {
   const vw = video.videoWidth, vh = video.videoHeight;
@@ -1189,9 +1212,11 @@ async function capture(reason = 'manual') {
     vibrate(30);
     if (settings.sounds) sounds.shutter();
     // Dark and steady: stack frames to cut noise. Otherwise best of burst, keeping only the best frame so far.
-    const night = settings.nightMode && sceneAtCapture !== 'concert' && frameLight && frameLight.mean < 55 && sensors.state.shake < 0.35;
-    const frames = night ? 0 : settings.burst ? 4 : 1;
-    let best = night ? await nightCapture(generation) : null, kept = best?.stacked || 0;
+    // Full resolution (Android): one photo from the whole sensor instead of video frames.
+    let best = settings.fullRes ? await fullResCapture(generation) : null, kept = best ? 1 : 0;
+    const night = !best && settings.nightMode && sceneAtCapture !== 'concert' && frameLight && frameLight.mean < 55 && sensors.state.shake < 0.35;
+    const frames = best ? 0 : night ? 0 : settings.burst ? 4 : 1;
+    if (night) { best = await nightCapture(generation); kept = best?.stacked || 0; }
     // Too much movement to stack: fall back to a normal burst at full size.
     if (best && best.stacked < 3) { best = null; kept = 0; }
     const burstFrames = night && !best ? (settings.burst ? 4 : 1) : frames;
@@ -1227,6 +1252,7 @@ async function capture(reason = 'manual') {
     if (blinked) notes.unshift('Someone may have blinked');
     if (best.shake > 0.8) notes.unshift('The phone was moving: this may be blurred');
     if (best.stacked > 1) notes.unshift(`Night mode: ${best.stacked} frames combined`);
+    if (best.fullRes) notes.unshift(`Full resolution: ${best.canvas.width}×${best.canvas.height}`);
     if (output !== best.canvas) output.width = output.height = 0;
     if (levelBy) notes.unshift(`Straightened by ${Math.abs(levelBy).toFixed(1)}°`);
     // Remember where the main face was (in saved-photo coordinates) for Reframe later.
@@ -1543,6 +1569,8 @@ function init() {
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
   bindToggle('night-mode', 'nightMode');
+  bindToggle('full-res', 'fullRes');
+  $('full-res-row').hidden = typeof ImageCapture === 'undefined';
   bindToggle('zebra', 'zebra');
   bindToggle('timer-series', 'timerSeries');
   bindToggle('motion-arrows', 'motionArrows');
