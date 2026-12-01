@@ -20,7 +20,7 @@ const ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
  * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
  * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
  */
-export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null }) {
+export function assess({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -39,6 +39,7 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
   if (scene === 'food' && device.known && device.pitch < -15 && device.pitch > -65) {
     add({ id: 'foodAngle', priority: 20, weight: 2, soft: true, text: 'Try straight overhead for flat dishes, or lower for tall ones' });
   }
+  if ((scene === 'pet' || scene === 'food') && objects) objectIssues(scene, objects, add);
   if (!profile.people) return finish(issues, light, scene, null);
 
   if (!people.length) {
@@ -190,6 +191,32 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
     add({ id: 'smile', priority: 10, weight: 2, who: 'subject', soft: true, text: you ? 'Relax your face: think of something fun' : 'Relax: a soft, natural smile' });
   }
   return finish(issues, light, scene, subject);
+}
+
+/** Framing for pets and dishes from object detection boxes ({ kind: 'pet' | 'food', box } in frame space). */
+export function objectIssues(scene, objects, add) {
+  const kind = scene === 'pet' ? 'pet' : 'food';
+  const found = objects.filter((object) => object.kind === kind);
+  if (!found.length) {
+    add({ id: `find-${kind}`, priority: 80, weight: 20, text: kind === 'pet' ? 'Find your pet in the frame' : 'Point the camera at the food or drink' });
+    return;
+  }
+  const area = ({ box }) => Math.max(0, Math.min(1, box.x + box.w) - Math.max(0, box.x)) * Math.max(0, Math.min(1, box.y + box.h) - Math.max(0, box.y));
+  const main = found.reduce((best, object) => (area(object) > area(best) ? object : best));
+  const { box } = main;
+  const edges = { left: box.x < 0.01, right: box.x + box.w > 0.99, top: box.y < 0.01, bottom: box.y + box.h > 0.99 };
+  const cut = Object.values(edges).some(Boolean);
+  const size = area(main);
+  if (kind === 'pet') {
+    // Pets often sit on the bottom edge (the floor); only the top and sides count as cut off.
+    if ((edges.left || edges.right || edges.top) && size < 0.75) add({ id: 'petCut', priority: 70, weight: 14, text: edges.top ? 'Leave room above the ears: step back or tilt up' : 'Your pet is cut off at the edge: step back a little' });
+    else if (size < 0.05) add({ id: 'petSmall', priority: 55, weight: 10, text: 'Get closer to your pet, or zoom in' });
+  } else {
+    if (size < 0.08) add({ id: 'foodSmall', priority: 55, weight: 10, text: 'Move closer: let the dish fill more of the frame' });
+    else if (cut && size < 0.45) add({ id: 'foodCut', priority: 40, weight: 6, text: 'Show the whole dish, or go in close on purpose' });
+    const centre = box.x + box.w / 2;
+    if (!cut && size < 0.5 && Math.abs(centre - 0.5) > 0.3) add({ id: 'foodEdge', priority: 30, weight: 5, text: 'Bring the dish in from the edge, onto a third line' });
+  }
 }
 
 function finish(issues, light, scene, subject) {

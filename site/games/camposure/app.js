@@ -1,5 +1,5 @@
 import { scenes, analyseLight, quantize } from './coaching.js';
-import { loadVision } from './vision.js';
+import { loadVision, loadObjects, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol } from './director.js';
 import { createOverlay } from './overlay.js';
@@ -41,6 +41,7 @@ let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastS
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
+let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
@@ -160,6 +161,7 @@ async function selectMode(id) {
 // ---------- Camera ----------
 function stopCamera() {
   cachedRaw = { faces: [], poses: [] };
+  objects = [];
   stream?.getTracks().forEach((item) => item.stop());
   stream = track = null;
   video.srcObject = null;
@@ -412,12 +414,13 @@ function analyse(now) {
   const subject = mainSubject(people);
   const faceBox = subject?.face?.box || (subject?.head ? { x: subject.head.x - subject.head.size / 3, y: subject.head.top, w: subject.head.size * 0.66, h: subject.head.size } : null);
   const light = { frame: frameLight, face: faceBox && lightData ? faceLight(lightData, lightCanvas.width, lightCanvas.height, faceBox) : null };
+  if (wantsObjects(people)) detectObjects(now); else objects = [];
   if (settings.mode === 'auto') updateAutoScene(people, now);
   const currentScene = scene();
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, objects: objectModel ? objects : null });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
@@ -430,6 +433,36 @@ function analyse(now) {
   cameraAssist(assessment, subject, now);
   handTrigger(people, now);
   autoCapture(view, now);
+}
+
+// ---------- Pets and food ----------
+function wantsObjects(people) {
+  const current = scene();
+  if (current === 'pet' || current === 'food') return true;
+  // In Auto, look for pets and food only when nobody is in the picture.
+  return settings.mode === 'auto' && !people.some((person) => person.head && person.head.size > 0.03);
+}
+function ensureObjects() {
+  if (objectModel || objectLoading) return;
+  objectLoading = loadObjects()
+    .then((model) => { objectModel = model; })
+    .catch((error) => { console.warn('Object detection unavailable', error); })
+    .finally(() => { objectLoading = null; });
+}
+function detectObjects(now) {
+  if (!objectModel) { ensureObjects(); return; }
+  if (now - lastObjectRun < 350) return;
+  lastObjectRun = now;
+  try {
+    objects = objectModel.detect(video, now).map((object) => {
+      const kind = PET_LABELS.includes(object.label) ? 'pet' : FOOD_LABELS.includes(object.label) ? 'food' : null;
+      const box = { x: (object.box.x - crop.x) / crop.w, y: (object.box.y - crop.y) / crop.h, w: object.box.w / crop.w, h: object.box.h / crop.h };
+      return { ...object, kind, box };
+    }).filter((object) => object.kind);
+  } catch (error) {
+    console.warn(error);
+    objects = [];
+  }
 }
 
 // ---------- Pose ideas ----------
@@ -509,6 +542,8 @@ function updateAutoScene(people, now) {
   let candidate;
   if (relevant.length >= 2) candidate = 'group';
   else if (relevant.length === 1) candidate = !front && relevant[0].extent === 'full' ? 'outfit' : 'portrait';
+  else if (objects.some((object) => object.kind === 'pet')) candidate = 'pet';
+  else if (objects.some((object) => object.kind === 'food')) candidate = 'food';
   else candidate = (settings.smartScenes && clipScene) || 'scenery';
   if (!relevant.length && settings.smartScenes) runClip(now);
   if (candidate === autoScene) { autoCandidate = { scene: null, since: 0 }; return; }
@@ -527,7 +562,7 @@ function updateAutoScene(people, now) {
 const WHO = { camera: () => (isFront() ? 'You' : 'Camera'), subject: () => (isFront() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
-  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide() });
+  overlay.draw({ people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guide: poseGuide(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [] });
   const cue = $('cue');
   let who, text, arrow = '';
   if (view.current) {

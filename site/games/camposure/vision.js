@@ -47,6 +47,52 @@ async function create(Task, fileset, options, delegate) {
  * quality: 'lite' (faster) or 'full' (more accurate pose). delegate: 'GPU' (default, with CPU fallback) or 'CPU'.
  * onProgress(fraction) reports model download progress.
  */
+let runtime = null;
+/** The MediaPipe module and WASM file set, loaded once and shared by all trackers. */
+async function loadRuntime(importer) {
+  runtime ??= (async () => {
+    const vision = await importer(`${runtimeBase}/vision_bundle.mjs`);
+    const fileset = await vision.FilesetResolver.forVisionTasks(`${runtimeBase}/wasm`);
+    return { vision, fileset };
+  })().catch((error) => { runtime = null; throw error; });
+  return runtime;
+}
+
+export const objectModelUrl = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite';
+// COCO categories that matter for pet and food photos.
+export const PET_LABELS = ['dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'teddy bear'];
+export const FOOD_LABELS = ['banana', 'apple', 'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'cup', 'bowl', 'wine glass', 'bottle'];
+
+/** Pet and food detector (about 4.6 MB). CPU by default: the quantised model finds nothing on some GPU delegates, and it runs only a few times a second. Returns { detect(video, timestamp) -> [{ label, score, box (video-normalised) }], close() }. */
+export async function loadObjects({ delegate = 'CPU', importer = (url) => import(url) } = {}) {
+  const [{ vision, fileset }, model] = await Promise.all([loadRuntime(importer), fetchWithProgress(objectModelUrl)]);
+  const detector = await create(vision.ObjectDetector, fileset, {
+    baseOptions: { modelAssetBuffer: model },
+    runningMode: 'VIDEO',
+    scoreThreshold: 0.35,
+    maxResults: 8,
+    categoryAllowlist: [...PET_LABELS, ...FOOD_LABELS],
+  }, delegate);
+  let lastTimestamp = 0;
+  return {
+    detect(source, timestamp) {
+      const time = Math.max(Math.round(timestamp), lastTimestamp + 1);
+      lastTimestamp = time;
+      const width = source.videoWidth || source.width, height = source.videoHeight || source.height;
+      return normaliseObjects(detector.detectForVideo(source, time), width, height);
+    },
+    close() { detector.close(); },
+  };
+}
+
+export function normaliseObjects(result, width, height) {
+  return (result?.detections || []).map(({ categories, boundingBox: b }) => ({
+    label: categories?.[0]?.categoryName || '',
+    score: categories?.[0]?.score || 0,
+    box: { x: b.originX / width, y: b.originY / height, w: b.width / width, h: b.height / height },
+  })).filter(({ label }) => label);
+}
+
 export async function loadVision({ quality = 'lite', maxPeople = 6, delegate = 'GPU', onProgress = () => {}, importer = (url) => import(url) } = {}) {
   const poseUrl = quality === 'full' ? modelUrls.poseFull : modelUrls.poseLite;
   const sizes = { face: 3.8e6, pose: quality === 'full' ? 9.4e6 : 5.8e6 };
@@ -56,12 +102,11 @@ export async function loadVision({ quality = 'lite', maxPeople = 6, delegate = '
     loaded[key] = bytes;
     onProgress(Math.min(1, (loaded.face + loaded.pose) / (sizes.face + sizes.pose)));
   };
-  const [vision, faceModel, poseModel] = await Promise.all([
-    importer(`${runtimeBase}/vision_bundle.mjs`),
+  const [{ vision, fileset }, faceModel, poseModel] = await Promise.all([
+    loadRuntime(importer),
     fetchWithProgress(modelUrls.face, report('face')),
     fetchWithProgress(poseUrl, report('pose')),
   ]);
-  const fileset = await vision.FilesetResolver.forVisionTasks(`${runtimeBase}/wasm`);
   const [face, pose] = await Promise.all([
     create(vision.FaceLandmarker, fileset, {
       baseOptions: { modelAssetBuffer: faceModel },

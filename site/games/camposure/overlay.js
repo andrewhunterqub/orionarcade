@@ -24,7 +24,7 @@ export function createOverlay(canvas) {
     /**
      * state: { people, mirrored, showTracking, profile, ready, focusIssue, subject }
      */
-    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guide = null }) {
+    draw({ people = [], mirrored = false, showTracking = true, profile = null, ready = false, subject = null, highlight = null, guide = null, objects = [] }) {
       resize();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -68,6 +68,23 @@ export function createOverlay(canvas) {
         context.stroke();
       }
       if (!showTracking) return;
+      for (const { box, label } of objects) {
+        // Corner brackets around detected pets and dishes.
+        const x0 = X(box.x), x1 = X(box.x + box.w), y0 = Y(box.y), y1 = Y(box.y + box.h);
+        const left = Math.min(x0, x1), right = Math.max(x0, x1);
+        const arm = Math.min(24, (right - left) / 4, (y1 - y0) / 4);
+        context.strokeStyle = '#d3ef9bcc';
+        context.lineWidth = 3;
+        context.beginPath();
+        for (const [x, y, dx, dy] of [[left, y0, 1, 1], [right, y0, -1, 1], [left, y1, 1, -1], [right, y1, -1, -1]]) {
+          context.moveTo(x + dx * arm, y); context.lineTo(x, y); context.lineTo(x, y + dy * arm);
+        }
+        context.stroke();
+        context.fillStyle = '#d3ef9b';
+        context.font = '700 12px system-ui, sans-serif';
+        context.textAlign = 'left';
+        context.fillText(label, left + 4, Math.max(14, y0 - 6));
+      }
       for (const person of people) {
         const main = person === subject;
         const alpha = main ? 'dd' : '88';
