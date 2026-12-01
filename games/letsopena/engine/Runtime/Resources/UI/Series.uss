@@ -184,6 +184,11 @@
 .ar-tall .actions { flex-wrap: wrap; bottom: 96px; padding: 0 8px; }
 .ar-tall .action { min-width: 100px; margin: 3px; }
 .ar-tall .open-btn { min-width: 200px; font-size: 20px; }
+/* The hands-on panel sits above the speed buttons; in portrait those (and the open button) sit higher, so it does too,
+   and the side panel stops above the open button rather than running under it. */
+.hands-on { bottom: 54px; }
+.ar-tall .hands-on { bottom: 240px; }
+.ar-tall .side { bottom: 240px; }
 .ar-tall .modal { width: 96%; max-width: 560px; }
 .ar-tall .modal-wide { width: 96%; }
 /* Very wide screens (21:9, a phone on its side): keep Maggie near the middle rather than off to the left. */
