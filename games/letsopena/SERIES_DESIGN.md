@@ -273,7 +273,7 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Y2 🟡 | Members kept and lost: monthly income, progress, crowding at peak times; the January joiners | L | Y1, E10 |
 | Y3 🟡 | Classes and timetable: instructors, studio slots; personal trainer income | M | Y1 |
 | Y4 🟡 | Equipment wear and injury risk (generalises wear); crises (injury, showers, heatwave, rival budget gym) | M | Y2 |
-| Y5 | Class-rhythm or spotting mini-game; smoothie bar (reuses café products) | M | Y3 |
+| Y5 🟡 | Class-rhythm or spotting mini-game; smoothie bar (reuses café products) | M | Y3 |
 | Y6 🟡 | Career (up to a leisure centre with pool and courts), scenarios, daily challenge, trophies, awards | M | Y2–Y5 |
 | Y7 | Models (about 40), animations of people using the equipment, gym sound | L | Y1 |
 | Y8 | Balance (over years, not nights: memberships are slow), soaks, QA, thumbnail, list in the arcade | M | Y6, Y7 |
@@ -361,6 +361,10 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 | Shop | 2.6★ in 35 | £4,200 in 14 |
 | Gym | 3.8★ in 28 | £1,800 in 42 |
 | Hotel | 2.8★ in 42 | £3,500 in 21 |
+
+| Hands-on mini-game | café only | `PremisesGame.Assist*` hooks, `HudShell` timing-bar panel, P key | what helping does in its day |
+
+**Hands-on (1 Dec, early hours):** the café's latte-art pour became a shared timing bar (a marker sweeps, press when it's over the green; accuracy is quality), shown whenever two or more jobs are waiting. Each game says what helping does: the café pours a drink (perfect = latte art), the restaurant cooks the next ticket on the pass (quality counts towards the food score), the bakery serves the next customer, the shop puts the next basket through a till, the gym helps a member who's waiting for kit, the hotel checks the next guest in or out. Misses cost a little goodwill. This is the mini-game part of C5, R5, B5, G5, Y5 and H7 in a first form; each could grow its own look later.
 
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
