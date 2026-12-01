@@ -65,10 +65,37 @@ export function createGallery({ store, settings, toast, sceneNames: SCENE_NAMES 
     $('save-photo').download = fileName(photo.time);
     const name = SCENE_NAMES[photo.scene] || photo.scene;
     $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : photo.reason === 'smile' ? ' · smile shutter' : photo.reason === 'edit' ? ' · edited copy' : ''}${photo.burst > 1 && !photo.notes?.some((note) => note.startsWith('Night mode')) ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+    renderReview(photo.review);
     const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
     $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
     $('reframe-photo').hidden = !reframe(photo.subject);
     $('enhance-photo').disabled = $('reframe-photo').disabled = false;
+  }
+
+  // What worked, what each person could do better, and the next shot to try.
+  function renderReview(review) {
+    const box = $('viewer-review');
+    box.replaceChildren();
+    box.hidden = !review;
+    if (!review) return;
+    const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text || '' });
+    box.append(el('h3', 'review-verdict', review.verdict));
+    const section = (title, items, kind) => {
+      if (!items?.length) return;
+      const list = el('ul', `review-list ${kind}`);
+      for (const item of items) list.append(el('li', '', item));
+      box.append(el('h4', '', title), list);
+    };
+    section('What works', review.works, 'good');
+    if (review.you) section('Next time', [...review.camera, ...review.subject], 'fix');
+    else {
+      section(review.people ? 'Photographer' : 'Next time', review.camera, 'fix');
+      section(review.people ? 'Subject' : 'Also', review.subject, 'fix');
+    }
+    if (review.next) {
+      const lines = [review.next.camera, review.next.subject].filter(Boolean);
+      section(`Try next: ${review.next.label}`, lines, 'next');
+    }
   }
 
   // Make an edited copy of a photo: draw it, change it, save it next to the original.

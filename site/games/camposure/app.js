@@ -10,10 +10,11 @@ import { lightScore, createLightFinder } from './lightfinder.js';
 import { phoneGuidance } from './guidance.js';
 import { findEdgeShadow } from './shadow.js';
 import { flatteringChecklist } from './flattering.js';
+import { reviewShot } from './review.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject, P } from './analysis.js';
-import { assess, createDirector, profiles, arrowSymbol, WHY, positionName } from './director.js';
+import { assess, createDirector, profiles, arrowSymbol, WHY, positionName, secondDirection } from './director.js';
 import { createOverlay } from './overlay.js';
 import { createSensors } from './sensors.js';
 import { createPhotoStore } from './photos.js';
@@ -23,7 +24,7 @@ import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES, suggestP
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 // Recent warnings, for the diagnostics panel.
 const recentErrors = [];
 const warn = console.warn.bind(console);
@@ -83,6 +84,8 @@ const shotsDone = new Map(); // scene -> Set of shot ids taken this session
 let lastLevelRoll = null;
 let trayTimer = 0, lastChime = 0, focusLocked = false, handsDown = true;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
+// The next shot to try (after a capture), and the second direction shown under the main cue.
+let nextIdea = null, secondCue = { id: null, at: 0 };
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
 let workerBusy = false, lastPeopleAt = 0, analysedFrames = 0;
@@ -960,7 +963,7 @@ function motionFor(currentScene, people, view) {
 
 // ---------- Rendering ----------
 const youAreSubject = () => isFront() || settings.selfDirected;
-const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', ready: () => 'Ready', optional: () => 'Ready · optional', finder: () => 'Light finder', tip: () => 'Tip' };
+const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', next: () => 'Next shot idea', ready: () => 'Ready', optional: () => 'Ready · optional', finder: () => 'Light finder', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
   overlayState = { people, mirrored: isFront(), showTracking: settings.showSkeleton, profile, ready: view.ready && view.score >= 80, subject: assessment.subject, guides: poseGuides(), objects: ['pet', 'food'].includes(currentScene) ? objects.map((object) => ({ ...object, label: object.kind })) : [], horizon: currentScene === 'scenery' && horizonSeen >= 3 ? horizon : null, zebra: settings.zebra && lightData ? { data: lightData, width: lightCanvas.width, height: lightCanvas.height } : null };
@@ -976,6 +979,10 @@ function render(view, people, assessment, currentScene, now) {
     who = 'finder';
     text = finderView.text;
     $('cue-progress').style.setProperty('--progress', `${Math.round(finderView.progress * 100)}%`);
+  } else if (readyNow && nextIdea?.scene === currentScene && now < nextIdea.until) {
+    // Just took a good one: suggest a different shot, with a part for each person.
+    who = 'next';
+    text = `${nextIdea.label}: ${nextIdea.camera}`;
   } else if (view.current && readyNow && view.current.weight < 12) {
     // Good enough to shoot: present small refinements as optional.
     who = 'optional';
@@ -992,6 +999,7 @@ function render(view, people, assessment, currentScene, now) {
     who = 'tip';
     text = scenes[currentScene]?.frame || 'Compose your shot';
   }
+  renderSecondCue(who, view, profile, now);
   if (cue.dataset.text !== text || cue.dataset.who !== who) {
     cue.dataset.text = text;
     cue.dataset.who = who;
@@ -1003,6 +1011,11 @@ function render(view, people, assessment, currentScene, now) {
     cue.style.animation = '';
   }
   cue.hidden = false;
+  // Voice: say the next-shot idea once, for both people.
+  if (who === 'next' && lastSpoken.id !== `next-${nextIdea.id}` && now - lastSpoken.at > 2600) {
+    lastSpoken = { id: `next-${nextIdea.id}`, at: now };
+    speak(`Next idea: ${nextIdea.label}. ${nextIdea.camera}.${nextIdea.subject ? ` ${nextIdea.subject}.` : ''}`);
+  }
   // Voice: say a new direction once it has settled, and celebrate when ready.
   if (view.current && who !== 'optional' && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
     lastSpoken = { id: view.current.id, at: now };
@@ -1037,6 +1050,33 @@ function render(view, people, assessment, currentScene, now) {
   score.className = `score ${view.score >= 80 ? 'good' : view.score >= 55 ? 'ok' : ''}`;
   if (!$('tips').open) return;
   renderLiveIssues(assessment);
+}
+
+// A second line for the other person: when the photographer must act, what the subject can do at the
+// same time, and the other way round. Not when one person is both (selfie, tripod).
+function renderSecondCue(who, view, profile, now) {
+  const line = $('cue-second');
+  let issue = null, label = '', text = '';
+  if (who === 'next' && nextIdea?.subject) {
+    issue = { id: `next-${nextIdea.id}`, who: 'subject' };
+    label = youAreSubject() ? 'And' : profile?.people ? 'Them' : 'Then';
+    text = nextIdea.subject;
+  } else if (['camera', 'light', 'subject', 'optional'].includes(who) && !youAreSubject() && profile?.people && view.current) {
+    issue = secondDirection(view, secondCue, now);
+    if (issue) { label = issue.who === 'subject' ? 'Them' : 'You'; text = issue.text; }
+  }
+  if (!issue) {
+    if (!line.hidden) { line.hidden = true; secondCue = { id: null, at: 0 }; }
+    return;
+  }
+  if (issue.id !== secondCue.id) secondCue = { id: issue.id, at: now };
+  const key = `${label}|${text}`;
+  if (line.dataset.key !== key) {
+    line.dataset.key = key;
+    line.dataset.who = issue.who === 'subject' ? 'subject' : 'camera';
+    line.replaceChildren(Object.assign(document.createElement('b'), { textContent: `${label} ` }), text);
+  }
+  line.hidden = false;
 }
 
 function drawLevel() {
@@ -1348,21 +1388,31 @@ async function capture(reason = 'manual') {
       const eye = straightenPoint({ x: subject.x, y: subject.eyeY }, levelBy, w, h), top = straightenPoint({ x: subject.x, y: subject.top }, levelBy, w, h);
       stored = { ...subject, x: eye.x, eyeY: eye.y, top: top.y };
     }
-    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: stored });
+    // Shot list: tick off what this capture covers.
+    const captured = mainSubject(best.people);
+    const matchedPose = poseMatches.length > 0 && poseMatches.every((match) => match.score >= 80);
+    const summary = summariseShot({ subject: captured, people: best.people, device: sensors.state, objects, horizon: horizonSeen >= 3 ? horizon : null, poseMatched: matchedPose });
+    const done = shotsDone.get(sceneAtCapture) || new Set();
+    const fresh = shotsFor(sceneAtCapture, summary).filter((id) => !done.has(id));
+    fresh.forEach((id) => done.add(id));
+    shotsDone.set(sceneAtCapture, done);
+    // A review for the viewer, and the next shot to suggest live.
+    const withPeople = Boolean(profiles[sceneAtCapture]?.people);
+    const review = reviewShot({
+      scene: sceneAtCapture, issues: view ? [view.current, ...view.others].filter(Boolean) : [], score: view?.score ?? null,
+      checklist: withPeople ? flatteringChecklist({ subject: captured, device: sensors.state, frontCamera: isFront() }) : [],
+      shake: best.shake, blinked, people: withPeople, light: withPeople ? captured?.face : true, you: youAreSubject(), done, count: store.photos.length,
+    });
+    nextIdea = review.next && !blinked && best.shake <= 0.8 ? { ...review.next, scene: sceneAtCapture, until: performance.now() + 15000 } : null;
+    await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: stored, review });
     // A suggested pose that was matched for this shot: suggest a different one next time.
-    if (suggestedPose && poseMatches.length && poseMatches.every((match) => match.score >= 80)) {
+    if (suggestedPose && matchedPose) {
       usedSuggestions.push(suggestedPose);
       if (activePose === suggestedPose) activePose = null;
       suggestedPose = null;
       framedSince = 0;
       renderPoseTray();
     }
-    // Shot list: tick off what this capture covers.
-    const summary = summariseShot({ subject: mainSubject(best.people), people: best.people, device: sensors.state, objects, horizon: horizonSeen >= 3 ? horizon : null, poseMatched: poseMatches.length > 0 && poseMatches.every((match) => match.score >= 80) });
-    const done = shotsDone.get(sceneAtCapture) || new Set();
-    const fresh = shotsFor(sceneAtCapture, summary).filter((id) => !done.has(id));
-    fresh.forEach((id) => done.add(id));
-    shotsDone.set(sceneAtCapture, done);
     const list = SHOT_LISTS[sceneAtCapture] || [];
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (fresh.length && list.length) toast(`Shot list ✓ ${list.find((item) => item.id === fresh[0]).label} (${done.size}/${list.length})`, 2200);

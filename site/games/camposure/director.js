@@ -411,6 +411,20 @@ export function createDirector({ showAfter = 0.55, hideBelow = 0.25, minShowMs =
   };
 }
 
+/**
+ * The other person's most useful direction, to show under the main cue: when the main cue is for the
+ * photographer (camera or light), the subject's top direction, and the other way round. Small refinements
+ * (weight < 5) are left out. `shown` ({ id, at }) is kept for 1.5 s while it still applies, so the line is steady.
+ */
+export function secondDirection(view, shown = { id: null, at: 0 }, now = 0) {
+  if (!view?.current) return null;
+  const wantSubject = view.current.who !== 'subject';
+  const fits = (issue) => issue && (issue.who === 'subject') === wantSubject && issue.weight >= 5;
+  const held = shown.id && view.others.find((issue) => issue.id === shown.id);
+  if (fits(held) && now - shown.at < 1500) return held;
+  return view.others.find(fits) || null;
+}
+
 export function arrowSymbol(direction) {
   return ({ ...ARROWS, cw: '↻', ccw: '↺' })[direction] || '';
 }

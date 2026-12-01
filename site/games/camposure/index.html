@@ -36,6 +36,7 @@
         <span class="cue-body">
           <span class="cue-who" id="cue-who"></span>
           <span class="cue-text" id="cue-text"></span>
+          <span class="cue-second" id="cue-second" hidden></span>
           <span class="cue-progress" id="cue-progress" hidden></span>
         </span>
       </div>
@@ -97,7 +98,8 @@
     <dialog class="sheet coach" id="coach" aria-labelledby="coach-title">
       <h2 id="coach-title">Your photo director</h2>
       <ol class="coach-steps">
-        <li><b>Follow the direction card.</b> One fix at a time: framing, angle, pose, expression or light. Tap it for tips.</li>
+        <li><b>Follow the direction card.</b> One fix at a time: framing, angle, pose, expression or light, with a second line for the other person. Tap it for tips.</li>
+        <li><b>After each shot</b>, see what works and what to try next, for the photographer and the subject.</li>
         <li><b>Watch the ring on the shutter.</b> It fills and turns green when the shot is ready.</li>
         <li><b>Follow the arrows</b> to move, tilt or rotate the phone, and to guide hands and head.</li>
         <li><b>Flattering poses</b> are suggested once the framing is right: an outline to match, limb by limb.</li>
@@ -118,6 +120,7 @@
           <button class="icon nav next" id="next-photo" aria-label="Next photo">›</button>
         </div>
         <p class="viewer-notes" id="viewer-notes"></p>
+        <div class="viewer-review" id="viewer-review" hidden></div>
         <div class="viewer-actions">
           <a class="button primary" id="save-photo" download>Save</a>
           <button id="share-photo" hidden>Share</button>
