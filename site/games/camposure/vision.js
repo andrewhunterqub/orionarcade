@@ -9,51 +9,89 @@ export const modelUrls = {
   face: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
 };
 
-async function create(Task, fileset, options) {
-  // GPU (WebGL) is much faster on phones; fall back to CPU where it is unavailable.
-  try {
-    return await Task.createFromOptions(fileset, { ...options, baseOptions: { ...options.baseOptions, delegate: 'GPU' } });
-  } catch {
-    return Task.createFromOptions(fileset, { ...options, baseOptions: { ...options.baseOptions, delegate: 'CPU' } });
+/** Download a file with progress callbacks (loaded, total). */
+export async function fetchWithProgress(url, onProgress = () => {}, fetcher = fetch) {
+  const response = await fetcher(url);
+  if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
+  const total = Number(response.headers.get('content-length')) || 0;
+  if (!response.body?.getReader) {
+    const buffer = new Uint8Array(await response.arrayBuffer());
+    onProgress(buffer.length, buffer.length);
+    return buffer;
   }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    onProgress(loaded, total);
+  }
+  const buffer = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
+  return buffer;
+}
+
+async function create(Task, fileset, options, delegate) {
+  const attempt = (which) => Task.createFromOptions(fileset, { ...options, baseOptions: { ...options.baseOptions, delegate: which } });
+  // GPU (WebGL) is much faster on phones; fall back to CPU where it is unavailable.
+  if (delegate === 'CPU') return attempt('CPU');
+  try { return await attempt('GPU'); } catch { return attempt('CPU'); }
 }
 
 /**
- * Load face and pose trackers. Returns { detect(video, timestamp, which), close() }.
- * `quality` is 'lite' (faster) or 'full' (more accurate pose).
+ * Load face and pose trackers. Returns { detect(video, timestamp, which), close(), delegate }.
+ * quality: 'lite' (faster) or 'full' (more accurate pose). delegate: 'GPU' (default, with CPU fallback) or 'CPU'.
+ * onProgress(fraction) reports model download progress.
  */
-export async function loadVision({ quality = 'lite', maxPeople = 6, importer = (url) => import(url) } = {}) {
-  const vision = await importer(`${runtimeBase}/vision_bundle.mjs`);
+export async function loadVision({ quality = 'lite', maxPeople = 6, delegate = 'GPU', onProgress = () => {}, importer = (url) => import(url) } = {}) {
+  const poseUrl = quality === 'full' ? modelUrls.poseFull : modelUrls.poseLite;
+  const sizes = { face: 3.8e6, pose: quality === 'full' ? 9.4e6 : 5.8e6 };
+  const loaded = { face: 0, pose: 0 };
+  const report = (key) => (bytes, total) => {
+    if (total) sizes[key] = total;
+    loaded[key] = bytes;
+    onProgress(Math.min(1, (loaded.face + loaded.pose) / (sizes.face + sizes.pose)));
+  };
+  const [vision, faceModel, poseModel] = await Promise.all([
+    importer(`${runtimeBase}/vision_bundle.mjs`),
+    fetchWithProgress(modelUrls.face, report('face')),
+    fetchWithProgress(poseUrl, report('pose')),
+  ]);
   const fileset = await vision.FilesetResolver.forVisionTasks(`${runtimeBase}/wasm`);
   const [face, pose] = await Promise.all([
     create(vision.FaceLandmarker, fileset, {
-      baseOptions: { modelAssetPath: modelUrls.face },
+      baseOptions: { modelAssetBuffer: faceModel },
       runningMode: 'VIDEO',
       numFaces: maxPeople,
       outputFaceBlendshapes: true,
-      outputFacialTransformationMatrixes: true,
+      outputFacialTransformationMatrixes: false,
       minFaceDetectionConfidence: 0.5,
       minFacePresenceConfidence: 0.5,
       minTrackingConfidence: 0.5,
-    }),
+    }, delegate),
     create(vision.PoseLandmarker, fileset, {
-      baseOptions: { modelAssetPath: quality === 'full' ? modelUrls.poseFull : modelUrls.poseLite },
+      baseOptions: { modelAssetBuffer: poseModel },
       runningMode: 'VIDEO',
       numPoses: maxPeople,
       minPoseDetectionConfidence: 0.5,
       minPosePresenceConfidence: 0.5,
       minTrackingConfidence: 0.5,
-    }),
+    }, delegate),
   ]);
   let lastTimestamp = 0;
   return {
+    delegate,
     /** Run the trackers on one frame. Timestamps must increase, so they are nudged forward if needed. */
     detect(source, timestamp, { faces = true, poses = true } = {}) {
-      const time = Math.max(timestamp, lastTimestamp + 1);
+      const time = Math.max(Math.round(timestamp), lastTimestamp + 1);
       lastTimestamp = time;
       const result = { faces: null, poses: null };
       if (faces) result.faces = normaliseFaces(face.detectForVideo(source, time));
-      if (poses) result.poses = normalisePoses(pose.detectForVideo(source, time + 0.5));
+      if (poses) result.poses = normalisePoses(pose.detectForVideo(source, time));
       return result;
     },
     close() { face.close(); pose.close(); },
@@ -64,10 +102,10 @@ export function normaliseFaces(result) {
   return (result?.faceLandmarks || []).map((landmarks, index) => {
     const shapes = {};
     for (const { categoryName, score } of result.faceBlendshapes?.[index]?.categories || []) shapes[categoryName] = score;
-    return { landmarks, blendshapes: shapes, matrix: result.facialTransformationMatrixes?.[index]?.data || null };
+    return { landmarks, blendshapes: shapes };
   });
 }
 
 export function normalisePoses(result) {
-  return (result?.landmarks || []).map((landmarks, index) => ({ landmarks, world: result.worldLandmarks?.[index] || null }));
+  return (result?.landmarks || []).map((landmarks) => ({ landmarks }));
 }

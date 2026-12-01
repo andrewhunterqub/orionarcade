@@ -41,7 +41,7 @@ let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastS
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
-let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] };
+let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
 const sensors = createSensors();
@@ -311,14 +311,20 @@ async function setZoom(value) {
 }
 
 // ---------- Tracking ----------
-async function ensureVision() {
+async function ensureVision(delegate = 'GPU') {
   if (vision || visionLoading) return visionLoading;
   visionLoading = (async () => {
     try {
-      $('start-status').textContent = 'Loading face and body tracking…';
-      vision = await loadVision({ quality: settings.quality });
+      let shown = -1;
+      vision = await loadVision({ quality: settings.quality, delegate, onProgress: (fraction) => {
+        const percent = Math.floor(fraction * 100);
+        if (percent === shown || percent >= 100) return;
+        shown = percent;
+        toast(`Loading face and body tracking… ${percent}%`, 20000);
+      } });
       visionFailed = false;
-      toast('Face and body tracking ready', 1600);
+      detectErrors = 0;
+      toast(delegate === 'CPU' ? 'Tracking ready (compatibility mode)' : 'Face and body tracking ready', 1600);
     } catch (error) {
       console.warn('Tracking unavailable', error);
       visionFailed = true;
@@ -375,7 +381,21 @@ function analyse(now) {
     const alternate = detectCost > 45;
     const which = alternate ? { faces: tickCount % 2 === 0, poses: tickCount % 2 === 1 } : { faces: true, poses: true };
     const started = performance.now();
-    const result = vision.detect(video, now, which);
+    let result;
+    try {
+      result = vision.detect(video, now, which);
+      detectErrors = 0;
+    } catch (error) {
+      // Some GPUs fail at run time rather than at load: retry once on the CPU, then carry on without tracking.
+      if (++detectErrors >= 3) {
+        const failed = vision;
+        vision = null;
+        try { failed.close(); } catch { /* ignore */ }
+        if (failed.delegate !== 'CPU') ensureVision('CPU');
+        else { visionFailed = true; toast('Tracking stopped working on this device. Light and level guidance still work.', 4000); }
+      }
+      result = { faces: [], poses: [] };
+    }
     const cost = performance.now() - started;
     detectCost = detectCost ? detectCost * 0.8 + (alternate ? cost * 2 : cost) * 0.2 : cost;
     if (result.faces) cachedRaw.faces = result.faces;

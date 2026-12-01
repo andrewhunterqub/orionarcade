@@ -146,6 +146,7 @@ export function assess({ scene, people = [], frontCamera = false, mirrored = fro
       }
       if (face.pitch > 16) add({ id: 'chinUp', priority: 42, weight: 8, who: 'subject', text: you ? 'Lower your chin a touch' : `${prefix ? 'Someone: chin' : 'Chin'} down a touch` });
       else if (face.pitch < -18) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : `${prefix ? 'Someone: lift' : 'Lift'} the chin a little` });
+      if (Math.abs(face.yaw) > 35 && profile.group && people.length > 1) add({ id: 'lookAway', priority: 62, weight: 10, who: 'subject', text: you ? 'Everyone look at the lens' : 'Someone is looking away: everyone look at the camera' });
       if (Math.abs(face.yaw) > 40 && !profile.group) add({ id: 'faceAway', priority: 38, weight: 8, who: 'subject', text: you ? 'Turn your face towards the camera' : 'Ask them to turn their face towards the camera' });
       if (profile.gaze && face.hasBlendshapes && face.lookDown > 0.45) {
         add({ id: 'lens', priority: 46, weight: 8, who: 'subject', text: 'Look at the lens, not the screen' });
