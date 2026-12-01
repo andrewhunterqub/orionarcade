@@ -1636,9 +1636,10 @@ function init() {
   // Tap to focus, pinch to zoom.
   const pointers = new Map();
   let pinchStart = null;
-  let pressTimer = 0, pressStart = null, longPressed = false;
+  let pressTimer = 0, pressStart = null, longPressed = false, swipeOrigin = null, lastTap = null;
   frameEl.addEventListener('pointerdown', (event) => {
     pointers.set(event.pointerId, event);
+    swipeOrigin = pointers.size === 1 ? { x: event.clientX, y: event.clientY, at: performance.now() } : null;
     clearTimeout(pressTimer);
     longPressed = false;
     if (pointers.size === 1) {
@@ -1665,10 +1666,29 @@ function init() {
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinchStart = null;
     clearTimeout(pressTimer);
+    // Swipe left/right across the picture: next/previous mode, like a camera app.
+    if (!wasPinch && !longPressed && swipeOrigin && event.type === 'pointerup' && pointers.size === 0) {
+      const dx = event.clientX - swipeOrigin.x, dy = event.clientY - swipeOrigin.y;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - swipeOrigin.at < 700) {
+        const index = MODES.findIndex((mode) => mode.id === settings.mode) + (dx < 0 ? 1 : -1);
+        if (index >= 0 && index < MODES.length) selectMode(MODES[index].id);
+        swipeOrigin = pressStart = null;
+        return;
+      }
+    }
     if (!wasPinch && !longPressed && pressStart && event.type === 'pointerup' && pointers.size === 0) {
-      if (focusLocked) unlockFocus(); else tapFocus(event);
+      // Double tap switches cameras; a single tap focuses (or releases a focus lock).
+      const now = performance.now();
+      if (lastTap && now - lastTap.at < 320 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 40 && !$('flip').disabled) {
+        lastTap = null;
+        $('flip').click();
+      } else {
+        lastTap = { x: event.clientX, y: event.clientY, at: now };
+        if (focusLocked) unlockFocus(); else tapFocus(event);
+      }
     }
     pressStart = null;
+    swipeOrigin = null;
   };
   frameEl.addEventListener('pointerup', release);
   frameEl.addEventListener('pointercancel', release);
