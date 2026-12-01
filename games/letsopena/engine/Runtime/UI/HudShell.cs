@@ -155,12 +155,13 @@ namespace Orion.LetsOpenA.UI
         protected void ToggleTab(string t)
         {
             if (_tab == t) { CloseSide(); return; }
-            _tab = t; _side.style.display = DisplayStyle.Flex; ShowTab(t);
+            _tab = t; _side.style.display = DisplayStyle.Flex; _goal.style.display = DisplayStyle.None; ShowTab(t);
         }
 
-        public void OpenTab(string t) { _tab = t; _side.style.display = DisplayStyle.Flex; MarkDirty(); }
+        /// The goal box sits where the side panel's bottom is, so it hides while a panel is open.
+        public void OpenTab(string t) { _tab = t; _side.style.display = DisplayStyle.Flex; _goal.style.display = DisplayStyle.None; MarkDirty(); }
 
-        public void CloseSide() { _tab = null; _side.style.display = DisplayStyle.None; OnCloseSide(); }
+        public void CloseSide() { _tab = null; _side.style.display = DisplayStyle.None; _goal.style.display = DisplayStyle.Flex; OnCloseSide(); }
         protected virtual void OnCloseSide() { }
 
         void ShowTab(string t)
@@ -194,7 +195,7 @@ namespace Orion.LetsOpenA.UI
                 Add(card);
             }
             if (g.IsOpen) Add(Lbl(closedHint, "hint"));
-            Add(Lbl("Pick something, then click the floor to place it. R or right-click rotates, Esc cancels.", "hint"));
+            Add(Lbl(Application.isMobilePlatform ? "Tap something, then tap the floor to place it. Tap a placed item to move, rotate or sell it here." : "Pick something, then click the floor to place it. R or right-click rotates, Esc cancels.", "hint"));
             var cats = new List<string>();
             foreach (var c in categories) if (Catalog.Items.Exists(x => x.Category == c)) cats.Add(c);
             if (_buildCat == null || !cats.Contains(_buildCat)) _buildCat = cats.Count > 0 ? cats[0] : null;
