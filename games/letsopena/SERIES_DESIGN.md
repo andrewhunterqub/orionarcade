@@ -349,6 +349,19 @@ Each game also gets an **early-access listing** as soon as it has a playable day
 
 **Daily challenge (1 Dec, early hours):** the daily-challenge part of C7, R6, B6, G6, Y6 and H8. Every title screen has a Daily challenge button: today's start is the same for everyone (seeded by the date: place, staff, weather, morning events), seven days, finish with as much cash as you can. It saves under `<slug>_daily_v1`, so careers are untouched; today's best is kept in the browser. A `[series]` test checks the same seed plays out the same. Online leaderboards for it would need Firestore rules (owner decision).
 
+| Scenarios | new | `Sim/Scenarios` (`Rescue`, `Profit` factories), `PremisesGame.StartScenario/CheckScenario`, runner start/result and save key, `HudShell` list and result | its targets, and any scenario of its own |
+
+**Scenarios (1 Dec, early hours):** the scenario part of C7, R6, B6, G6, Y6 and H8. Every game has "The rescue" (a run-down place with a two-star rating to turn round) and "Make it pay" (trading profit in a set time; building spend doesn't count against you); the café adds "The new offices" (150 in a day), the restaurant "Chasing a star" (a guide star in 56 days), the gym "Grow the club" (400 members in 28 days). Targets tuned so the scripted player wins some but not all (`dotnet run -c Release -- scenarios` prints wins and what it reached):
+
+| Game | The rescue | Make it pay |
+|---|---|---|
+| Café | 3.4★ in 28 days | £1,500 in 14 |
+| Restaurant | 4.0★ in 28 | £4,000 in 14 |
+| Bakery | 3.0★ in 28 | £2,300 in 14 |
+| Shop | 2.6★ in 35 | £4,200 in 14 |
+| Gym | 3.8★ in 28 | £1,800 in 42 |
+| Hotel | 2.8★ in 42 | £3,500 in 21 |
+
 Not centralised yet: the bar (it keeps its own 1,200-line HUD and 700-line runner; moving it onto `HudShell`/`PremisesRunner` is the biggest remaining step and needs pixel-comparison QA), and each game's day simulation and view (these are what make the games different).
 
 **Tooling**: `tools/new-game.sh` makes a new game; `letsopena-build.yml` builds any game (race-safe when several land at once); `loab-ci.yml` runs every game's tests and compile checks on each push.
