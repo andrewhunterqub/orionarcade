@@ -20,7 +20,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -463,6 +463,7 @@ function analyse(now) {
   cameraAssist(assessment, subject, now);
   handTrigger(people, now);
   autoCapture(view, now);
+  smileShutter(people, now);
 }
 
 // ---------- Pets and food ----------
@@ -711,6 +712,17 @@ function handTrigger(people, now) {
     startCountdown(Math.max(3, Number(settings.timer) || 3));
   }
 }
+let smileSince = 0;
+function smileShutter(people, now) {
+  const faces = people.filter((person) => person.face?.hasBlendshapes).map((person) => person.face);
+  const smiling = faces.length && faces.every((face) => face.smile > 0.6 && face.blink < 0.45);
+  if (!settings.smileShutter || !smiling || countdownTimer || capturing || now - lastCapture < 3000) { smileSince = 0; return; }
+  if (!smileSince) smileSince = now;
+  else if (now - smileSince > 350) {
+    smileSince = 0;
+    capture('smile');
+  }
+}
 function autoCapture(view, now) {
   if (!settings.autoCapture || countdownTimer || now - lastCapture < 3500) { readySince = 0; return; }
   const ready = view.ready && view.score >= 85;
@@ -828,6 +840,7 @@ async function capture(reason = 'manual') {
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
     else if (reason === 'auto') toast('Auto-captured', 1200);
+    else if (reason === 'smile') toast('Smile!', 1000);
     else if (kept > 1) toast(`Kept the best of ${kept}`, 1100);
   } finally {
     capturing = false;
@@ -892,7 +905,7 @@ function openPhoto(photo) {
   $('save-photo').href = photo.url;
   $('save-photo').download = fileName(photo.time);
   const name = SCENE_NAMES[photo.scene] || photo.scene;
-  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : ''}${photo.burst > 1 ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : photo.reason === 'smile' ? ' · smile shutter' : ''}${photo.burst > 1 ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
   const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
   $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
 }
@@ -1118,6 +1131,7 @@ function init() {
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
+  bindToggle('smile-shutter', 'smileShutter', (on) => toast(on ? 'Smile shutter on: the photo is taken when everyone smiles' : 'Smile shutter off', 2000));
   bindToggle('screen-flash', 'screenFlash');
   bindToggle('fullscreen-start', 'fullscreenStart', (on) => { if (on) enterFullscreen(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
   setupInstall();
