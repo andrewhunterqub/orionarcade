@@ -91,13 +91,12 @@ function layout() {
   frameAspect = (crop.w * vw) / (crop.h * vh);
   const style = getComputedStyle(document.documentElement);
   const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
-  const compact = landscape && height <= 560;
   // Prefer the area between the bars; overlap them only if the frame would otherwise be tiny.
-  const reserved = compact ? { top: 0, bottom: 0, left: 64, right: 232 } : { top: px('--bar') + 8, bottom: px('--controls') + px('--modes'), left: 0, right: 0 };
+  const reserved = landscape ? { top: 0, bottom: 0, left: 64, right: 112 } : { top: px('--bar') + 8, bottom: px('--controls') + px('--modes'), left: 0, right: 0 };
   const fit = (w, h) => (w / h > frameAspect ? { w: h * frameAspect, h } : { w, h: w / frameAspect });
   const inner = fit(width - reserved.left - reserved.right, height - reserved.top - reserved.bottom - 20);
   const full = fit(width, height);
-  const useInner = inner.w * inner.h > full.w * full.h * 0.72;
+  const useInner = inner.w * inner.h > full.w * full.h * 0.6;
   const size = useInner ? inner : full;
   frameEl.style.width = `${size.w}px`;
   frameEl.style.height = `${size.h}px`;

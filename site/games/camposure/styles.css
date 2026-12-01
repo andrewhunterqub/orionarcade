@@ -159,16 +159,17 @@ dialog::backdrop { background: #000a; }
 .viewer-notes { font-size: 14px; }
 
 /* Landscape phones: controls on the right, like a camera app. */
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) {
   :root { --bar: 52px; }
   .topbar { flex-direction: column; width: calc(var(--safe-left) + 64px); height: auto; bottom: 0; right: auto; padding: 10px 0 10px var(--safe-left); background: linear-gradient(to right, #000a, #0000); }
   .quick { flex-direction: column; justify-content: flex-start; overflow-y: auto; overflow-x: hidden; }
   .chip { width: 56px; padding: 0 4px; font-size: 11px; }
   .controls { left: auto; top: 0; width: calc(var(--safe-right) + 112px); height: auto; flex-direction: column-reverse; padding: 18px var(--safe-right) 18px 0; background: linear-gradient(to left, #000b, #0000); }
   .modes { left: auto; right: calc(var(--safe-right) + 112px); top: 0; bottom: 0; width: 120px; height: auto; flex-direction: column; padding: 30vh 0; scroll-snap-type: y mandatory; align-items: flex-end; }
-  .cue { bottom: 64px; left: calc(50% - 84px); width: min(520px, calc(100% - 340px)); }
+  .cue { top: 10px; bottom: auto; left: calc(50% - 84px); width: min(520px, calc(100% - 340px)); }
+  @keyframes cue-in { from { opacity: 0; transform: translate(-50%, -6px); } }
   .zoom { bottom: 12px; left: calc(50% - 84px); }
-  .toast { top: 10px; left: calc(50% - 84px); }
+  .toast { top: auto; bottom: 64px; left: calc(50% - 84px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
