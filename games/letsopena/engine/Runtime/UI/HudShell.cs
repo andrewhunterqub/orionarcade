@@ -221,7 +221,9 @@ namespace Orion.LetsOpenA.UI
                 if (!unlocked) card.AddToClassList("card-locked");
                 if (run.PlaceId == d.Id) card.AddToClassList("card-sel");
                 card.Add(Row(Lbl(d.Name, "card-title"), Spacer(), Lbl(unlocked ? Money(d.Cost) : $"Day {d.UnlockRep + 1}", "price")));
-                if (d.Capacity > 0) card.Add(Lbl($"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : ""), "card-sub"));
+                // "Seats" for seating; kit, rooms and the like say how many it takes (one-person kit says nothing).
+                string cap = d.Fn == ItemFn.Seat ? $"Seats {d.Capacity}" + (d.Comfort > 0 ? $"  -  comfort {d.Comfort}" : "") : d.Capacity > 1 ? $"For {d.Capacity} people" : null;
+                if (d.Capacity > 0 && cap != null) card.Add(Lbl(cap, "card-sub"));
                 card.Add(Lbl(d.Blurb, "card-sub"));
                 if (unlocked) card.RegisterCallback<ClickEvent>(_ => { run.StartPlace(dd.Id); MarkDirty(); });
                 card.style.width = Length.Percent(48); card.style.marginRight = Length.Percent(2);
