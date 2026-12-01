@@ -5,9 +5,9 @@ export function flatteringChecklist({ subject = null, device = {}, frontCamera =
   const known = (value) => (value === undefined || value === null || Number.isNaN(value) ? null : value);
   const items = [
     { id: 'turn', label: 'Body turned slightly (not square to the camera)',
-      state: pose?.shouldersVisible && Number.isFinite(pose.shoulderTurn) && subject.extent !== 'closeup' ? pose.shoulderTurn >= 12 : null },
+      state: pose?.shouldersVisible && Number.isFinite(pose.shoulderTurn) && ['waist', 'threeQuarter', 'full'].includes(subject.extent) ? pose.shoulderTurn >= 12 : null },
     { id: 'chin', label: 'Chin level or slightly down and forward',
-      state: face ? face.pitch <= 16 && face.pitch >= -18 : null },
+      state: face ? face.pitch <= 18 && face.pitch >= -24 : null },
     { id: 'angle', label: 'Face turned slightly (three-quarter view)',
       state: face ? Math.abs(face.yaw) >= 6 && Math.abs(face.yaw) <= 40 : null },
     { id: 'tilt', label: 'Head straight or only gently tilted',

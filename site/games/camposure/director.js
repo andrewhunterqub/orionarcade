@@ -5,7 +5,7 @@ import { mainSubject } from './analysis.js';
 
 // How each photo type wants people framed. Values are frame fractions.
 export const profiles = {
-  portrait: { people: true, eyeLine: [0.26, 0.42], minHead: 0.09, maxHead: 0.55, headroom: [0.02, 0.2], extents: ['closeup', 'headShoulders', 'waist', 'threeQuarter', 'full'], pose: true, turn: true, smile: true },
+  portrait: { people: true, eyeLine: [0.26, 0.42], minHead: 0.09, maxHead: 0.65, headroom: [0.02, 0.2], extents: ['closeup', 'headShoulders', 'waist', 'threeQuarter', 'full'], pose: true, turn: true, smile: true },
   outfit: { people: true, eyeLine: [0.06, 0.25], minHead: 0.04, maxHead: 0.14, headroom: [0.02, 0.12], extents: ['full'], pose: true, turn: true, feet: true, tallCamera: true },
   selfie: { people: true, eyeLine: [0.28, 0.45], minHead: 0.2, maxHead: 0.62, headroom: [0.01, 0.2], extents: ['closeup', 'headShoulders', 'waist'], pose: false, gaze: true, smile: true },
   groupSelfie: { people: true, group: true, eyeLine: [0.25, 0.5], minHead: 0.1, maxHead: 0.45, headroom: [0.02, 0.22], extents: ['closeup', 'headShoulders', 'waist'], gaze: true },
@@ -153,7 +153,8 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
     const top = person.head ? Math.min(person.box.y, person.head.top) : person.box.y;
     return { x0: Math.min(box.x0, person.box.x), x1: Math.max(box.x1, person.box.x + person.box.w), y0: Math.min(box.y0, top), y1: Math.max(box.y1, person.box.y + person.box.h) };
   }, { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
-  const headCut = head && head.top < -0.01 && (profile.extents.includes('closeup') ? head.eyeY < 0.2 || head.top < -head.size * 0.35 : true);
+  // Tight portraits may trim the top of the hair on purpose: only a cut that reaches the forehead counts (calibrated on professional headshots).
+  const headCut = head && head.top < -0.01 && (profile.extents.includes('closeup') ? head.eyeY < 0.2 || head.top < -head.size * 0.5 : true);
   const sideCut = subjects.some((person) => person.head && (person.head.x < 0.04 || person.head.x > 0.96));
   const tooBig = head && head.size > profile.maxHead;
   const wideAvailable = zoom && Number.isFinite(zoom.min) && zoom.min < 0.9 && zoom.value > zoom.min + 0.2;
@@ -177,7 +178,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       pose.cuts.find(({ joint }) => ['elbow', 'wrist'].includes(joint));
     if (cut && !(profile.feet && cut.joint === 'ankle')) {
       const advice = cut.joint === 'knee' ? 'crop mid-thigh or include the feet' : cut.joint === 'ankle' ? 'show the feet with some space below' : 'include the whole hand or crop above the elbow';
-      add({ id: 'jointCut', priority: 40, weight: 8, text: `Frame edge cuts at the ${cut.joint}: ${advice}` });
+      add({ id: 'jointCut', priority: 40, weight: 6, text: `Frame edge cuts at the ${cut.joint}: ${advice}` });
     }
   }
 
@@ -249,8 +250,9 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
       if (Math.abs(face.roll) > 14 && !profile.group) {
         add({ id: 'roll', priority: 35, weight: 6, who: 'subject', text: you ? 'Straighten your head a little' : 'Ask them to straighten their head a little' });
       }
-      if (face.pitch > 16) add({ id: 'chinUp', priority: 42, weight: 8, who: 'subject', text: you ? 'Lower your chin a touch' : named ? `${named}: chin down a touch` : 'Chin down a touch' });
-      else if (face.pitch < -18) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : named ? `${named}: lift the chin a little` : 'Lift the chin a little' });
+      // Thresholds calibrated on professional portraits: MediaPipe reads a natural, slightly lowered chin as about -5° to -20°.
+      if (face.pitch > 18) add({ id: 'chinUp', priority: 42, weight: 8, who: 'subject', text: you ? 'Lower your chin a touch' : named ? `${named}: chin down a touch` : 'Chin down a touch' });
+      else if (face.pitch < -24) add({ id: 'chinDown', priority: 42, weight: 8, who: 'subject', text: you ? 'Lift your chin a little' : named ? `${named}: lift the chin a little` : 'Lift the chin a little' });
       if (Math.abs(face.yaw) > 35 && profile.group && people.length > 1) add({ id: 'lookAway', priority: 62, weight: 10, who: 'subject', text: you ? 'Everyone look at the lens' : `${named} is looking away: everyone look at the camera` });
       if (Math.abs(face.yaw) > 40 && !profile.group) add({ id: 'faceAway', priority: 38, weight: 8, who: 'subject', text: you ? 'Turn your face towards the camera' : 'Ask them to turn their face towards the camera' });
       if (face.hasBlendshapes && face.mouthOpen > 0.45 && face.smile < 0.3 && !profile.group) {
@@ -264,7 +266,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
 
   if (profile.pose && subject.landmarks) {
     const pose = subject.pose;
-    if (profile.turn && pose.shouldersVisible && Number.isFinite(pose.shoulderTurn) && pose.shoulderTurn < 12 && subject.extent !== 'closeup') {
+    if (profile.turn && pose.shouldersVisible && Number.isFinite(pose.shoulderTurn) && pose.shoulderTurn < 12 && ['waist', 'threeQuarter', 'full'].includes(subject.extent)) {
       add({ id: 'square', priority: 32, weight: 7, who: 'subject', text: 'Turn the body slightly to one side, face to the camera' });
     }
     if (pose.arms && pose.arms.some((arm) => arm.pressed) && ['waist', 'threeQuarter', 'full'].includes(subject.extent)) {
