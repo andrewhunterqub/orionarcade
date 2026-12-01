@@ -114,8 +114,9 @@ function toast(message, ms = 2600) {
   const element = $('toast');
   element.textContent = message;
   element.hidden = false;
+  app.classList.add('toasting'); // The pose badge steps aside while a toast shows.
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { element.hidden = true; }, ms);
+  toastTimer = setTimeout(() => { element.hidden = true; app.classList.remove('toasting'); }, ms);
 }
 function vibrate(pattern) { if (settings.haptics) navigator.vibrate?.(pattern); }
 function speak(text, { force = false } = {}) {
@@ -645,7 +646,7 @@ function maybeSuggestPose(assessment, subject, now) {
   poseMatchedAt = 0;
   renderPoseTray();
   setPressed('toggle-poses', true);
-  toast(`Try a flattering pose: ${pose.name}. ${pose.steps[0]}.`, 4000);
+  toast(`Suggested pose: ${pose.name}`, 2500);
   speak(`Try this pose. ${pose.steps.join('. ')}.`, { force: true });
 }
 function applyPose(assessment, subject, now, people = []) {

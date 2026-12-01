@@ -274,7 +274,9 @@ export function createOverlay(canvas) {
       }
       for (const person of people) {
         const main = person === subject;
-        const alpha = main ? 'dd' : '88';
+        // With a pose outline showing, the live skeleton steps back so the outline reads clearly.
+        const posing = guides.length > 0;
+        const alpha = posing ? '55' : main ? 'dd' : '88';
         if (person.landmarks) {
           const points = person.landmarks;
           context.lineWidth = main ? 3 : 2;
@@ -310,7 +312,7 @@ export function createOverlay(canvas) {
             }
           }
         }
-        if (person.faceLandmarks) {
+        if (person.faceLandmarks && !posing) {
           context.fillStyle = `${accent}${main ? 'cc' : '77'}`;
           for (const index of FACE_POINTS) {
             const p = person.faceLandmarks[index];

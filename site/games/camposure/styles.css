@@ -241,3 +241,4 @@ dialog.coach { margin: auto; border-radius: 22px; border: 1px solid var(--line);
 .diagnostics { margin-top: 12px; }
 .diagnostics summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 8px 0; }
 .diagnostics pre { white-space: pre-wrap; font-size: 12px; line-height: 1.5; color: var(--muted); background: var(--panel-2); padding: 10px; border-radius: 10px; user-select: text; -webkit-user-select: text; }
+.app.toasting .pose-badge { visibility: hidden; }
