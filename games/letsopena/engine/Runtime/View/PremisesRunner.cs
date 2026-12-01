@@ -146,6 +146,8 @@ namespace Orion.LetsOpenA.View
             var g = MakeCareer(DailySeed, 1);
             g.State.mode = 3;
             g.State.SetFlag("daily_date", DailyDate);
+            // QA (play.html?...&qa=dailyend): start on the last day, so the result screen can be checked.
+            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=dailyend")) g.State.day = DailyDays - 1;
             Bind(g);
             Save();
         }
