@@ -409,7 +409,7 @@ namespace Orion.LetsOpenA.UI
         {
             _hands = El("panel");
             _hands.style.position = Position.Absolute; _hands.style.bottom = 54; // above the speed buttons _hands.style.left = Length.Percent(50);
-            _hands.style.translate = new Translate(Length.Percent(-50), 0); _hands.style.width = 360;
+            _hands.style.marginLeft = -180; _hands.style.width = 360;   // centred (a fixed half-width: the % translate misplaced it)
             _hands.style.display = DisplayStyle.None;
             _handsMsg = Lbl("", "card-title"); _hands.Add(_handsMsg);
             _handsHow = Lbl("", "card-sub"); _hands.Add(_handsHow);
