@@ -1,5 +1,6 @@
 import { scenes, analyseLight, quantize } from './coaching.js';
-import { loadVision, loadObjects, PET_LABELS, FOOD_LABELS } from './vision.js';
+import { blurBackground } from './bokeh.js';
+import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol } from './director.js';
 import { createOverlay } from './overlay.js';
@@ -18,7 +19,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -41,6 +42,7 @@ let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastS
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
+let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
 const director = createDirector();
@@ -749,6 +751,13 @@ function grabFrame() {
   const sharp = sharpness(toGray(small.getImageData(0, 0, size, size).data), size, size);
   return { canvas, sharp, people: lastAnalysis?.people || [], shake: sensors.state.shake, view: lastView };
 }
+function ensureSegmenter() {
+  if (segmenter) return Promise.resolve(segmenter);
+  segmenterLoading ??= loadSegmenter().then((model) => { segmenter = model; return model; })
+    .catch((error) => { console.warn('Segmentation unavailable', error); toast('Portrait blur is unavailable on this device.'); return null; })
+    .finally(() => { segmenterLoading = null; });
+  return segmenterLoading;
+}
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function capture(reason = 'manual') {
   if (!track || video.readyState < 2 || capturing) return;
@@ -775,14 +784,21 @@ async function capture(reason = 'manual') {
       if (!best || bestShot([best, candidate]) === 1) best = candidate;
     }
     if (!best) return;
-    const blob = await new Promise((resolve) => best.canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    let output = best.canvas, blurred = false;
+    if (settings.portraitBlur && profiles[scene()]?.people && best.people.length) {
+      try {
+        const model = await ensureSegmenter();
+        if (model) { output = blurBackground(best.canvas, model.segment); blurred = true; }
+      } catch (error) { console.warn('Background blur failed', error); }
+    }
+    const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/jpeg', 0.92));
     if (!blob) { toast('Could not capture that frame. Try again.'); return; }
     const view = best.view;
     const notes = view?.current ? [view.current.text, ...view.others.slice(0, 2).map((issue) => issue.text)] : [];
     const blinked = best.people.some((person) => person.face?.hasBlendshapes && person.face.blink > 0.55 && person.face.blinkMax > 0.6);
     if (blinked) notes.unshift('Someone may have blinked');
     if (best.shake > 0.8) notes.unshift('The phone was moving: this may be blurred');
-    await store.add(blob, { scene: scene(), score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept });
+    await store.add(blob, { scene: scene(), score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred });
     if (blinked) toast('Someone may have blinked. Take another?', 2200);
     else if (best.shake > 0.8) toast('The phone was moving. Hold still and take another?', 2200);
     else if (reason === 'auto') toast('Auto-captured', 1200);
@@ -829,7 +845,7 @@ function openPhoto(photo) {
   $('save-photo').href = photo.url;
   $('save-photo').download = fileName(photo.time);
   const name = SCENE_NAMES[photo.scene] || photo.scene;
-  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : ''}${photo.burst > 1 ? ` · best of ${photo.burst}` : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
+  $('viewer-notes').textContent = `${name}${Number.isFinite(photo.score) ? ` · readiness ${photo.score}` : ''}${photo.reason === 'auto' ? ' · auto-captured' : photo.reason === 'timer' ? ' · self-timer' : ''}${photo.burst > 1 ? ` · best of ${photo.burst}` : ''}${photo.blurred ? ' · background blurred' : ''}${photo.notes?.length ? `. At capture: ${photo.notes.join('; ')}.` : '. Nothing left to fix at capture.'}`;
   const file = new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' });
   $('share-photo').hidden = !(navigator.canShare?.({ files: [file] }));
 }
@@ -904,6 +920,8 @@ function bindToggle(id, key, onChange) {
 }
 function syncQuick() {
   setPressed('toggle-guides', settings.showSkeleton);
+  setPressed('toggle-blur', settings.portraitBlur);
+  $('portrait-blur').checked = settings.portraitBlur;
   setPressed('toggle-voice', settings.voice);
   setPressed('toggle-auto', settings.autoCapture);
   $('toggle-timer').textContent = Number(settings.timer) ? `Timer ${settings.timer}s` : 'Timer off';
@@ -967,6 +985,10 @@ function init() {
 
   $('toggle-poses').addEventListener('click', () => togglePoseTray());
   $('close-poses').addEventListener('click', () => togglePoseTray(false));
+  $('toggle-blur').addEventListener('click', () => {
+    settings.portraitBlur = !settings.portraitBlur; save(); syncQuick();
+    if (settings.portraitBlur) { ensureSegmenter(); toast('Portrait blur on: backgrounds behind people are softened in saved photos', 2400); }
+  });
   $('toggle-guides').addEventListener('click', () => { settings.showSkeleton = !settings.showSkeleton; save(); syncQuick(); });
   $('toggle-voice').addEventListener('click', () => {
     settings.voice = !settings.voice; save(); syncQuick();
@@ -993,6 +1015,7 @@ function init() {
   bindToggle('hand-trigger', 'handTrigger');
   bindToggle('blink-guard', 'blinkGuard');
   bindToggle('burst', 'burst');
+  bindToggle('portrait-blur', 'portraitBlur', (on) => { if (on) ensureSegmenter(); });
   bindToggle('voice', 'voice');
   bindToggle('haptics', 'haptics');
   bindToggle('show-skeleton', 'showSkeleton');

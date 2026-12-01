@@ -93,6 +93,29 @@ export function normaliseObjects(result, width, height) {
   })).filter(({ label }) => label);
 }
 
+export const segmenterModelUrl = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
+
+/** Person segmentation (about 250 KB) for background blur. Returns { segment(canvas) -> { mask: Float32Array, width, height } }. */
+export async function loadSegmenter({ importer = (url) => import(url) } = {}) {
+  const [{ vision, fileset }, model] = await Promise.all([loadRuntime(importer), fetchWithProgress(segmenterModelUrl)]);
+  const segmenter = await create(vision.ImageSegmenter, fileset, {
+    baseOptions: { modelAssetBuffer: model },
+    runningMode: 'IMAGE',
+    outputConfidenceMasks: true,
+    outputCategoryMask: false,
+  }, 'CPU');
+  return {
+    segment(canvas) {
+      const result = segmenter.segment(canvas);
+      const mask = result.confidenceMasks[0];
+      const output = { mask: mask.getAsFloat32Array().slice(), width: mask.width, height: mask.height };
+      result.close?.();
+      return output;
+    },
+    close() { segmenter.close(); },
+  };
+}
+
 export async function loadVision({ quality = 'lite', maxPeople = 6, delegate = 'GPU', onProgress = () => {}, importer = (url) => import(url) } = {}) {
   const poseUrl = quality === 'full' ? modelUrls.poseFull : modelUrls.poseLite;
   const sizes = { face: 3.8e6, pose: quality === 'full' ? 9.4e6 : 5.8e6 };
