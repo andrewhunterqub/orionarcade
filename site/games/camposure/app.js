@@ -21,10 +21,11 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showGrid: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds',
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
+if (settings.showGrid === false && settings.gridType === 'thirds') settings.gridType = 'off';
 const save = () => { try { localStorage.setItem('camposure.settings', JSON.stringify(settings)); } catch { /* ignore */ } };
 
 export const MODES = [
@@ -1039,7 +1040,9 @@ function syncQuick() {
   setPressed('toggle-auto', settings.autoCapture);
   $('toggle-timer').textContent = Number(settings.timer) ? `Timer ${settings.timer}s` : 'Timer off';
   setPressed('toggle-timer', Number(settings.timer) > 0);
-  $('grid').hidden = !settings.showGrid;
+  $('grid').hidden = settings.gridType === 'off';
+  $('grid').dataset.type = settings.gridType;
+  $('grid-select').value = settings.gridType;
   $('show-skeleton').checked = settings.showSkeleton;
   $('voice').checked = settings.voice;
   $('auto-capture').checked = settings.autoCapture;
@@ -1204,7 +1207,7 @@ function init() {
   bindToggle('voice', 'voice');
   bindToggle('haptics', 'haptics');
   bindToggle('show-skeleton', 'showSkeleton');
-  bindToggle('show-grid', 'showGrid');
+  $('grid-select').addEventListener('change', () => { settings.gridType = $('grid-select').value; save(); syncQuick(); });
   bindToggle('show-level', 'showLevel');
   bindToggle('mirror-save', 'mirrorSave');
   bindToggle('camera-assist', 'cameraAssist', (on) => { if (on) applyContinuousModes(); });

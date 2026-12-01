@@ -43,6 +43,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
     linear-gradient(to right, transparent calc(33.333% - .5px), #ffffff55 calc(33.333% - .5px), #ffffff55 calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #ffffff55 calc(66.666% - .5px), #ffffff55 calc(66.666% + .5px), transparent calc(66.666% + .5px)),
     linear-gradient(to bottom, transparent calc(33.333% - .5px), #ffffff55 calc(33.333% - .5px), #ffffff55 calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #ffffff55 calc(66.666% - .5px), #ffffff55 calc(66.666% + .5px), transparent calc(66.666% + .5px)); }
 .lock-badge { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: #ffcf70; color: #241a00; font-size: 11px; font-weight: 800; letter-spacing: .08em; pointer-events: none; }
+.grid[data-type="golden"] { background:
+    linear-gradient(to right, transparent calc(38.2% - .5px), #ffffff55 calc(38.2% - .5px), #ffffff55 calc(38.2% + .5px), transparent calc(38.2% + .5px), transparent calc(61.8% - .5px), #ffffff55 calc(61.8% - .5px), #ffffff55 calc(61.8% + .5px), transparent calc(61.8% + .5px)),
+    linear-gradient(to bottom, transparent calc(38.2% - .5px), #ffffff55 calc(38.2% - .5px), #ffffff55 calc(38.2% + .5px), transparent calc(38.2% + .5px), transparent calc(61.8% - .5px), #ffffff55 calc(61.8% - .5px), #ffffff55 calc(61.8% + .5px), transparent calc(61.8% + .5px)); }
+.grid[data-type="centre"] { background:
+    linear-gradient(to right, transparent calc(50% - .5px), #ffffff55 calc(50% - .5px), #ffffff55 calc(50% + .5px), transparent calc(50% + .5px)) 0 50% / 100% 56px no-repeat,
+    linear-gradient(to bottom, transparent calc(50% - .5px), #ffffff55 calc(50% - .5px), #ffffff55 calc(50% + .5px), transparent calc(50% + .5px)) 50% 0 / 56px 100% no-repeat; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .flash.on { animation: flash .35s ease-out; }
 .screen-flash { position: fixed; inset: 0; z-index: 50; background: #fffdf6; pointer-events: none; }
