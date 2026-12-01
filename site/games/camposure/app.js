@@ -114,9 +114,15 @@ function toast(message, ms = 2600) {
   const element = $('toast');
   element.textContent = message;
   element.hidden = false;
+  // Show above open sheets too: a popover joins the top layer after (so above) any open dialog.
+  if (element.showPopover) { try { if (element.matches(':popover-open')) element.hidePopover(); element.showPopover(); } catch { /* not supported */ } }
   app.classList.add('toasting'); // The pose badge steps aside while a toast shows.
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { element.hidden = true; app.classList.remove('toasting'); }, ms);
+  toastTimer = setTimeout(() => {
+    element.hidden = true;
+    try { element.hidePopover?.(); } catch { /* not open */ }
+    app.classList.remove('toasting');
+  }, ms);
 }
 function vibrate(pattern) { if (settings.haptics) navigator.vibrate?.(pattern); }
 function speak(text, { force = false } = {}) {
