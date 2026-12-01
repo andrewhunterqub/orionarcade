@@ -426,6 +426,8 @@ namespace Orion.LetsOpenA.UI
         }
 
         PremisesGame _handsGame;
+        /// QA (play.html?...&qa=handson): the panel shows all day, so it can be checked.
+        static readonly bool QaHandsOn = Application.absoluteURL != null && Application.absoluteURL.Contains("qa=handson");
         float HandsPos => 0.5f + 0.5f * Mathf.Sin(_handsT * 2.6f);
 
         /// Press: scores the marker against the green and does one job. Returns the quality, or -1 if nothing to do.
@@ -453,7 +455,7 @@ namespace Orion.LetsOpenA.UI
             _handsGame = g;
             if (_hands == null) BuildHandsOn();
             int n = g.IsOpen ? g.AssistWaiting : 0;
-            bool want = n >= 2 || (Time.unscaledTime < _handsHide && n > 0);
+            bool want = n >= 2 || (Time.unscaledTime < _handsHide && n > 0) || (g.IsOpen && QaHandsOn);
             _hands.style.display = want ? DisplayStyle.Flex : DisplayStyle.None;
             if (!want) return;
             _handsT += Time.unscaledDeltaTime;
