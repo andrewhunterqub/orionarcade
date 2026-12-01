@@ -656,7 +656,9 @@ function detectObjects(now) {
 function maybeSuggestPose(assessment, subject, now) {
   const currentScene = scene();
   if (now < suggestionsPausedUntil || countdownTimer || capturing || lightFinder || document.querySelector('dialog[open]')) { framedSince = 0; return; }
-  if (!settings.autoPose || suggestionsDismissed || activePose || !profiles[currentScene]?.people || !subject?.landmarks || !anchorFor(subject.landmarks)) { framedSince = 0; return; }
+  // Only for one person: group poses are for fun (pick them from the tray), and the director already
+  // handles flattering group shape (closer, staggered heads, tallest in the middle).
+  if (!settings.autoPose || suggestionsDismissed || activePose || !profiles[currentScene]?.people || profiles[currentScene].group || !subject?.landmarks || !anchorFor(subject.landmarks)) { framedSince = 0; return; }
   const framed = !assessment.issues.some((issue) => issue.weight >= 12 || issue.who === 'camera');
   if (!framed) { framedSince = 0; return; }
   if (!framedSince) { framedSince = now; return; }
@@ -776,6 +778,10 @@ function selectPose(id) {
     trayTimer = setTimeout(() => { if (activePose === pose.id) togglePoseTray(false); }, 1600);
   }
   if (!pose) $('pose-badge').hidden = true;
+}
+// The pose badge sits just above the tray while it is open (landscape), so it needs the tray's height.
+if ('ResizeObserver' in window) {
+  new ResizeObserver(([entry]) => app.style.setProperty('--tray-h', `${Math.ceil(entry.target.offsetHeight)}px`)).observe($('pose-tray'));
 }
 function togglePoseTray(open = $('pose-tray').hidden) {
   $('pose-tray').hidden = !open;

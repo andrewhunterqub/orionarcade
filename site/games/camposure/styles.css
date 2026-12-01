@@ -217,6 +217,10 @@ dialog.coach { margin: auto; border-radius: 22px; border: 1px solid var(--line);
   .pose-tray { left: calc(var(--safe-left) + 64px); right: calc(var(--safe-right) + 112px); bottom: 0; border-radius: 16px 16px 0 0; }
   .app.posing .cue { bottom: auto; }
   .pose-badge { top: auto; bottom: 12px; right: calc(var(--safe-right) + 124px); }
+  .app.posing .pose-badge { bottom: calc(var(--tray-h, 150px) + 8px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .pose-steps { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

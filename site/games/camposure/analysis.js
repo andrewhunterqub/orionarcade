@@ -155,13 +155,18 @@ export function framingExtent(landmarks) {
 }
 
 /** Joints sitting right on a frame edge: crops through joints look accidental. */
+const PARENT = { [P.leftAnkle]: P.leftKnee, [P.rightAnkle]: P.rightKnee, [P.leftKnee]: P.leftHip, [P.rightKnee]: P.rightHip };
 export function jointCuts(landmarks, band = 0.035) {
   const joints = { knee: [P.leftKnee, P.rightKnee], ankle: [P.leftAnkle, P.rightAnkle], elbow: [P.leftElbow, P.rightElbow], wrist: [P.leftWrist, P.rightWrist], hip: [P.leftHip, P.rightHip] };
   const cuts = [];
   for (const [joint, indices] of Object.entries(joints)) {
     for (const index of indices) {
       const point = landmarks[index];
-      if (!point || (point.visibility ?? 1) < 0.3) continue;
+      // Only joints the model actually sees (the skeleton hides the rest). A cut ankle or knee also needs
+      // the joint above it in view and higher up; otherwise the leg is a guess beyond the frame.
+      if (!visible(point)) continue;
+      const above = landmarks[PARENT[index]];
+      if (PARENT[index] !== undefined && (!visible(above) || above.y > point.y - 0.04)) continue;
       const edges = { bottom: point.y - 1, left: -point.x, right: point.x - 1 };
       for (const [edge, distance] of Object.entries(edges)) {
         const across = edge === 'bottom' ? point.x : point.y;
