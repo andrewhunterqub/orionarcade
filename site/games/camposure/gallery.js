@@ -1,6 +1,7 @@
 // The photo gallery and viewer: grid, previous/next, save, share, delete, and edited copies.
 import { fileName } from './photos.js';
 import { enhancePixels, reframe } from './enhance.js';
+import { sessionSummary } from './stats.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,7 +37,8 @@ export function createGallery({ store, settings, toast, sceneNames: SCENE_NAMES 
       button.addEventListener('click', () => openPhoto(photo));
       return button;
     }));
-    $('gallery-storage').textContent = settings.keepPhotos ? 'They are also kept in this browser’s storage.' : 'Unsaved photos are lost when you close the page.';
+    $('session-summary').textContent = sessionSummary(photos);
+  $('gallery-storage').textContent = settings.keepPhotos ? 'They are also kept in this browser’s storage.' : 'Unsaved photos are lost when you close the page.';
     if (viewing && !photos.includes(viewing)) showGrid();
     const files = photos.map((photo) => new File([photo.blob], fileName(photo.time), { type: 'image/jpeg' }));
     $('share-all').hidden = photos.length < 2 || !(navigator.canShare?.({ files }));
