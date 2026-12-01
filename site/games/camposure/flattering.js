@@ -8,6 +8,8 @@ export function flatteringChecklist({ subject = null, device = {}, frontCamera =
       state: pose?.shouldersVisible && Number.isFinite(pose.shoulderTurn) && subject.extent !== 'closeup' ? pose.shoulderTurn >= 12 : null },
     { id: 'chin', label: 'Chin level or slightly down and forward',
       state: face ? face.pitch <= 16 && face.pitch >= -18 : null },
+    { id: 'angle', label: 'Face turned slightly (three-quarter view)',
+      state: face ? Math.abs(face.yaw) >= 6 && Math.abs(face.yaw) <= 40 : null },
     { id: 'tilt', label: 'Head straight or only gently tilted',
       state: face ? Math.abs(face.roll) <= 14 : null },
     { id: 'arms', label: 'Space between arms and body',

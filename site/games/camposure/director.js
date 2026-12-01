@@ -263,6 +263,10 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   if (!you && head && head.size > 0.3 && zoom && zoom.max >= 2 && zoom.value < 1.5 && ['portrait'].includes(scene)) {
     add({ id: 'zoomIn', priority: 37, weight: 6, text: 'Step back and zoom to 2× for a more flattering face' });
   }
+  // A slight three-quarter turn of the face is usually more flattering than dead-on (only once nothing else needs fixing).
+  if ((scene === 'portrait' || scene === 'selfie') && subject.face && Math.abs(subject.face.yaw) < 6 && !issues.some((issue) => issue.who === 'subject')) {
+    add({ id: 'threeQuarter', priority: 9, weight: 1, who: 'subject', soft: true, text: you ? 'Try turning your face a touch to one side' : 'Try a slight turn of the face to one side' });
+  }
   if (profile.smile && subject.face?.hasBlendshapes && subject.face.smile < 0.15 && !issues.some((issue) => issue.who === 'subject')) {
     add({ id: 'smile', priority: 10, weight: 2, who: 'subject', soft: true, text: you ? 'Relax your face: think of something fun' : 'Relax: a soft, natural smile' });
   }
@@ -428,6 +432,7 @@ export const WHY = {
   groupCentre: 'A centred group feels balanced; off to one side, the empty space looks like a mistake.',
   phoneShadow: 'Shooting straight down puts the phone and your head between the light and the subject; their shadow is the classic flat-lay mistake.',
   overheadTip: 'With the light to one side, the phone’s shadow falls away from the subject instead of across it.',
+  threeQuarter: 'A face turned slightly (a three-quarter view) shows its shape; dead-on can look flat and wide.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
