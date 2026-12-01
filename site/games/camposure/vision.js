@@ -184,3 +184,55 @@ export function normaliseFaces(result) {
 export function normalisePoses(result) {
   return (result?.landmarks || []).map((landmarks) => ({ landmarks }));
 }
+
+/**
+ * The same trackers in a Web Worker, so tracking never blocks the camera UI.
+ * detect() returns a promise. Resolves to null where the worker could not use the GPU
+ * (the main thread usually can, and is faster than the CPU there).
+ */
+export async function loadVisionWorker({ quality = 'lite', maxPeople = 6, onProgress = () => {}, workerUrl = new URL('./vision-worker.js', import.meta.url) } = {}) {
+  if (typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined') return null;
+  const poseUrl = quality === 'full' ? modelUrls.poseFull : modelUrls.poseLite;
+  const sizes = { face: 3.8e6, pose: quality === 'full' ? 9.4e6 : 5.8e6 }, loaded = { face: 0, pose: 0 };
+  const report = (key) => (bytes, total) => {
+    if (total) sizes[key] = total;
+    loaded[key] = bytes;
+    onProgress(Math.min(1, (loaded.face + loaded.pose) / (sizes.face + sizes.pose)));
+  };
+  const [faceModel, poseModel] = await Promise.all([fetchWithProgress(modelUrls.face, report('face')), fetchWithProgress(poseUrl, report('pose'))]);
+  const worker = new Worker(workerUrl);
+  const ready = await new Promise((resolve) => {
+    const timeout = setTimeout(() => resolve({ type: 'error', message: 'timed out' }), 60000);
+    worker.onmessage = ({ data }) => { clearTimeout(timeout); resolve(data); };
+    worker.onerror = () => { clearTimeout(timeout); resolve({ type: 'error', message: 'worker failed' }); };
+    worker.postMessage({ type: 'init', runtimeBase, maxPeople, delegate: 'GPU', faceModel: faceModel.buffer, poseModel: poseModel.buffer }, [faceModel.buffer, poseModel.buffer]);
+  });
+  if (ready.type !== 'ready' || ready.delegate !== 'GPU') { worker.terminate(); return null; }
+  const pending = new Map();
+  let nextId = 0;
+  worker.onmessage = ({ data }) => {
+    const request = pending.get(data.id);
+    if (!request) return;
+    pending.delete(data.id);
+    if (data.type === 'result') request.resolve(data.result);
+    else request.reject(new Error(data.message));
+  };
+  return {
+    delegate: 'GPU',
+    worker: true,
+    async detect(source, timestamp, which = { faces: true, poses: true }) {
+      const bitmap = await createImageBitmap(source);
+      const id = nextId++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        worker.postMessage({ type: 'detect', id, bitmap, timestamp, faces: which.faces !== false, poses: which.poses !== false }, [bitmap]);
+      });
+    },
+    close() {
+      for (const request of pending.values()) request.reject(new Error('closed'));
+      pending.clear();
+      worker.postMessage({ type: 'close' });
+      setTimeout(() => worker.terminate(), 500);
+    },
+  };
+}

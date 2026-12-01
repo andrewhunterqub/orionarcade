@@ -7,7 +7,7 @@ import { SHOT_LISTS, shotsFor, summariseShot } from './shotlist.js';
 import { nextPrompt } from './prompts.js';
 import { lightScore, createLightFinder } from './lightfinder.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
-import { loadVision, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
+import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject } from './analysis.js';
 import { assess, createDirector, profiles, arrowSymbol, WHY, positionName } from './director.js';
 import { createOverlay } from './overlay.js';
@@ -27,7 +27,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -71,6 +71,7 @@ let trayTimer = 0, lastChime = 0, focusLocked = false;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
+let workerBusy = false;
 let detectCost = 0, tickCount = 0, cachedRaw = { faces: [], poses: [] }, detectErrors = 0;
 const director = createDirector();
 const overlay = createOverlay($('overlay'));
@@ -195,6 +196,7 @@ function stopCamera() {
   $('lock-badge').hidden = true;
   cancelCountdown();
   cachedRaw = { faces: [], poses: [] };
+  tickCount = 0;
   objects = [];
   stream?.getTracks().forEach((item) => item.stop());
   stream = track = null;
@@ -382,17 +384,20 @@ function setupExposure() {
 }
 
 // ---------- Tracking ----------
-async function ensureVision(delegate = 'GPU') {
+async function ensureVision(delegate = 'GPU', { worker = settings.trackingWorker } = {}) {
   if (vision || visionLoading) return visionLoading;
   visionLoading = (async () => {
     try {
       let shown = -1;
-      vision = await loadVision({ quality: settings.quality, delegate, onProgress: (fraction) => {
+      const onProgress = (fraction) => {
         const percent = Math.floor(fraction * 100);
         if (percent === shown || percent >= 100) return;
         shown = percent;
         toast(`Loading face and body tracking… ${percent}%`, 20000);
-      } });
+      };
+      // Prefer a worker (smoother UI); it declines where it can't use the GPU, and the main thread takes over.
+      if (worker && delegate === 'GPU') vision = await loadVisionWorker({ quality: settings.quality, onProgress }).catch(() => null);
+      vision ??= await loadVision({ quality: settings.quality, delegate, onProgress });
       visionFailed = false;
       detectErrors = 0;
       toast(delegate === 'CPU' ? 'Tracking ready (compatibility mode)' : 'Face and body tracking ready', 1600);
@@ -422,9 +427,24 @@ function tick() {
   if (!running) return;
   const now = performance.now();
   try {
-    if (now - lastRun >= interval && video.readyState >= 2) {
+    if (vision?.worker) {
+      // Worker: send the next frame when the previous result is back; analyse when it arrives.
+      if (!workerBusy && now - lastRun >= 66 && video.readyState >= 2) {
+        lastRun = now;
+        workerBusy = true;
+        const which = detectCost > 60 ? { faces: tickCount % 2 === 0, poses: tickCount % 2 === 1 } : { faces: true, poses: true };
+        const active = vision, generation = cameraGeneration;
+        active.detect(video, now, which).then((result) => {
+          detectErrors = 0;
+          detectCost = detectCost ? detectCost * 0.8 + (performance.now() - now) * 0.2 : performance.now() - now;
+          if (vision !== active || generation !== cameraGeneration || !running) return;
+          storeRaw(result);
+          analyse(performance.now(), cachedRaw);
+        }).catch((error) => trackingError(error, active)).finally(() => { workerBusy = false; });
+      }
+    } else if (now - lastRun >= interval && video.readyState >= 2) {
       lastRun = now;
-      analyse(now);
+      analyse(now, detectNow(now));
       interval = Math.max(66, Math.min(250, (performance.now() - now) * 1.6));
     }
     drawLevel();
@@ -454,35 +474,40 @@ function measureLight(now, subject) {
   }
 }
 
-function analyse(now) {
-  // On slower devices run the face and pose models on alternate frames, reusing the other's latest result.
-  let raw = { faces: [], poses: [] };
-  if (vision) {
-    const alternate = detectCost > 45;
-    const which = alternate ? { faces: tickCount % 2 === 0, poses: tickCount % 2 === 1 } : { faces: true, poses: true };
-    const started = performance.now();
-    let result;
-    try {
-      result = vision.detect(video, now, which);
-      detectErrors = 0;
-    } catch (error) {
-      // Some GPUs fail at run time rather than at load: retry once on the CPU, then carry on without tracking.
-      if (++detectErrors >= 3) {
-        const failed = vision;
-        vision = null;
-        try { failed.close(); } catch { /* ignore */ }
-        if (failed.delegate !== 'CPU') ensureVision('CPU');
-        else { visionFailed = true; toast('Tracking stopped working on this device. Light and level guidance still work.', 4000); }
-      }
-      result = { faces: [], poses: [] };
-    }
-    const cost = performance.now() - started;
-    detectCost = detectCost ? detectCost * 0.8 + (alternate ? cost * 2 : cost) * 0.2 : cost;
-    if (result.faces) cachedRaw.faces = result.faces;
-    if (result.poses) cachedRaw.poses = result.poses;
-    raw = cachedRaw;
-    tickCount++;
+function storeRaw(result) {
+  if (result.faces) cachedRaw.faces = result.faces;
+  if (result.poses) cachedRaw.poses = result.poses;
+  tickCount++;
+}
+// Some GPUs fail at run time rather than at load: after repeated errors fall back (worker → main thread → CPU),
+// then carry on without tracking.
+function trackingError(error, failed) {
+  console.warn(error);
+  if (vision !== failed || ++detectErrors < 3) return;
+  vision = null;
+  try { failed.close(); } catch { /* ignore */ }
+  if (failed.worker) ensureVision('GPU', { worker: false });
+  else if (failed.delegate !== 'CPU') ensureVision('CPU', { worker: false });
+  else { visionFailed = true; toast('Tracking stopped working on this device. Light and level guidance still work.', 4000); }
+}
+// Main-thread tracking. On slower devices run the face and pose models on alternate frames.
+function detectNow(now) {
+  if (!vision) return { faces: [], poses: [] };
+  const alternate = detectCost > 45;
+  const which = alternate ? { faces: tickCount % 2 === 0, poses: tickCount % 2 === 1 } : { faces: true, poses: true };
+  const started = performance.now();
+  try {
+    storeRaw(vision.detect(video, now, which));
+    detectErrors = 0;
+  } catch (error) {
+    trackingError(error, vision);
   }
+  const cost = performance.now() - started;
+  detectCost = detectCost ? detectCost * 0.8 + (alternate ? cost * 2 : cost) * 0.2 : cost;
+  return cachedRaw;
+}
+
+function analyse(now, raw = { faces: [], poses: [] }) {
   const faces = (raw.faces || []).map((face) => ({ ...face, landmarks: mapLandmarks(face.landmarks) }));
   const poses = (raw.poses || []).map((pose) => ({ ...pose, landmarks: mapLandmarks(pose.landmarks) }));
   let people = vision ? buildPeople({ faces, poses }, frameAspect) : [];
@@ -647,6 +672,8 @@ function togglePoseTray(open = $('pose-tray').hidden) {
 }
 
 function updateAutoScene(people, now) {
+  // Don't decide anything until tracking has actually produced results (slow devices take a few seconds).
+  if (!vision || tickCount < 3) return;
   const front = isFront();
   // Count people of a similar size to the main subject, so distant bystanders don't make it a group.
   const main = mainSubject(people.filter((person) => person.head));
@@ -1280,6 +1307,7 @@ function init() {
   bindToggle('night-mode', 'nightMode');
   bindToggle('zebra', 'zebra');
   bindToggle('timer-series', 'timerSeries');
+  bindToggle('tracking-worker', 'trackingWorker');
   bindToggle('auto-straighten', 'autoStraighten');
   bindToggle('self-directed', 'selfDirected', (on) => {
     director.reset();
