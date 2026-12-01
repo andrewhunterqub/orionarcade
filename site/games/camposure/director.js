@@ -301,7 +301,7 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   if (profile.smile && subject.face?.hasBlendshapes && subject.face.smile < 0.15 && !issues.some((issue) => issue.who === 'subject')) {
     add({ id: 'smile', priority: 10, weight: 2, who: 'subject', soft: true, text: you ? 'Relax your face: think of something fun' : 'Relax: a soft, natural smile' });
   }
-  return finish(issues, light, scene, subject);
+  return finish(issues, light, scene, subject, { you, frontCamera });
 }
 
 /** Framing for pets and dishes from object detection boxes ({ kind: 'pet' | 'food', box } in frame space). */
@@ -337,14 +337,20 @@ export function objectIssues(scene, objects, add, device = {}) {
   }
 }
 
-function finish(issues, light, scene, subject) {
+function finish(issues, light, scene, subject, { you = false, frontCamera = false } = {}) {
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'light', ...issue });
   const frame = light.frame, face = light.face;
   if (face && subject?.head) {
     if (face.face < 55 && face.background > face.face + 45) add({ id: 'backlit', priority: 65, weight: 15, text: 'Backlit: turn them towards the light, or tap the face to expose for it' });
     else if (face.face < 50) add({ id: 'faceDark', priority: 60, weight: 12, text: 'The face is in shadow: find more light on the face' });
     else if (face.clipped > 0.12) add({ id: 'faceBright', priority: 58, weight: 10, text: 'The face is too bright: move into softer light or shade' });
-    else if (Math.abs(face.balance) > 0.45) add({ id: 'sideLight', priority: 34, weight: 6, text: 'Harsh side light: turn the face towards the light' });
+    else if (Math.abs(face.balance) > 0.45) {
+      // The brighter side of the face is where the light is. As the camera sees it, frame right is the
+      // subject's own left (front or rear camera alike, before any mirroring).
+      const towards = face.balance > 0 ? 'right' : 'left';
+      const theirs = towards === 'right' ? 'left' : 'right';
+      add({ id: 'sideLight', priority: 34, weight: 6, towards, text: you ? `Harsh side light: turn your face a little to your ${theirs}, towards the light` : `Harsh side light: ask them to turn a little to their ${theirs}, towards the light` });
+    }
   } else if (frame && scene !== 'concert') {
     if (frame.mean < 55) add({ id: 'dark', priority: 60, weight: 12, text: 'Too dark: move towards the light and hold steady' });
     else if (frame.bright > 0.18) add({ id: 'bright', priority: 55, weight: 10, text: 'Bright areas are blowing out: change your angle' });

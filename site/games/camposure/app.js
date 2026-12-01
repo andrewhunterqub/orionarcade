@@ -909,6 +909,8 @@ function headCueFor(view, subject) {
   if (id === 'roll') return { ...base, kind: 'roll', roll: face.roll };
   if (id === 'faceAway') return { ...base, kind: 'turn', yaw: face.yaw };
   if (id === 'threeQuarter') return { ...base, kind: 'turn', yaw: 0 };
+  // Turn towards the light: the arrow points to the brighter side (a negative yaw turns towards frame right).
+  if (id === 'sideLight') return { ...base, kind: 'turn', yaw: view.current.towards === 'right' ? -1 : 1 };
   return null;
 }
 
