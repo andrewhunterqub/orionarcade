@@ -44,7 +44,7 @@ let autoScene = 'portrait', autoCandidate = { scene: null, since: 0 };
 let readySince = 0, lastCapture = 0, countdownTimer = null, handSince = 0, lastSpoken = { id: null, at: 0 }, lastPraise = 0, lastReady = false;
 let classifier = null, classifierLoading = false, clipCandidate = { scene: null, count: 0 }, clipScene = null, clipBusy = false, lastClip = 0;
 let lastAssist = 0, exposureBias = 0, lastPoi = null, manualExposure = false, torchOn = false;
-let trayTimer = 0, lastChime = 0;
+let trayTimer = 0, lastChime = 0, focusLocked = false;
 let activePose = null, poseMatch = null, poseMatchedAt = 0, capturing = false;
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
@@ -168,6 +168,8 @@ async function selectMode(id) {
 // ---------- Camera ----------
 function stopCamera() {
   cameraGeneration++;
+  focusLocked = false;
+  $('lock-badge').hidden = true;
   cancelCountdown();
   cachedRaw = { faces: [], poses: [] };
   objects = [];
@@ -695,7 +697,7 @@ function drawLevel() {
 
 // ---------- Camera assist ----------
 async function cameraAssist(assessment, subject, now) {
-  if (!settings.cameraAssist || !track || now - lastAssist < 1500) return;
+  if (!settings.cameraAssist || focusLocked || !track || now - lastAssist < 1500) return;
   lastAssist = now;
   const face = subject?.face?.box;
   if (face && capabilities.pointsOfInterest) {
@@ -1223,8 +1225,15 @@ function init() {
   // Tap to focus, pinch to zoom.
   const pointers = new Map();
   let pinchStart = null;
+  let pressTimer = 0, pressStart = null, longPressed = false;
   frameEl.addEventListener('pointerdown', (event) => {
     pointers.set(event.pointerId, event);
+    clearTimeout(pressTimer);
+    longPressed = false;
+    if (pointers.size === 1) {
+      pressStart = { x: event.clientX, y: event.clientY };
+      pressTimer = setTimeout(() => { longPressed = true; lockFocus(event); }, 600);
+    } else pressStart = null;
     if (pointers.size === 2 && zoomRange()) {
       const [a, b] = [...pointers.values()];
       pinchStart = { distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), zoom: track.getSettings().zoom || 1 };
@@ -1233,6 +1242,7 @@ function init() {
   frameEl.addEventListener('pointermove', (event) => {
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId, event);
+    if (pressStart && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > 12) { clearTimeout(pressTimer); pressStart = null; }
     if (pinchStart && pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -1243,7 +1253,11 @@ function init() {
     const wasPinch = Boolean(pinchStart);
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinchStart = null;
-    if (!wasPinch && event.type === 'pointerup' && pointers.size === 0) tapFocus(event);
+    clearTimeout(pressTimer);
+    if (!wasPinch && !longPressed && pressStart && event.type === 'pointerup' && pointers.size === 0) {
+      if (focusLocked) unlockFocus(); else tapFocus(event);
+    }
+    pressStart = null;
   };
   frameEl.addEventListener('pointerup', release);
   frameEl.addEventListener('pointercancel', release);
@@ -1270,6 +1284,28 @@ function init() {
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
   layout();
+}
+
+// Long press: meter and focus on a point, then hold focus and exposure there.
+async function lockFocus(event) {
+  if (!track) return;
+  vibrate(20);
+  await tapFocus(event);
+  await wait(700);
+  const locked = [];
+  for (const name of ['focusMode', 'exposureMode', 'whiteBalanceMode']) {
+    if (capabilities[name]?.includes?.('manual') && await applyConstraint({ [name]: 'manual' })) locked.push(name);
+  }
+  if (!locked.length) { toast('This camera can’t lock focus and exposure from the browser.'); return; }
+  focusLocked = true;
+  $('lock-badge').hidden = false;
+  toast(`${locked.includes('exposureMode') ? 'Exposure and focus' : 'Focus'} locked. Tap the picture to unlock.`, 2200);
+}
+async function unlockFocus() {
+  focusLocked = false;
+  $('lock-badge').hidden = true;
+  await applyContinuousModes();
+  toast('Focus and exposure unlocked', 1200);
 }
 
 async function tapFocus(event) {
