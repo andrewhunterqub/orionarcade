@@ -85,7 +85,8 @@
 .open-btn {
     position: absolute;
     right: 18px; bottom: 18px;
-    width: 230px; height: 64px;
+    min-width: 230px; height: 64px;
+    padding-left: 22px; padding-right: 22px;   /* sized to its words: "OPEN THE DOORS", "BAKE AND OPEN" ... */
     font-size: 22px;
     border-radius: 14px;
 }
@@ -182,7 +183,7 @@
 .ar-tall .mentor { left: 10px; right: 10px; width: auto; bottom: 180px; }
 .ar-tall .actions { flex-wrap: wrap; bottom: 96px; padding: 0 8px; }
 .ar-tall .action { min-width: 100px; margin: 3px; }
-.ar-tall .open-btn { width: 200px; }
+.ar-tall .open-btn { min-width: 200px; font-size: 20px; }
 .ar-tall .modal { width: 96%; max-width: 560px; }
 .ar-tall .modal-wide { width: 96%; }
 /* Very wide screens (21:9, a phone on its side): keep Maggie near the middle rather than off to the left. */
