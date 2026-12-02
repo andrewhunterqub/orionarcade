@@ -41,7 +41,7 @@ export function assess(input) {
  * input: { scene, people, frontCamera, mirrored, light: {frame, face}, device: {roll, pitch, steady, known} }
  * Each issue: { id, priority (higher first), weight (score penalty), who, text, arrow?, blocking? }
  */
-function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1, overhead = null, autoStraighten = false }) {
+function assessFrame({ scene, people = [], frontCamera = false, mirrored = frontCamera, light = {}, device = {}, motion = 0, zoom = null, objects = null, horizon = null, selfDirected = false, aspect = 1, overhead = null, autoStraighten = false, background = null, blur = false }) {
   const profile = profiles[scene] || profiles.portrait;
   const issues = [];
   const add = (issue) => issues.push({ weight: 10, priority: 50, who: 'camera', ...issue });
@@ -298,6 +298,13 @@ function assessFrame({ scene, people = [], frontCamera = false, mirrored = front
   if (!you && head && head.size > 0.3 && zoom && zoom.max >= 2 && zoom.value < 1.5 && ['portrait'].includes(scene)) {
     add({ id: 'zoomIn', priority: 37, weight: 6, text: 'Step back and zoom to 2× for a more flattering face' });
   }
+  // Background: a line growing out of the head, and clutter that competes with the subject (one person only).
+  if (background && head && !profile.group) {
+    if (background.merger) {
+      add({ id: 'merger', priority: 36, weight: 6, text: you ? 'Something lines up behind your head: shift a little to one side' : 'A pole or line is right behind their head: step a little to one side' });
+    }
+    if (background.clutter > 0.33 && !blur) add({ id: 'busyBackground', priority: 22, weight: 4, soft: true, text: 'Busy background: try a plainer spot, or turn on Blur' });
+  }
   // A slight three-quarter turn of the face is usually more flattering than dead-on (only once nothing else needs fixing).
   if ((scene === 'portrait' || scene === 'selfie') && subject.face && Math.abs(subject.face.yaw) < 6 && !issues.some((issue) => issue.who === 'subject')) {
     add({ id: 'threeQuarter', priority: 9, weight: 1, who: 'subject', soft: true, text: you ? 'Try turning your face a touch to one side' : 'Try a slight turn of the face to one side' });
@@ -506,5 +513,7 @@ export const WHY = {
   goPortrait: 'A standing person is tall: an upright frame lets them fill it.',
   couple: 'With two people, heads close together reads as connection; a gap reads as two strangers.',
   zoomIn: 'Close-up at 1× stretches faces (big nose, small ears); stepping back and zooming flattens features naturally.',
+  merger: 'A pole, tree or door frame lined up behind someone looks like it grows out of their head; a small step sideways moves it.',
+  busyBackground: 'Detail behind the subject competes for attention; a plain backdrop or a blurred one makes them stand out.',
   pose: 'Matching the outline gets the limbs into a pose that is known to work.',
 };

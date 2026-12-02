@@ -11,6 +11,7 @@ import { phoneGuidance } from './guidance.js';
 import { findEdgeShadow } from './shadow.js';
 import { flatteringChecklist } from './flattering.js';
 import { reviewShot } from './review.js';
+import { toLuma, backgroundClutter, headMerger } from './background.js';
 import { createStack, blockMeans, blockDifference, nightGain } from './stack.js';
 import { loadVision, loadVisionWorker, loadObjects, loadSegmenter, PET_LABELS, FOOD_LABELS } from './vision.js';
 import { buildPeople, toFrame, cropRect, faceLight, mainSubject, P } from './analysis.js';
@@ -100,6 +101,10 @@ const store = createPhotoStore();
 const lightCanvas = document.createElement('canvas');
 lightCanvas.width = 64; lightCanvas.height = 64;
 const lightContext = lightCanvas.getContext('2d', { willReadFrequently: true });
+// Background checks: a 128-px grey copy of the frame, twice a second, for one-person scenes.
+const backdropCanvas = document.createElement('canvas');
+const backdropContext = backdropCanvas.getContext('2d', { willReadFrequently: true });
+let backdrop = { clutter: null, mergerSeen: 0, at: 0 };
 let lightData = null, lastLight = 0, frameLight = null, horizon = null, horizonSeen = 0, shadow = null, shadowSeen = 0;
 
 // Laptop and desktop webcams report no facing mode but face the user.
@@ -503,6 +508,23 @@ function tick() {
   scheduleLoop();
 }
 
+function measureBackground(now, people, subject, currentScene) {
+  const profile = profiles[currentScene];
+  if (!profile?.people || profile.group || !subject?.head || !video.videoWidth) { backdrop = { clutter: null, mergerSeen: 0, at: now }; return; }
+  if (now - backdrop.at < 500) return;
+  backdrop.at = now;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const w = 128, h = Math.max(32, Math.round(128 / frameAspect));
+  if (backdropCanvas.width !== w) backdropCanvas.width = w;
+  if (backdropCanvas.height !== h) backdropCanvas.height = h;
+  backdropContext.drawImage(video, crop.x * vw, crop.y * vh, crop.w * vw, crop.h * vh, 0, 0, w, h);
+  const gray = toLuma(backdropContext.getImageData(0, 0, w, h).data);
+  // The picture is unmirrored here, like the landmarks.
+  const clutter = backgroundClutter(gray, w, h, people);
+  backdrop.clutter = clutter === null ? null : backdrop.clutter === null ? clutter : backdrop.clutter * 0.7 + clutter * 0.3;
+  backdrop.mergerSeen = headMerger(gray, w, h, subject.head) ? backdrop.mergerSeen + 1 : 0;
+}
+
 function measureLight(now, subject) {
   if (now - lastLight < 250 && lightData) return;
   lastLight = now;
@@ -579,10 +601,12 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   if (wantsObjects(people)) detectObjects(now); else objects = [];
   if (settings.mode === 'auto') updateAutoScene(people, now);
   const currentScene = scene();
+  measureBackground(now, people, subject, currentScene);
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, autoStraighten: settings.autoStraighten, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null });
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, autoStraighten: settings.autoStraighten, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null,
+    background: { clutter: backdrop.clutter, merger: backdrop.mergerSeen >= 3 }, blur: settings.portraitBlur });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
     if (visionFailed) assessment.score = Math.min(assessment.score, 70);
