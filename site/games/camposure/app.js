@@ -1003,7 +1003,7 @@ function render(view, people, assessment, currentScene, now) {
     who = 'finder';
     text = finderView.text;
     $('cue-progress').style.setProperty('--progress', `${Math.round(finderView.progress * 100)}%`);
-  } else if (readyNow && nextIdea?.scene === currentScene && now < nextIdea.until) {
+  } else if (readyNow && nextIdea?.scene === currentScene && nextIdea.you === youAreSubject() && nextIdea.front === isFront() && now < nextIdea.until) {
     // Just took a good one: suggest a different shot, with a part for each person.
     who = 'next';
     text = `${nextIdea.label}: ${nextIdea.camera}`;
@@ -1041,7 +1041,7 @@ function render(view, people, assessment, currentScene, now) {
     speak(`Next idea: ${nextIdea.label}. ${nextIdea.camera}.${nextIdea.subject ? ` ${nextIdea.subject}.` : ''}`);
   }
   // Voice: say a new direction once it has settled, and celebrate when ready.
-  if (view.current && who !== 'optional' && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
+  if (view.current && who !== 'optional' && who !== 'next' && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
     lastSpoken = { id: view.current.id, at: now };
     speak(view.current.text);
     vibrate(12);
@@ -1083,7 +1083,8 @@ function renderSecondCue(who, view, profile, now) {
   let issue = null, label = '', text = '';
   if (who === 'next' && nextIdea?.subject) {
     issue = { id: `next-${nextIdea.id}`, who: 'subject' };
-    label = youAreSubject() ? 'And' : profile?.people ? 'Them' : 'Then';
+    // Pets: the photographer does it too (a treat by the lens); food and scenery ideas need a helper.
+    label = youAreSubject() ? 'And' : profile?.people ? 'Them' : scene() === 'pet' ? 'Also' : 'Helper';
     text = nextIdea.subject;
   } else if (['camera', 'light', 'subject', 'optional'].includes(who) && !youAreSubject() && profile?.people && view.current) {
     issue = secondDirection(view, secondCue, now);
@@ -1427,7 +1428,7 @@ async function capture(reason = 'manual') {
       checklist: withPeople ? flatteringChecklist({ subject: captured, device: sensors.state, frontCamera: isFront() }) : [],
       shake: best.shake, blinked, people: withPeople, light: withPeople ? captured?.face : true, you: youAreSubject(), done, count: store.photos.length,
     });
-    nextIdea = review.next && !blinked && best.shake <= 0.8 ? { ...review.next, scene: sceneAtCapture, until: performance.now() + 15000 } : null;
+    nextIdea = review.next && !blinked && best.shake <= 0.8 ? { ...review.next, scene: sceneAtCapture, you: youAreSubject(), front: isFront(), until: performance.now() + 15000 } : null;
     await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: stored, review });
     // A suggested pose that was matched for this shot: suggest a different one next time.
     if (suggestedPose && matchedPose) {

@@ -423,10 +423,18 @@ export function createDirector({ showAfter = 0.55, hideBelow = 0.25, minShowMs =
  * photographer (camera or light), the subject's top direction, and the other way round. Small refinements
  * (weight < 5) are left out. `shown` ({ id, at }) is kept for 1.5 s while it still applies, so the line is steady.
  */
+// Pairs that fix the same thing from both ends: shown together, both people over-correct.
+// (A camera below the face makes the chin read as raised; turning to the light and turning to the camera disagree.)
+const CONFLICTS = [
+  ['lowAngle', 'chinUp'], ['lowAngle', 'chinDown'], ['highAngle', 'chinUp'], ['highAngle', 'chinDown'], ['pitchDown', 'chinDown'],
+  ['sideLight', 'faceAway'], ['sideLight', 'threeQuarter'], ['backlit', 'faceAway'], ['backlit', 'threeQuarter'], ['level', 'roll'],
+];
+const conflicts = (a, b) => CONFLICTS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
 export function secondDirection(view, shown = { id: null, at: 0 }, now = 0) {
   if (!view?.current) return null;
   const wantSubject = view.current.who !== 'subject';
-  const fits = (issue) => issue && (issue.who === 'subject') === wantSubject && issue.weight >= 5;
+  const fits = (issue) => issue && (issue.who === 'subject') === wantSubject && issue.weight >= 5 && !conflicts(issue.id, view.current.id);
   const held = shown.id && view.others.find((issue) => issue.id === shown.id);
   if (fits(held) && now - shown.at < 1500) return held;
   return view.others.find(fits) || null;

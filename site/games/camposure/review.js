@@ -3,19 +3,26 @@
 import { SHOT_LISTS } from './shotlist.js';
 
 // For each shot-list item: what the photographer does (camera) and what the subject does.
-// Self-directed (selfie, tripod) wording is in `you`.
+// When one person is both (front camera, tripod), `you` replaces them where the wording differs.
 export const NEXT_SHOTS = {
   portrait: {
-    headshot: { camera: 'Step in or zoom until head and shoulders fill the frame', subject: 'Chin forward and a little down; relax the shoulders' },
-    waist: { camera: 'Frame from the waist up, eyes on the upper third', subject: 'Turn the body a little; one hand on the hip or in a pocket' },
-    full: { camera: 'Step back, hold the phone upright at waist height and include the feet', subject: 'Weight on the back leg, front knee soft' },
-    laugh: { camera: 'Hold the shutter for a burst as the laugh starts', subject: 'Fake the biggest laugh you can… then a real one' },
-    away: { camera: 'Keep shooting while they look away', subject: 'Look off to the side at something, then slowly back' },
+    headshot: { camera: 'Step in or zoom until head and shoulders fill the frame', subject: 'Chin forward and a little down; relax the shoulders',
+      you: { camera: 'Bring the camera closer: head and shoulders filling the frame', subject: 'Chin forward and a little down; relax your shoulders' } },
+    waist: { camera: 'Frame from the waist up, eyes on the upper third', subject: 'Turn the body a little; one hand on the hip or in a pocket',
+      you: { camera: 'Move the camera back to frame you from the waist up', subject: 'Turn your body a little; one hand on the hip or in a pocket' } },
+    full: { camera: 'Step back, hold the phone upright at waist height and include the feet', subject: 'Weight on the back leg, front knee soft',
+      you: { camera: 'Put the phone upright at waist height, far enough back to include your feet', subject: 'Weight on your back leg, front knee soft' } },
+    laugh: { camera: 'Hold the shutter for a burst as the laugh starts', subject: 'Fake the biggest laugh you can… then a real one',
+      you: { camera: 'Set the timer with a burst', subject: 'Fake the biggest laugh you can… then a real one' } },
+    away: { camera: 'Keep shooting while they look away', subject: 'Look off to the side at something, then slowly back',
+      you: { camera: 'Set the timer', subject: 'Look off to the side at something, then slowly back to the lens' } },
   },
   outfit: {
-    front: { camera: 'Step back, phone upright at waist height, feet in frame', subject: 'Face the camera, weight on one leg' },
+    front: { camera: 'Step back, phone upright at waist height, feet in frame', subject: 'Face the camera, weight on one leg',
+      you: { camera: 'Phone upright at waist height, far enough back to show your feet', subject: 'Face the camera, weight on one leg' } },
     angle: { camera: 'Keep the head-to-toe framing', subject: 'Turn the body about 30° to one side, face back to the camera' },
-    detail: { camera: 'Step in to frame from the waist up', subject: 'Adjust a sleeve or jacket, like no one is watching' },
+    detail: { camera: 'Step in to frame from the waist up', subject: 'Adjust a sleeve or jacket, like no one is watching',
+      you: { camera: 'Move the camera in to frame you from the waist up', subject: 'Adjust a sleeve or jacket, like no one is watching' } },
     pose: { camera: 'Open Poses and pick an outline', subject: 'Match the outline, limb by limb' },
   },
   selfie: {
@@ -48,9 +55,12 @@ NEXT_SHOTS.groupSelfie = NEXT_SHOTS.group;
 // Once the shot list is done: variations that make a set more interesting.
 const VARIATIONS = {
   people: [
-    { label: 'Landscape, off-centre', camera: 'Turn the phone sideways and put them on a third line', subject: 'Look into the open side of the frame' },
-    { label: 'Softer light', camera: 'Find open shade, or put a window beside them', subject: 'Turn your face towards the brightest light' },
-    { label: 'From a little higher', camera: 'Raise the phone just above their eye level', subject: 'Look up at the lens, chin slightly forward' },
+    { label: 'Landscape, off-centre', camera: 'Turn the phone sideways and put them on a third line', subject: 'Look into the open side of the frame',
+      you: { camera: 'Turn the phone sideways and place yourself on a third line', subject: 'Look into the open side of the frame' } },
+    { label: 'Softer light', camera: 'Find open shade, or put a window beside them', subject: 'Turn your face towards the brightest light',
+      you: { camera: 'Find open shade, or stand beside a window', subject: 'Turn your face towards the brightest light' } },
+    { label: 'From a little higher', camera: 'Raise the phone just above their eye level', subject: 'Look up at the lens, chin slightly forward',
+      you: { camera: 'Raise the phone just above your eye level', subject: 'Look up at the lens, chin slightly forward' } },
     { label: 'Candid moment', camera: 'Keep shooting between poses', subject: 'Walk, laugh or fix your hair: ignore the camera' },
   ],
   pet: [{ label: 'Action', camera: 'Shoot a burst at a fast shutter', subject: 'Throw a toy past the camera' }],
@@ -98,12 +108,18 @@ export function reviewShot({ scene, issues = [], checklist = [], score = null, s
 export function nextShot(scene, done = new Set(), count = 0, you = false) {
   const list = SHOT_LISTS[scene] || [];
   const ideas = NEXT_SHOTS[scene] || {};
+  // One person doing both: use the self-directed wording where there is one.
+  const words = (idea) => {
+    const { you: own, ...rest } = idea;
+    return you && own ? { ...rest, ...own } : rest;
+  };
   const item = list.find((shot) => !done.has(shot.id) && ideas[shot.id]);
-  if (item) return { id: item.id, label: item.label, ...ideas[item.id] };
+  if (item) return { id: item.id, label: item.label, ...words(ideas[item.id]) };
   const kind = ['pet', 'food', 'scenery'].includes(scene) ? scene : scene === 'concert' ? null : 'people';
   const options = (kind && VARIATIONS[kind]) || [];
   if (!options.length) return null;
-  const pick = options[count % options.length];
-  // A selfie has no one else to place: skip ideas that only make sense with a photographer.
-  return you && pick.label === 'Candid moment' ? options[(count + 1) % options.length] : { id: `variation-${pick.label}`, ...pick };
+  let pick = options[count % options.length];
+  // One person doing both: skip ideas that need a separate photographer.
+  if (you && pick.label === 'Candid moment') pick = options[(count + 1) % options.length];
+  return { id: `variation-${pick.label}`, ...words(pick) };
 }
