@@ -52,6 +52,18 @@
       ]
     },
     {
+      "name": "Back-camera selfie",
+      "short_name": "Back selfie",
+      "url": "./?mode=backselfie",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ],
+      "description": "Selfie with the better back camera, talked through by voice"
+    },
+    {
       "name": "Group photo",
       "short_name": "Group",
       "url": "./?mode=group",

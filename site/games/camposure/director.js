@@ -25,7 +25,23 @@ const TRIPOD = [
   [/^Tilt the phone down a little/, 'Tilt the camera down a little'],
   [/^Tilt the phone up a little/, 'Tilt the camera up a little'],
 ];
+// A selfie with the back camera, phone in hand: the person can't see the screen, so directions are
+// spoken against their own body. The back camera held facing you sits where a front camera would, so
+// the selfie logic applies as if mirrored (your left is the mirror-image left).
+const REAR_SELFIE = [
+  [/^Move the phone (left|right)/, 'Move the phone to your $1'],
+  [/^Look at the lens, not the screen/, 'Look at the camera lens on the back of the phone'],
+];
 export function assess(input) {
+  if (input.rearSelfie && !input.frontCamera) {
+    const result = assessFrame({ ...input, frontCamera: true, mirrored: true, selfDirected: false });
+    // The back camera is not the wide front one: no edge-stretch warning.
+    result.issues = result.issues.filter((issue) => issue.id !== 'edgeStretch');
+    for (const issue of result.issues) {
+      for (const [pattern, replacement] of REAR_SELFIE) if (pattern.test(issue.text)) { issue.text = issue.text.replace(pattern, replacement); break; }
+    }
+    return result;
+  }
   const result = assessFrame(input);
   if (input.selfDirected && !input.frontCamera) {
     for (const issue of result.issues) {

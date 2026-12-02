@@ -25,7 +25,7 @@ import { posesFor, matchPose, poseSkeleton, anchorFor, poseIcon, POSES, suggestP
 import { resources, sceneResources } from './resources.js';
 import { loadSceneClassifier, chooseScene, stabilizeScene, frameBounds } from './scene-detection.js';
 
-export const VERSION = '2.3.0';
+export const VERSION = '2.4.0';
 // Recent warnings, for the diagnostics panel.
 const recentErrors = [];
 const warn = console.warn.bind(console);
@@ -37,7 +37,7 @@ const app = $('app'), video = $('preview'), stage = $('stage'), frameEl = $('fra
 const defaults = {
   mode: 'auto', facing: 'environment', aspect: 'full', timer: 0, autoCapture: false, handTrigger: true, blinkGuard: true,
   voice: false, haptics: true, showSkeleton: true, showLevel: true, mirrorSave: false, keepPhotos: false,
-  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, fullRes: false, motionArrows: true, autoPose: true,
+  cameraAssist: true, quality: 'lite', smartScenes: false, burst: true, portraitBlur: false, fullscreenStart: true, screenFlash: true, smileShutter: false, sounds: true, selfDirected: false, rearSelfie: false, gridType: 'thirds', nightMode: true, zebra: false, autoStraighten: true, timerSeries: true, trackingWorker: true, fullRes: false, motionArrows: true, autoPose: true,
 };
 const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('camposure.settings') || '{}')); } catch { /* storage unavailable */ }
@@ -50,9 +50,12 @@ if ('showGrid' in settings) {
 // Links and app shortcuts can pick a mode: ?mode=selfie
 {
   const requested = new URLSearchParams(location.search).get('mode');
-  if (['auto', 'portrait', 'outfit', 'group', 'selfie', 'food', 'scenery', 'pet', 'concert'].includes(requested)) {
+  if (requested === 'backselfie') {
+    // Selfie with the better back camera, talked through by voice.
+    Object.assign(settings, { mode: 'selfie', facing: 'environment', rearSelfie: true, selfDirected: false, voice: true });
+  } else if (['auto', 'portrait', 'outfit', 'group', 'selfie', 'food', 'scenery', 'pet', 'concert'].includes(requested)) {
     settings.mode = requested;
-    if (requested === 'selfie') settings.facing = 'user';
+    if (requested === 'selfie') { settings.facing = 'user'; settings.rearSelfie = false; }
     else if (['outfit', 'food', 'scenery', 'pet', 'concert'].includes(requested)) settings.facing = 'environment';
   }
 }
@@ -86,7 +89,7 @@ let lastLevelRoll = null;
 let trayTimer = 0, lastChime = 0, focusLocked = false, handsDown = true;
 let activePose = null, poseMatches = [], poseMatchedAt = 0, capturing = false;
 // The next shot to try (after a capture), and the second direction shown under the main cue.
-let nextIdea = null, secondCue = { id: null, at: 0 };
+let nextIdea = null, secondCue = { id: null, at: 0 }, lastReview = null, presence = { seen: false, since: 0, said: 0 };
 let segmenter = null, segmenterLoading = null;
 let objectModel = null, objectLoading = null, objects = [], lastObjectRun = 0;
 let workerBusy = false, lastPeopleAt = 0, analysedFrames = 0;
@@ -111,10 +114,13 @@ let lightData = null, lastLight = 0, frameLight = null, horizon = null, horizonS
 const coarse = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent);
 let currentFacing = settings.facing;
 const isFront = () => currentFacing === 'user';
+// A selfie with the back camera, phone in hand, screen facing away: directions are spoken.
+const rearSelfie = () => settings.rearSelfie && !settings.selfDirected && !isFront();
 
 function scene() {
   let mode = settings.mode === 'auto' ? autoScene : settings.mode;
   if (isFront()) mode = mode === 'portrait' || mode === 'outfit' ? 'selfie' : mode === 'group' ? 'groupSelfie' : mode;
+  else if (rearSelfie()) mode = mode === 'portrait' || mode === 'outfit' ? 'selfie' : mode === 'group' ? 'groupSelfie' : mode;
   else mode = mode === 'selfie' ? 'portrait' : mode === 'groupSelfie' ? 'group' : mode;
   return mode;
 }
@@ -223,7 +229,7 @@ async function selectMode(id) {
   renderTips();
   renderPoseTray();
   // Selfie needs the front camera; object and full-length modes need the rear one. Others keep the current camera.
-  const wantFacing = id === 'selfie' ? 'user' : ['outfit', 'food', 'scenery', 'pet', 'concert'].includes(id) ? 'environment' : null;
+  const wantFacing = id === 'selfie' ? (settings.rearSelfie ? 'environment' : 'user') : ['outfit', 'food', 'scenery', 'pet', 'concert'].includes(id) ? 'environment' : null;
   if (wantFacing && wantFacing !== settings.facing && track) {
     settings.facing = wantFacing;
     save();
@@ -602,10 +608,11 @@ function analyse(now, raw = { faces: [], poses: [] }) {
   if (settings.mode === 'auto') updateAutoScene(people, now);
   const currentScene = scene();
   measureBackground(now, people, subject, currentScene);
+  announcePresence(people, now);
   const device = { ...sensors.state, pitch: isFront() ? -sensors.state.pitch : sensors.state.pitch };
   const range = zoomRange();
   const zoom = range && Number.isFinite(track?.getSettings().zoom) ? { value: track.getSettings().zoom, min: range.min, max: range.max } : null;
-  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, autoStraighten: settings.autoStraighten, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null,
+  const assessment = assess({ scene: currentScene, people, frontCamera: isFront(), rearSelfie: rearSelfie(), light, device, motion: sensors.state.shake, zoom, selfDirected: settings.selfDirected, aspect: frameAspect, autoStraighten: settings.autoStraighten, overhead: isOverhead() ? { shadow: shadowSeen >= 6 ? shadow : null } : null, objects: objectModel ? objects : null, horizon: horizonSeen >= 3 ? horizon : null,
     background: { clutter: backdrop.clutter, merger: backdrop.mergerSeen >= 3 }, blur: settings.portraitBlur });
   if (!vision && profiles[currentScene]?.people) {
     assessment.issues = assessment.issues.filter((issue) => !['find', 'back'].includes(issue.id));
@@ -974,7 +981,7 @@ function motionFor(currentScene, people, view) {
   // Orientation advice gets its own turning-phone animation instead of the other arrows.
   if (asked.has('goLandscape') || asked.has('goPortrait')) return { orient: asked.has('goLandscape') ? 'landscape' : 'portrait' };
   if (!guidance.move && !guidance.rotate && !guidance.distance) return null;
-  const holding = isFront(); // In a selfie you move the phone itself; otherwise you (or the subject) step.
+  const holding = isFront() || rearSelfie(); // In a selfie you move the phone itself; otherwise you (or the subject) step.
   // Held flat over the subject, the phone slides rather than tilts, and 'further' means higher.
   if (isOverhead()) return { ...guidance, slide: true, furtherText: 'Raise the phone', closerText: 'Lower the phone' };
   if (kind) return { ...guidance, furtherText: 'Step back', closerText: 'Move closer' };
@@ -986,7 +993,7 @@ function motionFor(currentScene, people, view) {
 }
 
 // ---------- Rendering ----------
-const youAreSubject = () => isFront() || settings.selfDirected;
+const youAreSubject = () => isFront() || settings.selfDirected || rearSelfie();
 const WHO = { camera: () => (youAreSubject() ? 'You' : 'Camera'), subject: () => (youAreSubject() ? 'You' : 'Direct them'), light: () => 'Light', next: () => 'Next shot idea', ready: () => 'Ready', optional: () => 'Ready · optional', finder: () => 'Light finder', tip: () => 'Tip' };
 function render(view, people, assessment, currentScene, now) {
   const profile = profiles[currentScene];
@@ -1041,7 +1048,8 @@ function render(view, people, assessment, currentScene, now) {
     speak(`Next idea: ${nextIdea.label}. ${nextIdea.camera}.${nextIdea.subject ? ` ${nextIdea.subject}.` : ''}`);
   }
   // Voice: say a new direction once it has settled, and celebrate when ready.
-  if (view.current && who !== 'optional' && who !== 'next' && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
+  // (A back-camera selfie has its own, fuller "I can't see you" prompt instead of 'find'.)
+  if (view.current && who !== 'optional' && who !== 'next' && !(rearSelfie() && view.current.id === 'find') && view.current.id !== lastSpoken.id && now - lastSpoken.at > 2600) {
     lastSpoken = { id: view.current.id, at: now };
     speak(view.current.text);
     vibrate(12);
@@ -1050,7 +1058,8 @@ function render(view, people, assessment, currentScene, now) {
   if (ready && !lastReady && now - lastSpoken.at > 1500) {
     lastSpoken = { id: 'ready', at: now };
     if (settings.sounds && !settings.voice && profile?.people && now - lastChime > 8000) { lastChime = now; sounds.ready(); }
-    speak(profile?.people ? 'Looks great. Hold it.' : 'Looks good.');
+    // (A back-camera selfie says "Perfect. Hold it." as its countdown starts.)
+    if (!rearSelfie()) speak(profile?.people ? 'Looks great. Hold it.' : 'Looks good.');
     vibrate([10, 40, 10]);
   }
   lastReady = ready;
@@ -1150,7 +1159,7 @@ function handTrigger(people, now) {
   // Poses with a raised hand (hair, wave, arms up) would trigger it by accident.
   const raisedPose = activePose && POSES.find((pose) => pose.id === activePose)?.raisesHand;
   // Only when you are in the picture yourself (selfie, or "I'm in the shot" on a tripod), and never for concerts.
-  const youInShot = (isFront() || settings.selfDirected) && profiles[scene()]?.people;
+  const youInShot = youAreSubject() && profiles[scene()]?.people;
   const raised = people.some((person) => person.landmarks && person.head && [15, 16].some((index) => {
     const wrist = person.landmarks[index];
     return (wrist.visibility ?? 1) > 0.6 && wrist.y < person.head.top && wrist.y > -0.05;
@@ -1181,6 +1190,17 @@ function smileShutter(people, now) {
   }
 }
 function autoCapture(view, now) {
+  // Back-camera selfie: you can't reach the shutter, so a good frame starts a spoken countdown.
+  if (rearSelfie() && profiles[scene()]?.people) {
+    if (countdownTimer || capturing || seriesToken || now - lastCapture < 6000 || !(view.ready && view.score >= 85)) { readySince = 0; return; }
+    if (!readySince) readySince = now;
+    else if (now - readySince > 1200) {
+      readySince = 0;
+      speak('Perfect. Hold it.', { force: true });
+      startCountdown(3);
+    }
+    return;
+  }
   if (!settings.autoCapture || countdownTimer || now - lastCapture < 3500) { readySince = 0; return; }
   const ready = view.ready && view.score >= 85;
   if (!ready) { readySince = 0; return; }
@@ -1189,6 +1209,47 @@ function autoCapture(view, now) {
     readySince = 0;
     capture('auto');
   }
+}
+/** Turn the back-camera selfie on or off (from settings, the flip prompt or ?mode=backselfie). */
+async function setRearSelfie(on) {
+  settings.rearSelfie = on;
+  if (on) Object.assign(settings, { selfDirected: false, voice: true, mode: settings.mode === 'group' ? 'group' : 'selfie', facing: 'environment' });
+  save();
+  $('rear-selfie').checked = on;
+  $('self-directed').checked = settings.selfDirected;
+  syncQuick();
+  director.reset();
+  renderModes();
+  renderTips();
+  if (on && isFront()) await startCamera();
+  if (on) {
+    toast('Back-camera selfie: I’ll talk you through it and count down when it looks good', 3500);
+    speak('Back camera selfie. Hold the phone at arm’s length with the back camera facing you. I’ll tell you how to move, then count down.', { force: true });
+  } else toast('Back-camera selfie off', 1800);
+}
+// Back-camera selfie: say whether you are in view, since you can't see the screen.
+function announcePresence(people, now) {
+  if (!rearSelfie() || !vision || !profiles[scene()]?.people) { presence = { seen: true, since: now, said: 0 }; return; }
+  const seen = people.some((person) => person.head);
+  if (seen !== presence.seen) { presence.seen = seen; presence.since = now; }
+  if (!seen && now - presence.since > 2500 && now - presence.said > 7000 && !countdownTimer && !capturing) {
+    presence.said = now;
+    speak('I can’t see you. Point the back camera at your face, at arm’s length.', { force: true });
+  } else if (seen && presence.said && now - presence.since > 600) {
+    presence.said = 0;
+    speak('Got you.', { force: true });
+  }
+}
+// Back-camera selfie: say how it went and one thing to try, since the screen is out of sight.
+function speakReview() {
+  const review = lastReview;
+  if (!review) { speak('Got it.', { force: true }); return; }
+  // Short: after a strong shot, the next idea; otherwise the one most useful fix.
+  const tip = review.subject[0] || review.camera[0];
+  const idea = review.next && `Next, try ${review.next.label.toLowerCase()}: ${(review.next.subject || review.next.camera).toLowerCase()}.`;
+  speak(`Got it. ${review.verdict}. ${review.verdict === 'Strong shot' && idea ? idea : tip ? `${tip}.` : ''}`, { force: true });
+  // Don't repeat the idea on the live card straight away.
+  if (nextIdea) lastSpoken = { id: `next-${nextIdea.id}`, at: performance.now() };
 }
 // After a countdown: one photo, or a short series so at least one has everyone's eyes open.
 async function timerSeries(generation) {
@@ -1204,6 +1265,7 @@ async function timerSeries(generation) {
   }
   if (seriesToken === token) seriesToken = null;
   if (shots > 1) toast(`Took ${shots} shots: pick the best in Photos`, 2200);
+  if (rearSelfie()) speakReview();
 }
 function startCountdown(seconds) {
   if (countdownTimer) { cancelCountdown(); return; }
@@ -1428,6 +1490,7 @@ async function capture(reason = 'manual') {
       checklist: withPeople ? flatteringChecklist({ subject: captured, device: sensors.state, frontCamera: isFront() }) : [],
       shake: best.shake, blinked, people: withPeople, light: withPeople ? captured?.face : true, you: youAreSubject(), done, count: store.photos.length,
     });
+    lastReview = review;
     nextIdea = review.next && !blinked && best.shake <= 0.8 ? { ...review.next, scene: sceneAtCapture, you: youAreSubject(), front: isFront(), until: performance.now() + 15000 } : null;
     await store.add(blob, { scene: sceneAtCapture, score: view?.score ?? null, notes, reason, width: best.canvas.width, height: best.canvas.height, burst: kept, blurred, subject: stored, review });
     // A suggested pose that was matched for this shot: suggest a different one next time.
@@ -1641,9 +1704,11 @@ function init() {
     cancelCountdown();
     settings.facing = isFront() ? 'environment' : 'user';
     save();
-    if (settings.mode === 'selfie' && settings.facing === 'environment') settings.mode = 'portrait';
+    const offerRear = settings.mode === 'selfie' && settings.facing === 'environment' && !settings.rearSelfie;
+    if (settings.mode === 'selfie' && settings.facing === 'environment' && !settings.rearSelfie) settings.mode = 'portrait';
     renderModes();
     await startCamera();
+    if (offerRear) toast('Selfie with the back camera?', 5000, { label: 'Talk me through it', run: () => setRearSelfie(true) });
   });
   $('camera-select').addEventListener('change', () => { if (!capturing) startCamera($('camera-select').value); });
   $('open-settings').addEventListener('click', () => $('settings').showModal());
@@ -1741,7 +1806,9 @@ function init() {
   });
   bindToggle('tracking-worker', 'trackingWorker');
   bindToggle('auto-straighten', 'autoStraighten');
+  bindToggle('rear-selfie', 'rearSelfie', (on) => setRearSelfie(on));
   bindToggle('self-directed', 'selfDirected', (on) => {
+    if (on && settings.rearSelfie) { settings.rearSelfie = false; $('rear-selfie').checked = false; save(); }
     director.reset();
     if (on && !settings.voice) { settings.voice = true; save(); syncQuick(); }
     toast(on ? 'In the shot: directions are spoken to you. Raise a hand to start the timer.' : 'Directing someone else', 2600);
