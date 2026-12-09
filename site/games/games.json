@@ -179,6 +179,22 @@
         "code": "Build/hotel.wasm.unityweb"
       },
       "thumbnail": "thumbnail.jpg"
+    },
+    {
+      "slug": "camposure",
+      "title": "Camposure",
+      "description": "A live photo director. On-device face, pose, pet and food tracking shows you with arrows how to move the phone, suggests flattering poses, and fixes framing, expression and light.",
+      "tags": [
+        "camera",
+        "photography",
+        "tools"
+      ],
+      "added": "2026-12-01",
+      "controls": "Allow camera access, pick a mode, and follow the direction card. The shutter ring fills when the shot is ready. Try Poses for an outline to match, or Auto to shoot hands-free.",
+      "thumbnail": "thumbnail.jpg",
+      "type": "html",
+      "entry": "index.html",
+      "standalone": true
     }
   ]
 }

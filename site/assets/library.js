@@ -44,7 +44,9 @@ const tagLabel = (t) => TAG_LABELS[t] || t;
 function card(game) {
   // "early-access" shows as a badge: games go up as soon as they're playable and improve in public.
   const tags = (game.tags || []).map((t) => (t === "early-access" ? el("span", { className: "tag-early", textContent: "Early access" }) : el("span", { textContent: tagLabel(t) })));
-  return el("a", { className: "card", href: `play.html?game=${encodeURIComponent(game.slug)}` }, [
+  // Standalone apps (e.g. ones that need the camera or install as an app) open directly, not in the player iframe.
+  const href = game.standalone ? gameUrl(game, game.entry || "index.html") : `play.html?game=${encodeURIComponent(game.slug)}`;
+  return el("a", { className: "card", href }, [
     thumbnail(game),
     el("div", { className: "card-body" }, [
       el("h2", { textContent: game.title }),
