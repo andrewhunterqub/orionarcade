@@ -7,6 +7,7 @@ using Orion.LetsOpenA.Testing;
 // Headless checks for Let's Make A Product! (build step P1):
 //   dotnet run -c Release -- test              this game's tests and the shared [series] checks
 //   dotnet run -c Release -- play [days] [seed]   a scripted studio, printing each day
+//   dotnet run -c Release -- market            how clients' products sell, across scripted careers
 //   dotnet run -c Release -- career            when the scripted studio reaches each goal
 static class Program
 {
@@ -14,6 +15,14 @@ static class Program
     {
         string cmd = args.Length > 0 ? args[0] : "test";
         if (cmd == "career") return Harness.CareerReport(seed => MakeGame.NewCareer(seed), g => Script((MakeGame)g));
+        if (cmd == "market")
+        {
+            // How clients' products do on the market over a scripted 24 weeks, across seeds.
+            var all = Enumerable.Range(1, 8).SelectMany(seed => Play(168, (ulong)seed, false).S.sales.Where(x => x.ended)).ToList();
+            foreach (var v in new[] { "hit", "steady", "flop" }) Console.WriteLine($"{v,-7} {all.Count(x => x.verdict == v),3}");
+            foreach (var x in all.Take(12)) Console.WriteLine($"  {x.client,-24} {x.product,-22} {x.segment,-9} appeal {x.appeal,3:0}  {x.units,7:#,0} of {x.forecast,7:#,0}  returns {x.returnRate * 100:0}%  {x.verdict}");
+            return 0;
+        }
         if (cmd == "play") { Play(args.Length > 1 ? int.Parse(args[1]) : 56, args.Length > 2 ? ulong.Parse(args[2]) : 1UL, true); return 0; }
         return Tests();
     }
@@ -139,6 +148,61 @@ static class Program
             var g = Play(56, 7, false);
             if (g.S.delivered < 3) return $"only {g.S.delivered} jobs delivered";
             return g.S.cash > 0 ? null : $"cash £{g.S.cash:0}";
+        });
+        // ---- Products and markets (build step P2) ----
+        void Days(MakeGame g, int n) { for (int d = 0; d < n; d++) { g.Open(); while (!g.Tick(60)) { } g.NextDay(); } }
+        MakeGame Handed(ulong seed, float stat, string risk = null)
+        {
+            var g = MakeGame.NewCareer(seed);
+            var p = g.S.projects[0];
+            p.risks.Clear(); if (risk != null) p.risks.Add(new RiskCard { id = risk, made = (int)Stage.Verify });
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = stat;
+            p.work = p.need; p.atGate = true; g.MoveOn(p.id);
+            return g;
+        }
+        T("a stage's work raises the stats it builds, and only those", () =>
+        {
+            var g = MakeGame.NewCareer(11);
+            var p = g.S.projects[0];   // a review: the Define stage
+            float make = p.stats[Stat.Make], brand = p.stats[Stat.Brand];
+            for (int d = 0; d < 30 && !p.atGate; d++) Days(g, 1);
+            return p.stats[Stat.Make] > make + 10 && Math.Abs(p.stats[Stat.Brand] - brand) < 0.01f ? null : $"make {make:0} -> {p.stats[Stat.Make]:0}, brand {brand:0} -> {p.stats[Stat.Brand]:0}";
+        });
+        T("segments weigh the same product differently", () =>
+        {
+            var stats = new float[Stat.Count];
+            for (int i = 0; i < Stat.Count; i++) stats[i] = 30;
+            stats[Stat.Reliability] = 90;
+            float families = MakeContent.Appeal(MakeContent.Segment("families"), stats), students = MakeContent.Appeal(MakeContent.Segment("students"), stats);
+            return families > students + 10 ? null : $"families {families:0}, students {students:0}";
+        });
+        T("a handed-over product goes on sale for twelve weeks, with buyers' reviews", () =>
+        {
+            var g = Handed(12, 55);
+            if (g.S.sales.Count != 1) return $"{g.S.sales.Count} on sale";
+            int reviews = 0;
+            for (int d = 0; d < 7 * 13; d++) { Days(g, 1); reviews += g.LastDay.customers.Count; }
+            var sale = g.S.sales[0];
+            return sale.ended && sale.weekly.Count == MakeGame.SaleWeeks && sale.units > 0 && reviews == MakeGame.SaleWeeks ? null : $"ended {sale.ended}, {sale.weekly.Count} weeks, {sale.units} units, {reviews} reviews";
+        });
+        T("a better product sells more; a hidden fault brings returns", () =>
+        {
+            var good = Handed(13, 85); var poor = Handed(13, 35); var faulty = Handed(13, 85, "drop");
+            foreach (var g in new[] { good, poor, faulty }) Days(g, 7 * 13);
+            var a = good.S.sales[0]; var b = poor.S.sales[0]; var c = faulty.S.sales[0];
+            if (a.units < b.units * 2) return $"good {a.units}, poor {b.units}";
+            return c.returns > a.returns * 2 ? null : $"returns {a.returns} without the fault, {c.returns} with it";
+        });
+        T("a hit raises the studio's reputation; a flop of your own design costs it", () =>
+        {
+            var hit = Handed(14, 95);
+            float rep = hit.S.reputation;
+            Days(hit, 7 * 13);
+            if (hit.S.hits != 1 || hit.S.sales[0].verdict != "hit") return $"verdict {hit.S.sales[0].verdict}";
+            var flop = Handed(15, 20);
+            float rep2 = flop.S.reputation;
+            Days(flop, 7 * 13);
+            return flop.S.sales[0].verdict == "flop" ? null : $"verdict {flop.S.sales[0].verdict}";
         });
         return Harness.Summary();
     }

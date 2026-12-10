@@ -91,7 +91,7 @@ namespace Make.Game
             var s = G.S;
             Add(Lbl("Projects", "side-title"));
             var active = s.projects.Where(p => !p.done).ToList();
-            if (active.Count == 0) { Add(Lbl("No projects on. Take on a client brief (Briefs tab).", "hint")); return; }
+            if (active.Count == 0) { Add(Lbl("No projects on. Take on a client brief (Briefs tab).", "hint")); OnSale(); return; }
             Add(Lbl("Each stage ends with a gate. Move on when the evidence is in, or earlier if you must: what you haven't checked stays hidden in the product, and costs more the later it turns up.", "hint"));
             foreach (var p in active)
             {
@@ -102,6 +102,10 @@ namespace Make.Game
                 card.Add(Lbl($"{MakeContent.Engagement(p.engagement).Name}  -  stage {p.stage - p.from + 1} of {p.to - p.from + 1}: {st.Name}  -  due day {p.dueDay + 1}" + (s.day > p.dueDay ? " (late)" : ""), "card-sub"));
                 card.Add(Row(Lbl("Evidence", "row-label"), Bar(p.Evidence)));
                 card.Add(Row(Lbl("Quality", "row-label"), Bar(p.quality / 100f)));
+                // What the product's like, in the terms its market cares about most.
+                var seg = MakeContent.Segment(p.segment);
+                card.Add(Lbl($"For {seg.Name.ToLowerInvariant()}: appeal {MakeGame.Appeal(p):0} (they care about {seg.Says})", "card-sub"));
+                foreach (var k in MakeContent.TopWants(seg, 3)) card.Add(Row(Lbl(Make.Sim.Stat.Names[k], "row-label"), Bar(p.stats[k] / 100f)));
                 if (p.found + p.surfaced > 0) card.Add(Lbl($"{p.found} problem{(p.found == 1 ? "" : "s")} found and fixed early" + (p.surfaced > 0 ? $", {p.surfaced} turned up the hard way" : ""), "card-sub"));
                 // Who's on it: a button per person, on or off.
                 var team = El("row", "wrap");
@@ -115,6 +119,25 @@ namespace Make.Game
                 }
                 card.Add(team);
                 card.Add(Row(Spacer(), Btn(p.atGate ? "Gate: ready to move on" : "Gate", () => ShowGate(pp), "btn-small", p.atGate ? "btn-good" : "btn")));
+                Add(card);
+            }
+            OnSale();
+        }
+
+        /// Clients' products on sale after hand-over: how they're selling against the client's forecast.
+        void OnSale()
+        {
+            var s = G.S;
+            if (s.sales.Count == 0) return;
+            Add(Lbl("ON SALE", "section"));
+            Add(Lbl("Your clients' products, after hand-over. Figures come in on Fridays. A hit does wonders for your reputation; a flop of your own design doesn't.", "hint"));
+            foreach (var x in Enumerable.Reverse(s.sales).Take(8))
+            {
+                var card = El("card");
+                string state = !x.ended ? $"week {x.weeks} of {MakeGame.SaleWeeks}" : x.verdict == "hit" ? "a hit" : x.verdict == "flop" ? "didn't sell" : "sold steadily";
+                card.Add(Row(Lbl($"{Cap(x.product)} for {x.client}", "card-title"), Spacer(), Lbl(state, x.verdict == "hit" ? "good-text" : x.verdict == "flop" ? "bad-text" : "card-sub")));
+                card.Add(Lbl($"{x.units:#,0} sold of {x.forecast:#,0} forecast  -  {x.returns:#,0} returned  -  {Money(x.revenue)} of sales  -  appeal {x.appeal:0}", "card-sub"));
+                card.Add(Row(Lbl("Forecast", "row-label"), Bar(x.forecast <= 0 ? 0 : Math.Min(1f, x.units / x.forecast))));
                 Add(card);
             }
         }
@@ -134,7 +157,7 @@ namespace Make.Game
                 var seg = MakeContent.Segments.Find(x => x.Id == b.segment);
                 var card = El("card");
                 card.Add(Row(Lbl($"{e.Name}: {b.product}", "card-title"), Spacer(), Lbl(Money(b.fee), "price")));
-                card.Add(Lbl($"{b.client}  -  {f.Name}, for {seg?.Name.ToLowerInvariant()}  -  {b.days} days", "card-sub"));
+                card.Add(Lbl($"{b.client}  -  {f.Name}, for {seg?.Name.ToLowerInvariant()} (they care about {seg?.Says})  -  {b.days} days", "card-sub"));
                 card.Add(Lbl(e.Blurb + $" Stages: {MakeContent.Stages[(int)e.From].Name}" + (e.To != e.From ? $" to {MakeContent.Stages[(int)e.To].Name}." : "."), "card-sub"));
                 card.Add(Row(Spacer(), Btn("Take it on", () => { var err = G.AcceptBrief(ii); if (err != null) Flash(err); else { Flash($"{b.client}'s {b.product}: put someone on it in Projects.", true); OpenTab("Projects"); } MarkDirty(); }, "btn-small", "btn-good")));
                 Add(card);
@@ -263,6 +286,17 @@ namespace Make.Game
             m.Add(kpis);
             foreach (var mo in r.moments) m.Add(Moment(mo));
             Reviews(m, r.reviews);
+            if (r.customers.Count > 0)
+            {
+                m.Add(Lbl("WHAT BUYERS ARE SAYING", "section"));
+                foreach (var rv in r.customers.Take(4))
+                {
+                    var c = El("review");
+                    c.Add(Lbl($"{Stars(rv.stars)}  {rv.author} ({rv.segment})", "review-head"));
+                    c.Add(Lbl(rv.text, "review-text"));
+                    m.Add(c);
+                }
+            }
             m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
         }
     }

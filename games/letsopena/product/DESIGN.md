@@ -516,3 +516,20 @@ to Orion"), report, events, trophies, daily challenge and scenarios. Listed in t
 `.github/workflows/product-build.yml`, and in the series row of every game.
 
 Andrew's lines in `MakeHud` (`Andrew()`, `ShowIntro`) are drafts awaiting his approval (section 13).
+
+**Step P2 done (10 December 2026): products and markets.** Every product now has seven stats (desirability, function,
+usability, manufacturability, reliability, sustainability, brand). Each stage builds its own (`StageDef.Builds`), in
+proportion to the evidence gathered and how well the team suits the stage, so rushing a gate leaves the product
+weaker as well as leaving hidden risks. Each market segment weighs the stats differently (`SegmentDef.Wants`), which
+gives a product its **appeal** to the segment it's for; briefs say what each segment cares about.
+
+After hand-over a client's product goes **on sale for twelve weeks** (`Sale`): weekly sales from the segment's size,
+the family's demand and appeal (a typical product, appeal 48, sells exactly the client's forecast), a launch curve
+that fades, and **returns** from anything still hidden in it (each risk drags down the stat it hurts; "polite
+interest, not demand" cuts sales hard). Buyers' reviews come in each Friday with the figures and show in the day's
+report. At twelve weeks: **a hit** (40% over forecast) adds reputation in proportion to how much of the product was
+the studio's work; **a flop** (under 60%) costs a little the same way. New goal and trophy: a hit, and three hits.
+
+Tests: 26 passing (5 new). `dotnet run -- market` reports how clients' products do across scripted careers: with
+every stage finished properly, about 40% hits, 45% steady, 15% flops (mostly inherited "polite interest" from the
+client's own research). Unit cost and margin matter from P4, when the products are the studio's own.

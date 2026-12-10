@@ -24,6 +24,14 @@ namespace Make.Sim
         public float Work;          // person-days for a simple product (scaled by the family's complexity)
         public float BoughtIn;      // £ a day spent on outside services while a team works on it (bureaus, test houses)
         public float[] RoleFit;     // how much each role moves this stage along (indexed by role)
+        public float[] Builds;      // how much a full stage of good work raises each product stat (indexed by Stat)
+    }
+
+    /// What a product is like (DESIGN.md 5): built up stage by stage, weighed differently by every market segment.
+    public static class Stat
+    {
+        public const int Desire = 0, Function = 1, Usability = 2, Make = 3, Reliability = 4, Eco = 5, Brand = 6, Count = 7;
+        public static readonly string[] Names = { "Desirability", "Function", "Usability", "Manufacturability", "Reliability", "Sustainability", "Brand" };
     }
 
     public static class Roles
@@ -50,6 +58,8 @@ namespace Make.Sim
         public float Complexity;        // multiplies the work in every stage
         public string[] Products;       // names for briefs
         public int UnlockRep;           // reputation needed before clients bring these
+        public float Demand;            // how many sell, relative to a simple consumer product
+        public float Price;             // a typical shop price (£)
     }
 
     /// Who a product is for (DESIGN.md 5a).
@@ -57,6 +67,9 @@ namespace Make.Sim
     {
         public string Id, Name;
         public float PriceSense;        // 0..1
+        public float[] Wants;           // how much they care about each stat (indexed by Stat)
+        public float Size;              // units a week a typical (appeal 48) simple product sells to them
+        public string Says;             // what they care about, for briefs
     }
 
     /// A hidden risk (DESIGN.md 5): left in a product when a stage is rushed; found early it's cheap, found late it isn't.
@@ -66,6 +79,7 @@ namespace Make.Sim
         public Stage From;              // the stage whose missing evidence creates it
         public int Surfaces;            // the stage it turns up in by itself (7 = after launch, in customers' hands)
         public float Cost, Days;        // at its cheapest (found the stage after it was made); doubles for every stage later
+        public int Hurts = -1;          // the stat it drags down while it's still hidden in a product on sale
     }
 
     /// A kind of client job, matching Orion's engagement levels (DESIGN.md 6).
@@ -86,44 +100,44 @@ namespace Make.Sim
         public static readonly List<StageDef> Stages = new List<StageDef>
         {
             //                                                                                                             res  des  eng  pro  tst  man  mkt
-            S(Stage.Discover, "Discover", "Is this a problem worth solving, and for whom?", "people describe the problem without being prompted", "discover", 6, 0, 1f, .5f, .2f, .1f, .2f, .1f, .5f),
-            S(Stage.Define, "Define", "What exactly must the product do, at what cost?", "the requirements, target cost and volumes are written down and checked", "define", 5, 0, .6f, .6f, .7f, .1f, .3f, .5f, .4f),
-            S(Stage.Concept, "Concept", "Which design direction should we develop?", "several genuinely different concepts have been compared and one chosen, with reasons", "concept", 8, 0, .3f, 1f, .6f, .4f, .1f, .2f, .3f),
-            S(Stage.Prototype, "Prototype", "Does it work, and does it work for people?", "the integrated prototype works and users can use it", "prototype", 14, 45, .4f, .6f, .8f, 1f, .5f, .2f, .1f),
-            S(Stage.Verify, "Verify", "Is the design proven, safe and ready to freeze?", "production-intent parts pass their tests and the design is frozen", "verify", 10, 60, .2f, .2f, .7f, .3f, 1f, .4f, .1f),
-            S(Stage.Industrialise, "Industrialise", "Can it be made reliably, at the right cost and volume?", "first-off samples are approved and the pilot run's cost and yield are confirmed", "industrialise", 14, 35, .1f, .2f, .6f, .2f, .4f, 1f, .1f),
-            S(Stage.Launch, "Launch", "Can we sell, deliver and support it sustainably?", "stock, channels, fulfilment and support are ready", "launch", 8, 20, .3f, .3f, .1f, .1f, .1f, .3f, 1f),
+            S(Stage.Discover, "Discover", "Is this a problem worth solving, and for whom?", "people describe the problem without being prompted", "discover", new[] { .5f, 0, .4f, 0, 0, .1f, 0 }, 6, 0, 1f, .5f, .2f, .1f, .2f, .1f, .5f),
+            S(Stage.Define, "Define", "What exactly must the product do, at what cost?", "the requirements, target cost and volumes are written down and checked", "define", new[] { .2f, .1f, .1f, .4f, .3f, .3f, 0 }, 5, 0, .6f, .6f, .7f, .1f, .3f, .5f, .4f),
+            S(Stage.Concept, "Concept", "Which design direction should we develop?", "several genuinely different concepts have been compared and one chosen, with reasons", "concept", new[] { .8f, .4f, .3f, .1f, 0, .3f, .1f }, 8, 0, .3f, 1f, .6f, .4f, .1f, .2f, .3f),
+            S(Stage.Prototype, "Prototype", "Does it work, and does it work for people?", "the integrated prototype works and users can use it", "prototype", new[] { 0, .8f, .6f, .2f, .1f, 0, 0 }, 14, 45, .4f, .6f, .8f, 1f, .5f, .2f, .1f),
+            S(Stage.Verify, "Verify", "Is the design proven, safe and ready to freeze?", "production-intent parts pass their tests and the design is frozen", "verify", new[] { 0, .4f, .3f, 0, .9f, 0, 0 }, 10, 60, .2f, .2f, .7f, .3f, 1f, .4f, .1f),
+            S(Stage.Industrialise, "Industrialise", "Can it be made reliably, at the right cost and volume?", "first-off samples are approved and the pilot run's cost and yield are confirmed", "industrialise", new[] { 0, 0, 0, .9f, .3f, .4f, 0 }, 14, 35, .1f, .2f, .6f, .2f, .4f, 1f, .1f),
+            S(Stage.Launch, "Launch", "Can we sell, deliver and support it sustainably?", "stock, channels, fulfilment and support are ready", "launch", new[] { .3f, 0, 0, 0, 0, 0, 1f }, 8, 20, .3f, .3f, .1f, .1f, .1f, .3f, 1f),
         };
-        static StageDef S(Stage id, string name, string q, string ready, string anchor, float work, float boughtIn, params float[] fit) =>
-            new StageDef { Id = id, Name = name, Question = q, ReadyWhen = ready, Anchor = anchor, Work = work, BoughtIn = boughtIn, RoleFit = fit };
+        static StageDef S(Stage id, string name, string q, string ready, string anchor, float[] builds, float work, float boughtIn, params float[] fit) =>
+            new StageDef { Id = id, Name = name, Question = q, ReadyWhen = ready, Anchor = anchor, Builds = builds, Work = work, BoughtIn = boughtIn, RoleFit = fit };
         public static StageDef StageOf(Stage s) => Stages[(int)s];
 
         public static readonly List<FamilyDef> Families = new List<FamilyDef>
         {
-            new FamilyDef { Id = "simple", Name = "Simple consumer product", Sector = "Consumer", Complexity = 0.8f, UnlockRep = 0, Products = new[] { "phone stand", "wall hook", "cable tidy", "kitchen scraper", "bike bottle cage" } },
-            new FamilyDef { Id = "soft", Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
-            new FamilyDef { Id = "home", Name = "Home and furniture", Sector = "Home", Complexity = 1.0f, UnlockRep = 8, Products = new[] { "desk lamp", "wall shelf", "planter", "side table" } },
-            new FamilyDef { Id = "outdoor", Name = "Outdoor and sport", Sector = "Outdoor", Complexity = 1.1f, UnlockRep = 12, Products = new[] { "camping stove stand", "climbing chalk bag", "insulated bottle", "kayak mount" } },
-            new FamilyDef { Id = "kids", Name = "Children's product", Sector = "Children's", Complexity = 1.3f, UnlockRep = 18, Products = new[] { "stacking toy", "bath seat", "nursery night light" } },
-            new FamilyDef { Id = "electro", Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
-            new FamilyDef { Id = "connected", Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
-            new FamilyDef { Id = "medical", Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
-            new FamilyDef { Id = "industrial", Name = "Industrial and scientific", Sector = "Industrial", Complexity = 1.8f, UnlockRep = 30, Products = new[] { "benchtop sensor enclosure", "test fixture", "switch panel" } },
+            new FamilyDef { Id = "simple", Demand = 1.0f, Price = 15, Name = "Simple consumer product", Sector = "Consumer", Complexity = 0.8f, UnlockRep = 0, Products = new[] { "phone stand", "wall hook", "cable tidy", "kitchen scraper", "bike bottle cage" } },
+            new FamilyDef { Id = "soft", Demand = 0.9f, Price = 35, Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
+            new FamilyDef { Id = "home", Demand = 0.7f, Price = 60, Name = "Home and furniture", Sector = "Home", Complexity = 1.0f, UnlockRep = 8, Products = new[] { "desk lamp", "wall shelf", "planter", "side table" } },
+            new FamilyDef { Id = "outdoor", Demand = 0.6f, Price = 45, Name = "Outdoor and sport", Sector = "Outdoor", Complexity = 1.1f, UnlockRep = 12, Products = new[] { "camping stove stand", "climbing chalk bag", "insulated bottle", "kayak mount" } },
+            new FamilyDef { Id = "kids", Demand = 0.7f, Price = 30, Name = "Children's product", Sector = "Children's", Complexity = 1.3f, UnlockRep = 18, Products = new[] { "stacking toy", "bath seat", "nursery night light" } },
+            new FamilyDef { Id = "electro", Demand = 0.5f, Price = 80, Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
+            new FamilyDef { Id = "connected", Demand = 0.45f, Price = 120, Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
+            new FamilyDef { Id = "medical", Demand = 0.25f, Price = 200, Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
+            new FamilyDef { Id = "industrial", Demand = 0.15f, Price = 600, Name = "Industrial and scientific", Sector = "Industrial", Complexity = 1.8f, UnlockRep = 30, Products = new[] { "benchtop sensor enclosure", "test fixture", "switch panel" } },
         };
         public static FamilyDef Family(string id) => Families.Find(f => f.Id == id);
 
         public static readonly List<SegmentDef> Segments = new List<SegmentDef>
         {
-            new SegmentDef { Id = "students", Name = "Students", PriceSense = 0.9f },
-            new SegmentDef { Id = "youngpro", Name = "Young professionals", PriceSense = 0.5f },
-            new SegmentDef { Id = "families", Name = "Families with young children", PriceSense = 0.8f },
-            new SegmentDef { Id = "older", Name = "Older adults", PriceSense = 0.5f },
-            new SegmentDef { Id = "hobby", Name = "Enthusiasts and hobbyists", PriceSense = 0.3f },
-            new SegmentDef { Id = "outdoor", Name = "Outdoor and sport", PriceSense = 0.5f },
-            new SegmentDef { Id = "eco", Name = "Eco-conscious buyers", PriceSense = 0.3f },
-            new SegmentDef { Id = "trade", Name = "Professionals and trade", PriceSense = 0.3f },
-            new SegmentDef { Id = "health", Name = "Healthcare buyers", PriceSense = 0.2f },
-            new SegmentDef { Id = "b2b", Name = "Businesses", PriceSense = 0.5f },
+            new SegmentDef { Wants = new[] { 0.9f, .4f, .3f, .6f, .2f, .2f, .6f }, Size = 900, Says = "price and looks", Id = "students", Name = "Students", PriceSense = 0.9f },
+            new SegmentDef { Wants = new[] { 1f, .5f, .7f, .3f, .3f, .3f, .7f }, Size = 600, Says = "design and convenience", Id = "youngpro", Name = "Young professionals", PriceSense = 0.5f },
+            new SegmentDef { Wants = new[] { .3f, .5f, .6f, .6f, 1f, .3f, .3f }, Size = 700, Says = "safety, durability and value", Id = "families", Name = "Families with young children", PriceSense = 0.8f },
+            new SegmentDef { Wants = new[] { .3f, .5f, 1f, .3f, .8f, .2f, .3f }, Size = 400, Says = "ease of use and reliability", Id = "older", Name = "Older adults", PriceSense = 0.5f },
+            new SegmentDef { Wants = new[] { .5f, 1f, .4f, .2f, .6f, .2f, .3f }, Size = 250, Says = "performance and detail", Id = "hobby", Name = "Enthusiasts and hobbyists", PriceSense = 0.3f },
+            new SegmentDef { Wants = new[] { .4f, .7f, .4f, .3f, 1f, .4f, .4f }, Size = 350, Says = "toughness and weight", Id = "outdoor", Name = "Outdoor and sport", PriceSense = 0.5f },
+            new SegmentDef { Wants = new[] { .5f, .4f, .3f, .3f, .6f, 1f, .3f }, Size = 300, Says = "materials, repairability and packaging", Id = "eco", Name = "Eco-conscious buyers", PriceSense = 0.3f },
+            new SegmentDef { Wants = new[] { .2f, .8f, .6f, .4f, 1f, .1f, .2f }, Size = 300, Says = "reliability and time saved", Id = "trade", Name = "Professionals and trade", PriceSense = 0.3f },
+            new SegmentDef { Wants = new[] { .1f, .7f, .8f, .2f, 1f, .1f, .1f }, Size = 150, Says = "compliance and evidence", Id = "health", Name = "Healthcare buyers", PriceSense = 0.2f },
+            new SegmentDef { Wants = new[] { .2f, .7f, .4f, .8f, .7f, .2f, .2f }, Size = 200, Says = "cost, lead time and support", Id = "b2b", Name = "Businesses", PriceSense = 0.5f },
         };
 
         public static readonly List<RiskDef> Risks = new List<RiskDef>
@@ -146,6 +160,31 @@ namespace Make.Sim
         static RiskDef R(string id, string name, Stage from, int surfaces, float cost, float days, string found, string surfaced) =>
             new RiskDef { Id = id, Name = name, From = from, Surfaces = surfaces, Cost = cost, Days = days, Found = found, Surfaced = surfaced };
         public static RiskDef Risk(string id) => Risks.Find(r => r.Id == id);
+        public static SegmentDef Segment(string id) => Segments.Find(x => x.Id == id);
+
+        /// The stat each hidden risk drags down while it's still in a product on sale.
+        static readonly Dictionary<string, int> RiskHurts = new Dictionary<string, int>
+        {
+            { "demand", Stat.Desire }, { "oneidea", Stat.Desire }, { "cost", Stat.Make }, { "fit", Stat.Make }, { "tooling", Stat.Make }, { "yield", Stat.Make },
+            { "standard", Stat.Reliability }, { "weakpoint", Stat.Function }, { "drop", Stat.Reliability }, { "heat", Stat.Reliability },
+            { "usability", Stat.Usability }, { "stock", Stat.Brand }, { "support", Stat.Brand }, { "patent", Stat.Desire },
+        };
+
+        /// How much a segment likes a product with these stats (0..100): the stats, weighted by what they care about.
+        public static float Appeal(SegmentDef seg, float[] stats)
+        {
+            float sum = 0, w = 0;
+            for (int i = 0; i < Stat.Count; i++) { sum += seg.Wants[i] * stats[i]; w += seg.Wants[i]; }
+            return w <= 0 ? 0 : sum / w;
+        }
+
+        /// The stats a segment cares about most, most first.
+        public static int[] TopWants(SegmentDef seg, int n)
+        {
+            var idx = new List<int>(); for (int i = 0; i < Stat.Count; i++) idx.Add(i);
+            idx.Sort((a, b) => seg.Wants[b].CompareTo(seg.Wants[a]));
+            return idx.GetRange(0, n).ToArray();
+        }
 
         public static readonly List<EngagementDef> Engagements = new List<EngagementDef>
         {
@@ -167,6 +206,7 @@ namespace Make.Sim
         {
             if (_loaded) return;
             _loaded = true;
+            foreach (var r in Risks) if (RiskHurts.TryGetValue(r.Id, out var h)) r.Hurts = h;
             Catalog.CounterCategory = "Desks";
             Catalog.StationCategory = "Workshop";
             Roles.Register();

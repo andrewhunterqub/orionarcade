@@ -32,8 +32,23 @@ namespace Make.Sim
         public List<int> team = new List<int>();
         public List<RiskCard> risks = new List<RiskCard>();
         public int found, surfaced;
+        public float[] stats = new float[Stat.Count];   // what the product is like (0..100 each)
         public float Evidence => need <= 0 ? 1f : Math.Min(1f, work / need);
         public int Hidden => risks.FindAll(r => !r.found && !r.surfaced).Count;
+    }
+
+    /// A product on sale (DESIGN.md 9): for now, a client's, after you've handed it over. It sells for twelve weeks;
+    /// how well depends on how much its segment likes it, and anything still hidden in it shows in returns and reviews.
+    [Serializable]
+    public class Sale
+    {
+        public int project, launchDay, weeks;
+        public string client, product, family, segment;
+        public float appeal, forecast, units, returns, revenue, share;   // share: how much of the product was the studio's work (0..1)
+        public float returnRate;
+        public bool demandFlaw, ended;
+        public string verdict;          // "hit", "flop" or "" once it's ended
+        public List<float> weekly = new List<float>();
     }
 
     /// A client brief on offer this week.
@@ -62,6 +77,7 @@ namespace Make.Sim
         public string weather;
         public List<string> moments = new List<string>();
         public List<Review> reviews = new List<Review>();
+        public List<Review> customers = new List<Review>();     // what buyers are saying about the products on sale
     }
 
     [Serializable]
@@ -72,6 +88,8 @@ namespace Make.Sim
         public List<Brief> offers = new List<Brief>();
         public List<Callback> callbacks = new List<Callback>();
         public List<DayRecord> history = new List<DayRecord>();
+        public List<Sale> sales = new List<Sale>();
+        public int hits;
         public int nextProject = 1, delivered, deliveredClean;
         public float feesTotal;
         public string studioName = "Your studio";

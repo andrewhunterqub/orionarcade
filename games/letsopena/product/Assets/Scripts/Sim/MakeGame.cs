@@ -29,6 +29,8 @@ namespace Make.Sim
             S = s;
             if (S.offers.Count == 0) Offers();
             if (S.applicants.Count == 0) Applicants();
+            // Saves from before products had stats (build step P2): give them an average start.
+            foreach (var p in S.projects) if (p.stats == null || p.stats.Length != Stat.Count || Array.TrueForAll(p.stats, x => x == 0)) { p.stats = new float[Stat.Count]; for (int i = 0; i < Stat.Count; i++) p.stats[i] = 35; }
         }
 
         // ---- This game's side of the shared rules (engine PremisesGame) ----
@@ -41,11 +43,13 @@ namespace Make.Sim
             Goal.Of<MakeGame>("Hand over a job with no hidden risks left in it", 600, g => g.S.deliveredClean >= 1),
             Goal.Of<MakeGame>("Reach a reputation of 20, when clients start offering full development", 800, g => g.S.reputation >= 20),
             Goal.Of<MakeGame>("Deliver a full development project, idea to launch", 1500, g => g.S.tags.Contains("full-delivered")),
+            Goal.Of<MakeGame>("Have a client's product become a hit (sell 40% over its forecast)", 700, g => g.S.hits >= 1),
         };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("clean", "Nothing hidden", "Hand over five jobs with no hidden risks left in them.", g => ((MakeGame)g).S.deliveredClean >= 5),
             new Trophy("idea-to-launch", "Idea to launch", "Deliver a full development project.", g => ((MakeGame)g).S.tags.Contains("full-delivered")),
+            new Trophy("hit-maker", "Hit maker", "Have three clients' products become hits.", g => ((MakeGame)g).S.hits >= 3),
         };
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
@@ -76,6 +80,7 @@ namespace Make.Sim
             if (quality < 0.35f) return "You got distracted. Not much done.";
             behind.work += 0.6f * quality;
             behind.quality = Math.Min(100, behind.quality + 2 * quality);
+            Grow(behind, 0.6f * quality, 0.8f);
             return quality >= 0.8f ? $"A really good hour on the {behind.product}." : $"An hour on the {behind.product}.";
         }
 
@@ -149,6 +154,9 @@ namespace Make.Sim
             var p = new Project { id = S.nextProject++, engagement = b.engagement, client = b.client, product = b.product, family = b.family, segment = b.segment, from = (int)e.From, to = (int)e.To, fee = b.fee, startDay = S.day, dueDay = S.day + b.days };
             S.offers.RemoveAt(i);
             S.projects.Add(p);
+            // What the product's like when it reaches you: a blank page for a full development, the client's own
+            // earlier work otherwise.
+            for (int k = 0; k < Stat.Count; k++) p.stats[k] = e.Id == "full" ? 15 : 30 + R.Range(0, 20);
             // The client's own earlier work may have left problems in it, waiting to be found (or not).
             var earlier = MakeContent.Risks.FindAll(r => (int)r.From < p.from && r.Surfaces >= p.from);
             for (int k = 0; k < e.Inherited && earlier.Count > 0; k++)
@@ -261,6 +269,7 @@ namespace Make.Sim
             int hidden = p.Hidden;
             if (hidden == 0) S.deliveredClean++;
             if (p.engagement == "full") S.tags.Add("full-delivered");
+            Launch(p);
             foreach (var r in p.risks)
                 if (!r.found && !r.surfaced)
                     S.callbacks.Add(new Callback { day = S.day + R.Range(7, 22), client = p.client, product = p.product, risk = r.id, inherited = r.inherited });
@@ -318,6 +327,7 @@ namespace Make.Sim
                 _pendingReviews.Add(new Review { day = S.day, stars = c.inherited ? 2 : 1, author = c.client, segment = "After hand-over", text = $"Our {c.product}: {d.Surfaced[0].ToString().ToLowerInvariant()}{d.Surfaced.Substring(1)}" });
                 News.Add($"{c.client} has been in touch about the {c.product}: {d.Surfaced}");
             }
+            if (S.DayOfWeek == 4) SellWeek(rec);
             rec.fees = _pendingFees; rec.fixes += _pendingCost;
             rec.wages = WagesPerDay(); rec.rent = Rent;
             rec.profit = rec.fees - rec.boughtIn - rec.fixes - rec.wages - rec.rent;
@@ -355,6 +365,7 @@ namespace Make.Sim
             }
             p.work += output;
             rec.boughtIn += st.BoughtIn;
+            Grow(p, output, Math.Min(1f, craft / Math.Max(1f, 0.45f * team.Count)) * 0.6f + 0.35f);
             // How good the work is follows how well the team suits the stage (the right people, and how skilled).
             float target = 35 + 60 * Math.Min(1f, craft / Math.Max(1f, 0.45f * team.Count));
             p.quality += (target - p.quality) * 0.25f;
@@ -375,6 +386,111 @@ namespace Make.Sim
                 p.atGate = true;
                 News.Add($"{p.product}: {st.Name} is done. Ready to move on.");
             }
+        }
+
+        /// The product gets better as a stage's work is done: a full stage of good work takes each stat the stage
+        /// builds about two thirds of the way to 100; rushed or poorly suited work, less.
+        void Grow(Project p, float output, float q)
+        {
+            if (p.need <= 0) return;
+            var b = MakeContent.Stages[p.stage].Builds;
+            float f = output / p.need * 1.2f * q;
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = Math.Min(100, p.stats[i] + Math.Min(1f, b[i] * f) * (100 - p.stats[i]));
+        }
+
+        /// How much the product's market segment likes it as it stands.
+        public static float Appeal(Project p) => MakeContent.Appeal(MakeContent.Segment(p.segment), p.stats);
+
+        // =====================================================================================
+        //  On sale (DESIGN.md 9): clients' products after hand-over, for twelve weeks
+        // =====================================================================================
+
+        public const int SaleWeeks = 12;
+        /// The client's forecast assumes a typical product for its market: this appeal sells exactly the forecast.
+        public const float ForecastAppeal = 48f;
+        static float Curve(int week) => (week == 0 ? 0.6f : 1f) * (float)Math.Pow(0.9, week);
+        public static float Forecast(SegmentDef seg, FamilyDef fam) { float n = 0; for (int w = 0; w < SaleWeeks; w++) n += seg.Size * fam.Demand * Curve(w); return n; }
+
+        void Launch(Project p)
+        {
+            var seg = MakeContent.Segment(p.segment); var fam = MakeContent.Family(p.family);
+            // What's still hidden in it drags down what buyers will think of it.
+            var stats = (float[])p.stats.Clone();
+            int faults = 0; bool demand = false;
+            foreach (var r in p.risks)
+            {
+                if (r.found || r.surfaced) continue;
+                var d = MakeContent.Risk(r.id);
+                if (d.Hurts >= 0) stats[d.Hurts] = Math.Max(0, stats[d.Hurts] - 15);
+                if (d.Hurts == Stat.Reliability || d.Hurts == Stat.Usability || d.Hurts == Stat.Function) faults++;
+                if (r.id == "demand") demand = true;
+            }
+            S.sales.Add(new Sale
+            {
+                project = p.id, launchDay = S.day, client = p.client, product = p.product, family = p.family, segment = p.segment,
+                appeal = MakeContent.Appeal(seg, stats), forecast = Forecast(seg, fam), share = (p.to - p.from + 1) / 7f,
+                returnRate = 0.02f + 0.03f * (100 - stats[Stat.Reliability]) / 100f + 0.04f * faults, demandFlaw = demand, verdict = "",
+            });
+            while (S.sales.Count > 24) { int old = S.sales.FindIndex(x => x.ended); if (old < 0) break; S.sales.RemoveAt(old); }
+        }
+
+        /// A week of sales for every product on sale (the figures come in on Fridays).
+        void SellWeek(DayRecord rec)
+        {
+            foreach (var sale in S.sales)
+            {
+                if (sale.ended) continue;
+                var seg = MakeContent.Segment(sale.segment); var fam = MakeContent.Family(sale.family);
+                float units = seg.Size * fam.Demand * (float)Math.Pow(sale.appeal / ForecastAppeal, 2) * Curve(sale.weeks) * (sale.demandFlaw ? 0.4f : 1f) * (0.85f + 0.3f * R.NextF());
+                units = (float)Math.Round(units);
+                sale.weekly.Add(units);
+                sale.units += units;
+                sale.returns += (float)Math.Round(units * sale.returnRate);
+                sale.revenue += units * fam.Price;
+                sale.weeks++;
+                rec.customers.Add(CustomerReview(sale, seg));
+                if (sale.weeks < SaleWeeks) continue;
+                sale.ended = true;
+                float ratio = sale.forecast <= 0 ? 1 : sale.units / sale.forecast;
+                if (ratio >= 1.4f)
+                {
+                    sale.verdict = "hit"; S.hits++;
+                    S.reputation = Math.Min(100, S.reputation + 1 + 3 * sale.share);
+                    News.Add($"{sale.client}'s {sale.product} is a hit: {sale.units:#,0} sold in twelve weeks, {ratio * 100 - 100:0}% over the forecast.");
+                }
+                else if (ratio < 0.6f)
+                {
+                    sale.verdict = "flop";
+                    S.reputation = Math.Max(0, S.reputation - 2 * sale.share);
+                    News.Add($"{sale.client}'s {sale.product} hasn't sold: {sale.units:#,0} in twelve weeks, well under the forecast.");
+                }
+                else
+                {
+                    sale.verdict = "steady";
+                    News.Add($"{sale.client}'s {sale.product} has sold {sale.units:#,0} in its first twelve weeks.");
+                }
+            }
+        }
+
+        static readonly string[] Praise = { "Looks great.", "Does exactly what it should.", "So easy to use.", "Great value for the price.", "Still going strong after months.", "Love that it's repairable, and the packaging's all card.", "Lovely unboxing." };
+        static readonly string[] Gripe = { "Looks a bit dull.", "Doesn't quite do the job.", "Took ages to work out how to use it.", "Too expensive for what it is.", "Mine broke within a month.", "So much plastic in the packaging.", "Never heard of them, and the box arrived battered." };
+
+        Review CustomerReview(Sale sale, SegmentDef seg)
+        {
+            var p = S.projects.Find(x => x.id == sale.project);
+            var stats = p?.stats ?? new float[Stat.Count];
+            int stars = Math.Max(1, Math.Min(5, (int)Math.Round(sale.appeal / 20f + 0.6f - sale.returnRate * 8 + (R.NextF() - 0.5f))));
+            // Praise for what they care about that it does best; a gripe about what they care about that it does worst.
+            int best = 0, worst = 0; float hi = -1, lo = 1e9f;
+            for (int i = 0; i < Stat.Count; i++)
+            {
+                if (seg.Wants[i] < 0.5f) continue;
+                if (stats[i] > hi) { hi = stats[i]; best = i; }
+                if (stats[i] < lo) { lo = stats[i]; worst = i; }
+            }
+            if (sale.returnRate > 0.08f) worst = Stat.Reliability;
+            string text = stars >= 4 ? Praise[best] : stars <= 2 ? Gripe[worst] : Praise[best] + " " + Gripe[worst];
+            return new Review { day = S.day, stars = stars, author = $"{sale.client}'s {sale.product}", segment = seg.Name, text = text };
         }
 
         public override void NextDay()
