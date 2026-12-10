@@ -46,6 +46,9 @@ static class Program
         kitDone:
         if (s.cash > 6000 && s.applicants.Count > 0 && s.staff.Count < s.items.Count(i => i.id == "desk") && g.ActiveProjects >= s.staff.Count)
             g.Hire(s.applicants.OrderByDescending(a => a.skill).First().uid);
+        // A product of its own once it can afford one (and never two at once).
+        if (g.CantStartOwn == null && s.cash > 15000 && !s.projects.Any(p => p.own && !p.done) && !s.sales.Any(x => x.own && !x.ended))
+            g.StartOwn("simple", "youngpro", "desk organiser");
         while (g.ActiveProjects < s.staff.Count + (s.cash > 4000 ? 1 : 0) && s.offers.Count > 0)
         {
             int best = 0; for (int i = 1; i < s.offers.Count; i++) if (s.offers[i].fee > s.offers[best].fee) best = i;
@@ -70,7 +73,7 @@ static class Program
             var e = g.Open(); if (e != null) throw new Exception($"day {d}: {e}");
             int guard = 0; while (!g.Tick(30)) if (++guard > 1000) throw new Exception("day never ended");
             var r = g.LastDay;
-            if (print) Console.WriteLine($"Day {g.S.day + 1,3} fees £{r.fees,6:0} out £{r.boughtIn + r.fixes + r.wages + r.rent,6:0} cash £{g.S.cash,7:0} rep {g.S.reputation,3:0} rating {g.S.rating:0.0} ({g.S.reviewCount}) staff {g.S.staff.Count} jobs {g.ActiveProjects} done {g.S.delivered} clean {g.S.deliveredClean}  {string.Join(" | ", r.moments.Take(3))}");
+            if (print) Console.WriteLine($"Day {g.S.day + 1,3} fees £{r.fees,6:0} sales £{r.sales,6:0} out £{r.boughtIn + r.fixes + r.wages + r.rent,6:0} cash £{g.S.cash,7:0} rep {g.S.reputation,3:0} rating {g.S.rating:0.0} ({g.S.reviewCount}) staff {g.S.staff.Count} jobs {g.ActiveProjects} done {g.S.delivered} clean {g.S.deliveredClean}  {string.Join(" | ", r.moments.Take(3))}");
             g.NextDay();
         }
         return g;
@@ -240,6 +243,64 @@ static class Program
             bool ok = false;
             for (int x = 0; x < g.S.gridW && !ok; x++) for (int y = 0; y < g.S.gridH && !ok; y++) ok = g.Place("ebench", x, y, 0) == null;
             return ok && Any() ? null : "no connected briefs with the bench";
+        });
+        // ---- Your own products (build step P4) ----
+        MakeGame Studio(ulong seed) { var g = MakeGame.NewCareer(seed); g.S.reputation = 15; g.S.cash = 40000; return g; }
+        Project Finish(MakeGame g, Project p) { while (!p.done) { p.work = p.need; p.atGate = true; var e = g.MoveOn(p.id); if (e != null) throw new Exception(e); } return p; }
+        T("you need a reputation and money in the bank before a product of your own", () =>
+        {
+            var g = MakeGame.NewCareer(31);
+            if (g.StartOwn("simple", "youngpro", "x") != null) return "started one on day one";
+            var h = Studio(31);
+            return h.StartOwn("simple", "youngpro", "x") != null ? null : h.CantStartOwn;
+        });
+        T("on your own product a surfacing problem costs you money", () =>
+        {
+            var g = Studio(32);
+            var p = g.StartOwn("simple", "youngpro", "desk tidy");
+            p.risks.Add(new RiskCard { id = "fit", made = (int)Stage.Prototype });
+            for (int st = 0; st < (int)Stage.Industrialise; st++) { p.work = p.need; p.atGate = true; g.MoveOn(p.id); }
+            if (p.surfaced != 1) return "it never surfaced";
+            float cash = g.S.cash;
+            Days(g, 1);
+            return g.LastDay.fixes > 0 ? null : "it cost nothing";
+        });
+        T("launching pays for tooling and stock; then it sells, earns and reorders", () =>
+        {
+            var g = Studio(33);
+            var p = g.StartOwn("simple", "youngpro", "desk tidy");
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = 70;
+            float cost = MakeGame.LaunchCost(p);
+            Finish(g, p);
+            float cash = g.S.cash;
+            Days(g, 1);
+            if (g.LastDay.stock < cost - 1) return $"paid {g.LastDay.stock:0} of {cost:0} at launch";
+            Days(g, 7 * 20);
+            var sale = g.S.sales.Find(x => x.own);
+            return sale.units > 0 && g.S.salesTotal > 0 && sale.profit > 0 ? null : $"{sale.units} sold, profit {sale.profit:0}";
+        });
+        T("with reordering off it sells out, and sales are missed", () =>
+        {
+            var g = Studio(34);
+            var p = g.StartOwn("simple", "youngpro", "desk tidy");
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = 70;
+            Finish(g, p);
+            g.S.sales.Find(x => x.own).reorder = false;
+            Days(g, 7 * 12);
+            var sale = g.S.sales.Find(x => x.own);
+            return sale.lost > 0 && sale.stock == 0 ? null : $"lost {sale.lost}, stock {sale.stock}";
+        });
+        T("a problem left in your own product comes back and costs you", () =>
+        {
+            var g = Studio(35);
+            var p = g.StartOwn("simple", "youngpro", "desk tidy");
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = 70;
+            Finish(g, p);
+            p.risks.Add(new RiskCard { id = "drop", made = (int)Stage.Verify });
+            g.S.callbacks.Add(new Callback { day = g.S.day + 2, client = g.S.studioName, product = p.product, risk = "drop", own = true });
+            float fixes = 0;
+            for (int d = 0; d < 5; d++) { Days(g, 1); fixes += g.LastDay.fixes; }
+            return fixes > 0 ? null : "it cost nothing";
         });
         return Harness.Summary();
     }

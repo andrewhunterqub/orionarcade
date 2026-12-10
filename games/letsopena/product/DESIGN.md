@@ -533,3 +533,24 @@ the studio's work; **a flop** (under 60%) costs a little the same way. New goal 
 Tests: 26 passing (5 new). `dotnet run -- market` reports how clients' products do across scripted careers: with
 every stage finished properly, about 40% hits, 45% steady, 15% flops (mostly inherited "polite interest" from the
 client's own research). Unit cost and margin matter from P4, when the products are the studio's own.
+
+**Step P4 done (10 December 2026): the investment ladder and your own products.**
+
+*Kit* (Build, Kit; each with its own model): render workstation (Define, Concept and Industrialise quicker), desktop
+3D printer (Prototype quicker, bureau bills halved), resin printer (better prototypes), workshop bench (CNC, laser,
+sewing: no bureau bills with a printer, soft goods), electronics bench (electromechanical and connected products),
+test lab (Verify in-house, finds hidden problems 60% more), photo corner (Launch quicker, stronger brand). Clients
+only bring soft goods, electromechanical, connected and medical work once the studio has the kit for it. Desks
+moved to their own Build tab, "Desks". Engine: `ItemDef.Cat` lets a game list items under a tab of its own.
+
+*Your own products* (Briefs tab, from reputation 10 and £5,000 in the bank): pick a product family and who it's for;
+all seven stages, no fee and no deadline. Problems that surface cost you money (`CostOf`). Launching pays for the
+family's tooling and a first order of about six weeks' stock (unit cost falls as manufacturability rises). It sells
+for as long as people buy it, limited by stock: reordering is automatic (can be switched off; a sell-out loses
+sales), you keep 60% of the shop price, returns are refunded, and anything left hidden comes back after launch as
+refunds, repairs or a recall, costing money and reputation. New goals (launch a product; £10,000 profit from your
+own) and a trophy (your own hit).
+
+Tests: 33 passing. Scripted careers over a year launch one product of their own and it's a hit; studios that do end
+the year around £75,000 against £25,000 without. Probably too generous: one for the balance pass (P8), along with
+client ratings (still about 2.5 to 3 stars).

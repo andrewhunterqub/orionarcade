@@ -98,8 +98,16 @@ namespace Make.Game
                 var pp = p;
                 var st = MakeContent.Stages[p.stage];
                 var card = El("card");
-                card.Add(Row(Lbl($"{Cap(p.product)} for {p.client}", "card-title"), Spacer(), Lbl(Money(p.fee), "price")));
-                card.Add(Lbl($"{MakeContent.Engagement(p.engagement).Name}  -  stage {p.stage - p.from + 1} of {p.to - p.from + 1}: {st.Name}  -  due day {p.dueDay + 1}" + (s.day > p.dueDay ? " (late)" : ""), "card-sub"));
+                if (p.own)
+                {
+                    card.Add(Row(Lbl($"Your own {p.product}", "card-title"), Spacer(), Lbl("yours", "price")));
+                    card.Add(Lbl($"Stage {p.stage + 1} of 7: {st.Name}  -  no deadline, and every bill is yours", "card-sub"));
+                }
+                else
+                {
+                    card.Add(Row(Lbl($"{Cap(p.product)} for {p.client}", "card-title"), Spacer(), Lbl(Money(p.fee), "price")));
+                    card.Add(Lbl($"{MakeContent.Engagement(p.engagement).Name}  -  stage {p.stage - p.from + 1} of {p.to - p.from + 1}: {st.Name}  -  due day {p.dueDay + 1}" + (s.day > p.dueDay ? " (late)" : ""), "card-sub"));
+                }
                 card.Add(Row(Lbl("Evidence", "row-label"), Bar(p.Evidence)));
                 card.Add(Row(Lbl("Quality", "row-label"), Bar(p.quality / 100f)));
                 // What the product's like, in the terms its market cares about most.
@@ -134,9 +142,14 @@ namespace Make.Game
             foreach (var x in Enumerable.Reverse(s.sales).Take(8))
             {
                 var card = El("card");
-                string state = !x.ended ? $"week {x.weeks} of {MakeGame.SaleWeeks}" : x.verdict == "hit" ? "a hit" : x.verdict == "flop" ? "didn't sell" : "sold steadily";
-                card.Add(Row(Lbl($"{Cap(x.product)} for {x.client}", "card-title"), Spacer(), Lbl(state, x.verdict == "hit" ? "good-text" : x.verdict == "flop" ? "bad-text" : "card-sub")));
-                card.Add(Lbl($"{x.units:#,0} sold of {x.forecast:#,0} forecast  -  {x.returns:#,0} returned  -  {Money(x.revenue)} of sales  -  appeal {x.appeal:0}", "card-sub"));
+                string state = x.own && !x.ended ? $"week {x.weeks}" + (x.verdict == "hit" ? ", a hit" : "") : !x.ended ? $"week {x.weeks} of {MakeGame.SaleWeeks}" : x.verdict == "hit" ? "a hit" : x.verdict == "flop" ? "didn't sell" : x.own ? "finished" : "sold steadily";
+                card.Add(Row(Lbl(x.own ? $"Your own {x.product}" : $"{Cap(x.product)} for {x.client}", "card-title"), Spacer(), Lbl(state, x.verdict == "hit" ? "good-text" : x.verdict == "flop" ? "bad-text" : "card-sub")));
+                card.Add(Lbl($"{x.units:#,0} sold of {x.forecast:#,0} forecast (first twelve weeks)  -  {x.returns:#,0} returned  -  {Money(x.revenue)} of sales  -  appeal {x.appeal:0}", "card-sub"));
+                if (x.own)
+                {
+                    card.Add(Lbl($"Profit so far {Money(x.profit)}  -  {x.stock:#,0} in stock" + (x.incoming > 0 ? $", {x.incoming:#,0} on the way" : "") + $"  -  {Money(x.unitCost)} each to make" + (x.lost > 0 ? $"  -  {x.lost:#,0} sales missed when it sold out" : ""), x.profit >= 0 ? "good-text" : "card-sub"));
+                    if (!x.ended) { var xx = x; var b = Btn(x.reorder ? "Reordering automatically (tap to stop)" : "Not reordering (tap to start)", () => { xx.reorder = !xx.reorder; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", x.reorder); card.Add(b); }
+                }
                 card.Add(Row(Lbl("Forecast", "row-label"), Bar(x.forecast <= 0 ? 0 : Math.Min(1f, x.units / x.forecast))));
                 Add(card);
             }
@@ -146,6 +159,7 @@ namespace Make.Game
         {
             var s = G.S;
             Add(Lbl("Client briefs", "side-title"));
+            OwnProduct();
             Add(Lbl($"New briefs every Monday. You can run {G.MaxProjects} projects at once (one more than your team). Bigger jobs and harder products come as your reputation grows (now {s.reputation:0}).", "hint"));
             var waiting = G.FamiliesWaitingOnKit();
             if (waiting.Count > 0) Add(Lbl("Clients won't bring you " + string.Join(", ", waiting.ConvertAll(f => $"{f.Name.ToLowerInvariant()} (needs the {Catalog.Item(f.Needs).Name.Split(':')[0].ToLowerInvariant()})")) + " until you have the kit (Build, Kit).", "hint"));
@@ -166,19 +180,53 @@ namespace Make.Game
             }
         }
 
+        string _ownFam, _ownSeg;
+
+        /// Starting a product of your own: pick a product family and who it's for.
+        void OwnProduct()
+        {
+            var s = G.S;
+            var why = G.CantStartOwn;
+            if (why != null && s.launched == 0 && s.projects.TrueForAll(p => !p.own)) { Add(Lbl($"Your own products: {why}.", "hint")); return; }
+            var card = El("card");
+            card.Add(Lbl("A product of your own", "card-title"));
+            if (why != null) { card.Add(Lbl(why + ".", "card-sub")); Add(card); return; }
+            card.Add(Lbl($"Your idea, your money, your margin: all seven stages with no fee coming in, then tooling and stock to pay for at launch. You keep {MakeGame.NetShare * 100:0}% of every sale after the shops take theirs.", "card-sub"));
+            var fams = G.OwnFamilies();
+            if (_ownFam == null || !fams.Exists(f => f.Id == _ownFam)) _ownFam = fams[0].Id;
+            var row = El("row", "wrap");
+            foreach (var f in fams) { var ff = f; var b = Btn(f.Name, () => { _ownFam = ff.Id; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", f.Id == _ownFam); row.Add(b); }
+            card.Add(Lbl("WHAT", "section")); card.Add(row);
+            if (_ownSeg == null) _ownSeg = MakeContent.Segments[0].Id;
+            var row2 = El("row", "wrap");
+            foreach (var g in MakeContent.Segments) { var gg = g; var b = Btn(g.Name, () => { _ownSeg = gg.Id; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", g.Id == _ownSeg); row2.Add(b); }
+            card.Add(Lbl("WHO FOR", "section")); card.Add(row2);
+            var fam = MakeContent.Family(_ownFam); var seg = MakeContent.Segment(_ownSeg);
+            card.Add(Lbl($"{seg.Name} care about {seg.Says}. A {fam.Name.ToLowerInvariant()} sells for about {Money(fam.Price)}; tooling up costs about {Money(fam.Tooling)}.", "card-sub"));
+            card.Add(Row(Spacer(), Btn("Start it", () =>
+            {
+                var name = fam.Products[UnityEngine.Random.Range(0, fam.Products.Length)];
+                var p = G.StartOwn(_ownFam, _ownSeg, name);
+                if (p == null) Flash("Can't start it now"); else { Flash($"Your own {name}: put someone on it in Projects.", true); OpenTab("Projects"); }
+                MarkDirty();
+            }, "btn-small", "btn-good")));
+            Add(card);
+        }
+
         void MoneyTab()
         {
             var s = G.S;
             Add(Lbl("Money", "side-title"));
             Add(TrophyButton(G));
-            Add(Lbl($"Rent {Money(MakeGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Fees are paid as each stage passes its gate, the rest when you hand over. Prototyping and testing are bought in for now (a print bureau, a test house).", "hint"));
+            Add(Lbl($"Rent {Money(MakeGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Fees are paid as each stage passes its gate, the rest when you hand over. Prototyping and testing are bought in (a print bureau, a test house) until you have the kit for them (Build, Kit).", "hint"));
+            if (s.launched > 0) Add(Lbl($"Your own products: {Money(G.OwnProfit)} profit so far, after tooling and stock.", G.OwnProfit >= 0 ? "good-text" : "bad-text"));
             Add(Row(Lbl("Reputation", "row-label"), Bar(s.reputation / 100f), Lbl($" {s.reputation:0}", "card-sub")));
             if (s.history.Count == 0) { Add(Lbl("Work a day to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))
             {
                 var card = El("card");
                 card.Add(Row(Lbl($"{MakeContent.DayNames[r.day % 7]}, day {r.day + 1}", "card-title"), Spacer(), Lbl((r.profit >= 0 ? "+" : "") + Money(r.profit), r.profit >= 0 ? "good-text" : "bad-text")));
-                card.Add(Lbl($"Fees {Money(r.fees)}  -  bought-in work {Money(r.boughtIn)}, wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
+                card.Add(Lbl($"Fees {Money(r.fees)}" + (r.sales != 0 ? $", sales {Money(r.sales)}" : "") + $"  -  bought-in work {Money(r.boughtIn)}" + (r.stock > 0 ? $", tooling and stock {Money(r.stock)}" : "") + (r.fixes > 0 ? $", putting things right {Money(r.fixes)}" : "") + $", wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
                 Add(card);
             }
         }
@@ -201,7 +249,7 @@ namespace Make.Game
             if (G.IsOpen) m.Add(Lbl("You can move on at the end of the day.", "hint"));
             else
             {
-                string go = last ? "Hand it over to the client" : $"Move on to {MakeContent.Stages[p.stage + 1].Name}";
+                string go = last ? (p.own ? $"Launch it: {Money(MakeGame.LaunchCost(p))} for tooling and {MakeGame.FirstOrder(p):#,0} to start with" : "Hand it over to the client") : $"Move on to {MakeContent.Stages[p.stage + 1].Name}";
                 m.Add(Btn(p.Evidence >= 0.99f ? go : go + " (early)", () => { var e = G.MoveOn(p.id); if (e != null) Flash(e); CloseOverlay(); _run.Save(); MarkDirty(); }, p.Evidence >= 0.99f ? "btn-primary" : "btn", "option"));
             }
             m.Add(Btn("Keep working on it", () => CloseOverlay(), "option"));
@@ -281,7 +329,8 @@ namespace Make.Game
             var kpis = El("row", "wrap");
             void K(string big, string small, string cls = null) => Kpi(kpis, big, small, cls);
             K(Money(r.fees), "fees");
-            K(Money(r.boughtIn + r.wages + r.rent), "costs");
+            if (r.sales != 0 || G.S.launched > 0) K(Money(r.sales), "own sales");
+            K(Money(r.boughtIn + r.fixes + r.stock + r.wages + r.rent), "costs");
             K((r.profit >= 0 ? "+" : "") + Money(r.profit), "profit", r.profit >= 0 ? "good-text" : "bad-text");
             K(G.ActiveProjects.ToString(), "projects on");
             K($"{G.S.reputation:0}", "reputation");

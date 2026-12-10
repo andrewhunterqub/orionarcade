@@ -44,13 +44,18 @@ namespace Make.Sim
             Goal.Of<MakeGame>("Reach a reputation of 20, when clients start offering full development", 800, g => g.S.reputation >= 20),
             Goal.Of<MakeGame>("Deliver a full development project, idea to launch", 1500, g => g.S.tags.Contains("full-delivered")),
             Goal.Of<MakeGame>("Have a client's product become a hit (sell 40% over its forecast)", 700, g => g.S.hits >= 1),
+            Goal.Of<MakeGame>("Launch a product of your own", 1000, g => g.S.launched >= 1),
+            Goal.Of<MakeGame>("Make £10,000 profit from your own products", 2000, g => g.S.sales.Exists(x => x.own) && SumOwnProfit(g.S) >= 10000),
         };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("clean", "Nothing hidden", "Hand over five jobs with no hidden risks left in them.", g => ((MakeGame)g).S.deliveredClean >= 5),
             new Trophy("idea-to-launch", "Idea to launch", "Deliver a full development project.", g => ((MakeGame)g).S.tags.Contains("full-delivered")),
+            new Trophy("own-hit", "Our own hit", "Have one of your own products become a hit.", g => ((MakeGame)g).S.ownHits >= 1),
             new Trophy("hit-maker", "Hit maker", "Have three clients' products become hits.", g => ((MakeGame)g).S.hits >= 3),
         };
+        static float SumOwnProfit(MakeState s) { float t = 0; foreach (var x in s.sales) if (x.own) t += x.profit; return t; }
+        public float OwnProfit => SumOwnProfit(S);
         public override bool IsOpen => Phase == Phase.Open;
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until the end of the day" : null;
@@ -212,6 +217,14 @@ namespace Make.Sim
             r.surfaced = true; p.surfaced++;
             p.need += days;
             p.quality = Math.Max(0, p.quality - (r.inherited ? 2 : 6));
+            if (p.own)
+            {
+                // Your product, your bill.
+                float cost = CostOf(r, at);
+                _pendingCost += cost;
+                News.Add($"{p.product}: {d.Surfaced} ({days:0} more days, and it's costing you {Money(cost)})");
+                return;
+            }
             if (!r.inherited) S.reputation = Math.Max(0, S.reputation - Math.Min(6, x));
             News.Add($"{p.product}: {d.Surfaced} ({days:0} more days" + (r.inherited ? ", from before you started)" : ", and the client's paying for it)"));
         }
@@ -225,6 +238,7 @@ namespace Make.Sim
             var p = S.projects.Find(x => x.id == projectId);
             if (p == null || p.done) return "That project's finished";
             if (Phase == Phase.Open) return "Wait until the end of the day";
+            if (p.own && p.stage >= p.to && S.cash - _pendingStock < LaunchCost(p)) return $"Launching needs {Money(LaunchCost(p))} for the tooling and the first stock";
             float gap = 1f - p.Evidence;
             if (gap > 0.01f)
             {
@@ -237,7 +251,7 @@ namespace Make.Sim
                 }
             }
             Pay(p, StageShare(p, p.stage));
-            if (p.stage >= p.to) Deliver(p);
+            if (p.stage >= p.to) { if (p.own) LaunchOwn(p); else Deliver(p); }
             else Enter(p, p.stage + 1);
             return null;
         }
@@ -322,6 +336,18 @@ namespace Make.Sim
                 if (c.day > S.day) continue;
                 S.callbacks.RemoveAt(i);
                 var d = MakeContent.Risk(c.risk);
+                if (c.own)
+                {
+                    // In your customers' hands: refunds, repairs, maybe a recall, and your name on it.
+                    var r0 = new RiskCard { id = c.risk, made = (int)d.From };
+                    float cost = d.Cost * Math.Min(4f, Escalation(r0, MakeContent.AfterLaunch));
+                    _pendingCost += cost;
+                    var own = S.sales.Find(x => x.own && x.product == c.product);
+                    if (own != null) own.profit -= cost;
+                    S.reputation = Math.Max(0, S.reputation - 2);
+                    News.Add($"Your {c.product}: {d.Surfaced} Putting it right costs {Money(cost)}.");
+                    continue;
+                }
                 // Your own shortcut costs you dearly; a problem of theirs you didn't spot, less so.
                 S.reputation = Math.Max(0, S.reputation - (c.inherited ? 1 : 4));
                 _pendingReviews.Add(new Review { day = S.day, stars = c.inherited ? 2 : 1, author = c.client, segment = "After hand-over", text = $"Our {c.product}: {d.Surfaced[0].ToString().ToLowerInvariant()}{d.Surfaced.Substring(1)}" });
@@ -329,10 +355,11 @@ namespace Make.Sim
             }
             if (S.DayOfWeek == 4) SellWeek(rec);
             rec.fees = _pendingFees; rec.fixes += _pendingCost;
+            rec.sales = _pendingSales; rec.stock = _pendingStock;
             rec.wages = WagesPerDay(); rec.rent = Rent;
-            rec.profit = rec.fees - rec.boughtIn - rec.fixes - rec.wages - rec.rent;
+            rec.profit = rec.fees + rec.sales - rec.boughtIn - rec.fixes - rec.stock - rec.wages - rec.rent;
             S.cash += rec.profit;
-            _pendingFees = 0; _pendingCost = 0;
+            _pendingFees = 0; _pendingCost = 0; _pendingSales = 0; _pendingStock = 0;
             rec.reviews.AddRange(_pendingReviews); _pendingReviews.Clear();
             AddReviews(rec.reviews);
             rec.moments.AddRange(News);
@@ -430,6 +457,65 @@ namespace Make.Sim
             return m;
         }
 
+        // =====================================================================================
+        //  Your own products (DESIGN.md 6): your idea, your money, your margin
+        // =====================================================================================
+
+        static string Money(float v) => (v < 0 ? "-£" : "£") + Math.Abs(v).ToString("#,0");
+        public const float OwnRep = 10, OwnCash = 5000;
+        /// Of every sale at the shop price, what reaches the studio (shops, platforms and postage take the rest).
+        public const float NetShare = 0.6f;
+
+        /// Why you can't start a product of your own yet (null if you can).
+        public string CantStartOwn =>
+            S.reputation < OwnRep ? $"Build a reputation of {OwnRep:0} first (now {S.reputation:0}): banks and suppliers want to know you can deliver" :
+            S.cash < OwnCash ? $"Have {Money(OwnCash)} in the bank first: you'll be paying for everything" :
+            ActiveProjects >= MaxProjects ? "You've got as many projects as you can staff" : null;
+
+        public List<FamilyDef> OwnFamilies() => MakeContent.Families.FindAll(f => f.UnlockRep <= S.reputation && (f.Needs == null || Has(f.Needs)));
+
+        /// Starts a product of your own: all seven stages, no fee and no deadline. Every bill is yours.
+        public Project StartOwn(string family, string segment, string product)
+        {
+            if (CantStartOwn != null || MakeContent.Family(family) == null || MakeContent.Segment(segment) == null) return null;
+            if (!OwnFamilies().Exists(f => f.Id == family)) return null;
+            var p = new Project { id = S.nextProject++, engagement = "own", own = true, client = S.studioName, product = product, family = family, segment = segment, from = 0, to = (int)Stage.Launch, fee = 0, startDay = S.day, dueDay = S.day + 9999 };
+            for (int k = 0; k < Stat.Count; k++) p.stats[k] = 15;
+            S.projects.Add(p);
+            Enter(p, 0);
+            return p;
+        }
+
+        /// What each unit costs to make: the family's price, less the better its manufacturability.
+        public static float UnitCost(Project p) => MakeContent.Family(p.family).Price * (0.6f - 0.35f * p.stats[Stat.Make] / 100f);
+        /// The first stock order: about six weeks of what you expect to sell.
+        public static int FirstOrder(Project p)
+        {
+            var seg = MakeContent.Segment(p.segment); var fam = MakeContent.Family(p.family);
+            float n = 0; for (int w = 0; w < 6; w++) n += seg.Size * fam.Demand * Curve(w);
+            return (int)Math.Max(50, Math.Round(n * Math.Min(2f, (float)Math.Pow(Appeal(p) / ForecastAppeal, 2)) / 10) * 10);
+        }
+        public static float LaunchCost(Project p) => MakeContent.Family(p.family).Tooling + FirstOrder(p) * UnitCost(p);
+
+        float _pendingStock, _pendingSales;
+
+        /// Launches your own product: pays for tooling and the first stock, and puts it on sale.
+        void LaunchOwn(Project p)
+        {
+            p.done = true; p.team.Clear();
+            S.launched++;
+            float unit = UnitCost(p); int order = FirstOrder(p);
+            _pendingStock += MakeContent.Family(p.family).Tooling + order * unit;
+            Launch(p);
+            var sale = S.sales[S.sales.Count - 1];
+            sale.own = true; sale.share = 1; sale.stock = order; sale.unitCost = unit;
+            sale.profit = -(MakeContent.Family(p.family).Tooling + order * unit);
+            foreach (var r in p.risks)
+                if (!r.found && !r.surfaced)
+                    S.callbacks.Add(new Callback { day = S.day + R.Range(10, 40), client = S.studioName, product = p.product, risk = r.id, own = true });
+            News.Add($"Launched: your {p.product}, with {order:#,0} in stock at {Money(unit)} each to make.");
+        }
+
         /// A fresh set of briefs now (tests).
         public void NextDayForTest() => Offers();
 
@@ -469,7 +555,7 @@ namespace Make.Sim
                 appeal = MakeContent.Appeal(seg, stats), forecast = Forecast(seg, fam), share = (p.to - p.from + 1) / 7f,
                 returnRate = 0.02f + 0.03f * (100 - stats[Stat.Reliability]) / 100f + 0.04f * faults, demandFlaw = demand, verdict = "",
             });
-            while (S.sales.Count > 24) { int old = S.sales.FindIndex(x => x.ended); if (old < 0) break; S.sales.RemoveAt(old); }
+            while (S.sales.Count > 30) { int old = S.sales.FindIndex(x => x.ended); if (old < 0) break; S.sales.RemoveAt(old); }
         }
 
         /// A week of sales for every product on sale (the figures come in on Fridays).
@@ -481,31 +567,56 @@ namespace Make.Sim
                 var seg = MakeContent.Segment(sale.segment); var fam = MakeContent.Family(sale.family);
                 float units = seg.Size * fam.Demand * (float)Math.Pow(sale.appeal / ForecastAppeal, 2) * Curve(sale.weeks) * (sale.demandFlaw ? 0.4f : 1f) * (0.85f + 0.3f * R.NextF());
                 units = (float)Math.Round(units);
+                if (sale.own)
+                {
+                    // Last week's restock arrives; you can only sell what's on the shelf.
+                    sale.stock += sale.incoming; sale.incoming = 0;
+                    float demand = units;
+                    units = Math.Min(units, sale.stock);
+                    if (demand > units) { sale.lost += demand - units; News.Add($"Your {sale.product} sold out this week: {demand - units:#,0} sales missed."); }
+                    sale.stock -= units;
+                    float takings = units * fam.Price * NetShare, refunds = (float)Math.Round(units * sale.returnRate) * fam.Price * NetShare;
+                    _pendingSales += takings - refunds; S.salesTotal += takings - refunds;
+                    sale.profit += takings - refunds;
+                    // Order more when there's under two weeks left (it takes a week to come).
+                    if (sale.reorder && sale.stock < demand * 2 && demand >= 5)
+                    {
+                        float order = (float)Math.Round(demand * 4 / 10) * 10, cost = order * sale.unitCost;
+                        if (order > 0 && S.cash - _pendingStock > cost + 1000) { sale.incoming = order; _pendingStock += cost; sale.profit -= cost; }
+                    }
+                }
                 sale.weekly.Add(units);
                 sale.units += units;
                 sale.returns += (float)Math.Round(units * sale.returnRate);
                 sale.revenue += units * fam.Price;
                 sale.weeks++;
                 rec.customers.Add(CustomerReview(sale, seg));
+                if (sale.own && sale.weeks > SaleWeeks && !sale.ended)
+                {
+                    // Your own product sells on until people stop buying it.
+                    if (units < 5 && sale.incoming == 0) { sale.ended = true; News.Add($"Your {sale.product} has run its course: {sale.units:#,0} sold, {Money(sale.profit)} profit."); }
+                    continue;
+                }
                 if (sale.weeks < SaleWeeks) continue;
-                sale.ended = true;
+                if (!sale.own) sale.ended = true;
                 float ratio = sale.forecast <= 0 ? 1 : sale.units / sale.forecast;
                 if (ratio >= 1.4f)
                 {
-                    sale.verdict = "hit"; S.hits++;
+                    sale.verdict = "hit";
+                    if (sale.own) S.ownHits++; else S.hits++;
                     S.reputation = Math.Min(100, S.reputation + 1 + 3 * sale.share);
-                    News.Add($"{sale.client}'s {sale.product} is a hit: {sale.units:#,0} sold in twelve weeks, {ratio * 100 - 100:0}% over the forecast.");
+                    News.Add($"{(sale.own ? "Your" : sale.client + "'s")} {sale.product} is a hit: {sale.units:#,0} sold in twelve weeks, {ratio * 100 - 100:0}% over the forecast.");
                 }
                 else if (ratio < 0.6f)
                 {
                     sale.verdict = "flop";
                     S.reputation = Math.Max(0, S.reputation - 2 * sale.share);
-                    News.Add($"{sale.client}'s {sale.product} hasn't sold: {sale.units:#,0} in twelve weeks, well under the forecast.");
+                    News.Add($"{(sale.own ? "Your" : sale.client + "'s")} {sale.product} hasn't sold: {sale.units:#,0} in twelve weeks, well under the forecast.");
                 }
                 else
                 {
                     sale.verdict = "steady";
-                    News.Add($"{sale.client}'s {sale.product} has sold {sale.units:#,0} in its first twelve weeks.");
+                    News.Add($"{(sale.own ? "Your" : sale.client + "'s")} {sale.product} has sold {sale.units:#,0} in its first twelve weeks.");
                 }
             }
         }
@@ -542,7 +653,7 @@ namespace Make.Sim
             Applicants();
             if (S.DayOfWeek == 0 || S.offers.Count == 0) Offers();
             // A finished last stage hands itself over: the client's waiting.
-            foreach (var p in S.projects.ToArray()) if (!p.done && p.atGate && p.stage >= p.to) MoveOn(p.id);
+            foreach (var p in S.projects.ToArray()) if (!p.done && !p.own && p.atGate && p.stage >= p.to) MoveOn(p.id);
             RollEvent();
         }
     }

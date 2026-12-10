@@ -33,6 +33,7 @@ namespace Make.Sim
         public List<RiskCard> risks = new List<RiskCard>();
         public int found, surfaced;
         public float[] stats = new float[Stat.Count];   // what the product is like (0..100 each)
+        public bool own;                // the studio's own product (no fee; the studio pays for everything and keeps the margin)
         public float Evidence => need <= 0 ? 1f : Math.Min(1f, work / need);
         public int Hidden => risks.FindAll(r => !r.found && !r.surfaced).Count;
     }
@@ -47,6 +48,9 @@ namespace Make.Sim
         public float appeal, forecast, units, returns, revenue, share;   // share: how much of the product was the studio's work (0..1)
         public float returnRate;
         public bool demandFlaw, ended;
+        // The studio's own products (build step P4): stock, cost and profit. They sell for as long as people buy them.
+        public bool own, reorder = true;
+        public float stock, incoming, unitCost, profit, lost;
         public string verdict;          // "hit", "flop" or "" once it's ended
         public List<float> weekly = new List<float>();
     }
@@ -66,7 +70,7 @@ namespace Make.Sim
     {
         public int day;
         public string client, product, risk;
-        public bool inherited;
+        public bool inherited, own;
     }
 
     [Serializable]
@@ -74,6 +78,7 @@ namespace Make.Sim
     {
         public int day;
         public float fees, boughtIn, fixes, wages, rent, profit;
+        public float sales, stock;      // own products: takings, and what went on tooling and stock
         public string weather;
         public List<string> moments = new List<string>();
         public List<Review> reviews = new List<Review>();
@@ -89,7 +94,8 @@ namespace Make.Sim
         public List<Callback> callbacks = new List<Callback>();
         public List<DayRecord> history = new List<DayRecord>();
         public List<Sale> sales = new List<Sale>();
-        public int hits;
+        public int hits, ownHits, launched;
+        public float salesTotal;
         public int nextProject = 1, delivered, deliveredClean;
         public float feesTotal;
         public string studioName = "Your studio";

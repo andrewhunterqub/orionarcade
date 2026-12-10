@@ -61,6 +61,7 @@ namespace Make.Sim
         public float Demand;            // how many sell, relative to a simple consumer product
         public float Price;             // a typical shop price (£)
         public string Needs;            // kit the studio must have before clients bring these (an item id), or null
+        public float Tooling;           // what it costs to tool up for production (£), for the studio's own products
     }
 
     /// Who a product is for (DESIGN.md 5a).
@@ -115,15 +116,15 @@ namespace Make.Sim
 
         public static readonly List<FamilyDef> Families = new List<FamilyDef>
         {
-            new FamilyDef { Id = "simple", Demand = 1.0f, Price = 15, Name = "Simple consumer product", Sector = "Consumer", Complexity = 0.8f, UnlockRep = 0, Products = new[] { "phone stand", "wall hook", "cable tidy", "kitchen scraper", "bike bottle cage" } },
-            new FamilyDef { Needs = "workshop", Id = "soft", Demand = 0.9f, Price = 35, Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
-            new FamilyDef { Id = "home", Demand = 0.7f, Price = 60, Name = "Home and furniture", Sector = "Home", Complexity = 1.0f, UnlockRep = 8, Products = new[] { "desk lamp", "wall shelf", "planter", "side table" } },
-            new FamilyDef { Id = "outdoor", Demand = 0.6f, Price = 45, Name = "Outdoor and sport", Sector = "Outdoor", Complexity = 1.1f, UnlockRep = 12, Products = new[] { "camping stove stand", "climbing chalk bag", "insulated bottle", "kayak mount" } },
-            new FamilyDef { Id = "kids", Demand = 0.7f, Price = 30, Name = "Children's product", Sector = "Children's", Complexity = 1.3f, UnlockRep = 18, Products = new[] { "stacking toy", "bath seat", "nursery night light" } },
-            new FamilyDef { Needs = "ebench", Id = "electro", Demand = 0.5f, Price = 80, Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
-            new FamilyDef { Needs = "ebench", Id = "connected", Demand = 0.45f, Price = 120, Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
-            new FamilyDef { Needs = "testlab", Id = "medical", Demand = 0.25f, Price = 200, Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
-            new FamilyDef { Id = "industrial", Demand = 0.15f, Price = 600, Name = "Industrial and scientific", Sector = "Industrial", Complexity = 1.8f, UnlockRep = 30, Products = new[] { "benchtop sensor enclosure", "test fixture", "switch panel" } },
+            new FamilyDef { Tooling = 2500, Id = "simple", Demand = 1.0f, Price = 15, Name = "Simple consumer product", Sector = "Consumer", Complexity = 0.8f, UnlockRep = 0, Products = new[] { "phone stand", "wall hook", "cable tidy", "kitchen scraper", "bike bottle cage" } },
+            new FamilyDef { Needs = "workshop", Tooling = 1500, Id = "soft", Demand = 0.9f, Price = 35, Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
+            new FamilyDef { Tooling = 4000, Id = "home", Demand = 0.7f, Price = 60, Name = "Home and furniture", Sector = "Home", Complexity = 1.0f, UnlockRep = 8, Products = new[] { "desk lamp", "wall shelf", "planter", "side table" } },
+            new FamilyDef { Tooling = 4500, Id = "outdoor", Demand = 0.6f, Price = 45, Name = "Outdoor and sport", Sector = "Outdoor", Complexity = 1.1f, UnlockRep = 12, Products = new[] { "camping stove stand", "climbing chalk bag", "insulated bottle", "kayak mount" } },
+            new FamilyDef { Tooling = 6000, Id = "kids", Demand = 0.7f, Price = 30, Name = "Children's product", Sector = "Children's", Complexity = 1.3f, UnlockRep = 18, Products = new[] { "stacking toy", "bath seat", "nursery night light" } },
+            new FamilyDef { Needs = "ebench", Tooling = 12000, Id = "electro", Demand = 0.5f, Price = 80, Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
+            new FamilyDef { Needs = "ebench", Tooling = 15000, Id = "connected", Demand = 0.45f, Price = 120, Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
+            new FamilyDef { Needs = "testlab", Tooling = 20000, Id = "medical", Demand = 0.25f, Price = 200, Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
+            new FamilyDef { Tooling = 5000, Id = "industrial", Demand = 0.15f, Price = 600, Name = "Industrial and scientific", Sector = "Industrial", Complexity = 1.8f, UnlockRep = 30, Products = new[] { "benchtop sensor enclosure", "test fixture", "switch panel" } },
         };
         public static FamilyDef Family(string id) => Families.Find(f => f.Id == id);
 
@@ -193,6 +194,7 @@ namespace Make.Sim
             new EngagementDef { Id = "concept", Name = "Concept and prototype support", Blurb = "Concepts, CAD and prototypes, and what to test first.", From = Stage.Concept, To = Stage.Prototype, FeePerDay = 390, MinRep = 4, Inherited = 1 },
             new EngagementDef { Id = "dfm", Name = "Design-for-manufacture review", Blurb = "Their design, made makeable and cheaper before the tooling is cut.", From = Stage.Industrialise, To = Stage.Industrialise, FeePerDay = 450, MinRep = 8, Inherited = 2 },
             new EngagementDef { Id = "verify", Name = "Testing and design freeze", Blurb = "Prove it's ready: tests, fixes and a frozen design.", From = Stage.Verify, To = Stage.Verify, FeePerDay = 430, MinRep = 12, Inherited = 2 },
+            new EngagementDef { Id = "own", Name = "Your own product", Blurb = "Your idea, your money, your margin.", From = Stage.Discover, To = Stage.Launch, FeePerDay = 0, MinRep = 9999, Inherited = 0 },
             new EngagementDef { Id = "full", Name = "Full development", Blurb = "Take their idea all the way from research to launch.", From = Stage.Discover, To = Stage.Launch, FeePerDay = 370, MinRep = 20, Inherited = 0 },
         };
         public static EngagementDef Engagement(string id) => Engagements.Find(e => e.Id == id);
