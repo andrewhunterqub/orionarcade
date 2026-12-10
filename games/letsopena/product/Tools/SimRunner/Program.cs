@@ -339,6 +339,13 @@ static class Program
             if (!up.done) return "the upgrade never finished";
             return sale.unitCost < cost && sale.upgrades == 1 && sale.weeks < weeks ? null : $"cost {cost:0.00} -> {sale.unitCost:0.00}, weeks {weeks} -> {sale.weeks}";
         });
+        T("briefs pair products with markets that make sense", () =>
+        {
+            var g = MakeGame.NewCareer(52); g.S.reputation = 60; g.S.cash = 90000; g.S.day = 60;
+            foreach (var k in new[] { "workshop", "ebench", "testlab" }) { bool ok = false; for (int x = 0; x < g.S.gridW && !ok; x++) for (int y = 0; y < g.S.gridH && !ok; y++) ok = g.Place(k, x, y, 0) == null; }
+            for (int w = 0; w < 40; w++) { g.NextDayForTest(); foreach (var b in g.S.offers) if (b.upgradeOf == 0 && Array.IndexOf(MakeContent.Family(b.family).Markets, b.segment) < 0) return $"{b.product} for {b.segment}"; }
+            return null;
+        });
         T("the QA studio has kit, products on sale and an upgrade brief", () =>
         {
             var g = MakeGame.NewCareer(51); g.QaStudio();

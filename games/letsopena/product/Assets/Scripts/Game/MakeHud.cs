@@ -139,7 +139,7 @@ namespace Make.Game
             var s = G.S;
             if (s.sales.Count == 0) return;
             Add(Lbl("ON SALE", "section"));
-            Add(Lbl("Your clients' products, after hand-over. Figures come in on Fridays. A hit does wonders for your reputation; a flop of your own design doesn't.", "hint"));
+            Add(Lbl("Your own products, and your clients' after hand-over. Figures come in on Fridays. A hit does wonders for your reputation; a flop of your own design doesn't.", "hint"));
             foreach (var x in Enumerable.Reverse(s.sales).Take(8))
             {
                 var card = El("card");

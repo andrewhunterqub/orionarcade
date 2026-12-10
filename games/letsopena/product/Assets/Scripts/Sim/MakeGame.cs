@@ -141,7 +141,7 @@ namespace Make.Sim
             {
                 var e = engagements[R.Range(0, engagements.Count)];
                 var f = families[R.Range(0, families.Count)];
-                var b = new Brief { engagement = e.Id, client = MakeContent.ClientName(R), family = f.Id, segment = MakeContent.Segments[R.Range(0, MakeContent.Segments.Count)].Id, product = f.Products[R.Range(0, f.Products.Length)] };
+                var b = new Brief { engagement = e.Id, client = MakeContent.ClientName(R), family = f.Id, segment = f.Markets[R.Range(0, f.Markets.Length)], product = f.Products[R.Range(0, f.Products.Length)] };
                 b.fee = Fee(b);
                 b.days = (int)Math.Ceiling(Need(e.Id, f.Id) * 2.2f) + 5;   // one suitable person manages about 0.6 person-days of progress a day
                 S.offers.Add(b);
