@@ -235,9 +235,53 @@ at launch**, and the game makes you feel it.
 - **Sales curve:** demand comes from desirability, brand, price, reviews, season and competitors, and fades over
   time unless refreshed.
 - **Reviews and returns:** surfaced risk cards turn into bad reviews, warranty claims, returns and, at worst, a recall.
-- **Looking after it:** support load, a **cost-down** project (a short loop through Define → Industrialise to
-  take cost out), a **version 2** (keeps the brand, starts further along), a **product family** (variants share
+- **Looking after it:** support load, **upgrade projects** (section 9a), a **product family** (variants share
   parts and tooling), and **end of life** (take-back or a repairable design wins the sustainability crowd).
+
+## 9a. Upgrade projects
+
+A product on sale is never finished. **Upgrade projects** improve an existing product, yours or a client's, and
+they're a big part of the game: shorter and cheaper than a new product, but with their own traps. Each one starts
+partway along the pipeline, carrying over the evidence the product already has, and loops back through only the
+stages the change touches.
+
+| Upgrade | Why you'd do it | Stages it goes back through | What it changes | Its own risks |
+|---|---|---|---|---|
+| **Cost-down** | Margin squeezed, a retailer wants a lower price | Define → Concept (light) → Verify → Industrialise | Unit cost ↓ | Quality drops with the cost; customers notice |
+| **Sustainability redesign** | Eco-conscious buyers, regulations, awards | Define → Concept → Prototype → Verify → Industrialise | Sustainability ↑ (recycled or bio-based material, fewer parts, less packaging, repairable) | New material behaves differently; may cost more |
+| **New features** | Reviews ask for it, a competitor has it | Discover (light) → Define → Concept → Prototype → Verify → Industrialise | Desirability and function ↑, price can rise | Feature creep, new failure modes, re-certification |
+| **Change supplier** | Price, quality, a supplier closes, a shorter lead time | Industrialise (and Verify on first parts) | Cost, quality, lead time, reliability of supply | First-off parts differ from the old supplier's; transfer of tooling |
+| **Change material** | Cost, feel, strength, sustainability, a shortage | Concept (light) → Prototype → Verify → Industrialise | Cost, function, sustainability | Shrinkage and fit change, new tests needed, colour match |
+| **Change process** | Volume has grown (3D print → bridge tool → injection mould; fabrication → casting), or shrunk | Industrialise, with design changes for the new process (DFM) | Unit cost, tooling cost, lead time | Design must change to suit the process; new tooling risk |
+| **Reliability fix** | Returns, warranty claims, a surfaced risk card | Prototype → Verify → Industrialise | Reliability ↑, returns ↓ | Fix one thing, break another; a recall if it's too late |
+| **Compliance update** | A standard changes, entering a new country | Define → Verify | Can keep selling, or sell in a new market | Certification fees, a forced redesign if it fails |
+| **Range extension** | New colours, sizes, a pro or junior version | Concept → Prototype (light) → Industrialise | A new variant sharing parts and tooling | Too many variants: stock spread thin |
+| **Packaging and brand refresh** | Tired look, a new channel (retail needs shelf-ready packs) | Concept → Industrialise (packaging only) | Brand ↑, shipping cost | Retailer rejects the pack; old packs left over |
+
+**Running change or new version.** Each upgrade goes on sale one of two ways:
+
+- **Running change:** the improved product quietly replaces the old one. It's quick and cheap. Old stock still has to
+  sell first (or be written off), and spare parts must still fit products already sold.
+- **New version (v2):** a launch of its own, with new marketing and a higher price. Version 1 customers may wait for
+  it (sales dip before launch), and you decide whether to keep version 1 on sale as the cheaper option.
+
+**Change control.** Any change to a frozen design reopens Verify for the parts it touches. Skipping that
+re-verification is the classic upgrade shortcut, and it leaves the same hidden risk cards as a new product: the
+cheaper plastic that cracks in winter, the new supplier whose parts don't quite fit.
+
+**Where upgrades come from:**
+
+- **Your own products:** prompted by sales and review data (the Products tab shows what customers complain about and
+  where the margin goes), rising material or freight costs, a competitor, a supplier closing, a regulation change, or a
+  morning event.
+- **Client work:** the ongoing-support retainer (section 6) is mostly upgrade work. Clients from earlier projects come
+  back with "make it cheaper", "make it greener" or "our supplier has gone bust", and repeat clients are worth more
+  reputation.
+- **Andrew's debrief** after a launch suggests the upgrade the evidence points to.
+
+Upgrades keep a product earning for years: a well-looked-after product with a couple of cost-downs and a
+sustainability redesign can outsell a string of new launches. One of the trophies is for a product still selling
+after five years.
 
 ## 10. Iteration is the point
 
@@ -246,7 +290,8 @@ Going back is not failure, it's design:
 - **Re-do a stage** with different people or a bigger budget when the evidence is poor.
 - **Go back a step** when a test fails: back to Prototype from Verify, back to Concept if a new competitor appears.
 - **Prototype rounds** are explicitly iterative: each round finds and fixes issues; you decide when it's good enough.
-- **Version 2** uses what customers said about version 1.
+- **Upgrade projects** (section 9a) improve a product already on sale: cheaper, greener, new features, a different
+  supplier, material or process. Version 2 uses what customers said about version 1.
 - The **season review** (from the series) shows how your projects went and where the money went.
 
 ## 11. Hands-on moments (the shared timing bar, and a few of its own)
@@ -333,6 +378,7 @@ the interesting change happens between days, at the gates and in the market.
 | P2 | Product model, product families and market segments: stats, unit cost, demand, sales curve, reviews, returns; a scripted player | M |
 | P3 | Studio in Unity on the engine: build, staff, the Projects board, gate screens, Andrew as mentor, Orion links | L |
 | P4 | Investment ladder (bought-in services → own machines and lab) and own products with self-funding | M |
+| P4a | Upgrade projects: starting partway along the pipeline, change control, running change or new version, old stock | M |
 | P5 | Manufacturing and logistics: routes, suppliers, tooling, stock, freight | M |
 | P6 | Procedural product view (grey print to boxed product) for each product family, and the product shelf | M |
 | P7 | Funding (pre-orders, crowdfunding, loans, investors), hands-on moments, events, goals, trophies, scenarios, daily | M |
@@ -351,5 +397,7 @@ a handful of product families, and Andrew at the gates. Own products follow with
    (section 14).
 4. **A wide range of product types and target markets:** nine product families and ten market segments (section 5).
 5. **Andrew is the mentor,** playing himself in Orion's voice; his lines are his to approve (section 13).
+6. **Upgrade projects** on products already on sale, for clients and for the studio's own products: cost-down,
+   sustainability, new features, supplier, material or process changes and more (section 9a).
 
 Still open: Andrew's sign-off on the mentor's lines, and whether to make a classroom or workshop version later.
