@@ -72,3 +72,5 @@
 .overlay { background-color: rgba(10, 15, 26, 0.74); }
 .tooltip { background-color: rgba(11, 16, 27, 0.92); }
 .portrait { background-color: rgb(62, 94, 154); }
+.axis-dot { border-color: rgb(11, 16, 27); }
+.unity-base-slider__tracker { background-color: rgba(233, 238, 247, 0.15); }
