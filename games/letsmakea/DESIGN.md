@@ -1,17 +1,19 @@
-# Let's Make A Product! (working title): design document
+# Let's Make A Product!: design document
 
 *A product development studio sim: take physical products from a hunch to the shelf and beyond. Built on the
-Let's Open A… engine. Draft for the owner, December 2026.*
+Let's Open A… engine. Owner's decisions of 10 December 2026 are folded in (section 17).*
 
 ---
 
 ## 1. The pitch
 
-You start as a lone product designer with a laptop and a cheap 3D printer in a spare room. Clients bring you
-half-formed ideas; you also dream up products of your own. Take each one through research, concepts, prototypes,
-testing, tooling, manufacture, shipping and launch, then keep it alive: fix what customers complain about, take
-cost out, bring out the version 2, build a product family. Grow the spare room into a studio with a workshop, a
-test lab and a team.
+You start as a lone product designer with a laptop in a spare room, taking on client work: an advice call
+here, a design-for-manufacture review there, then whole products from idea to launch. Prototypes and tests are
+bought in at first. Every fee is a choice: save it, or invest it in your own printers, workshop and test lab, and
+eventually in products of your own, paid for with your own money. Take each product through research, concepts,
+prototypes, testing, tooling, manufacture, shipping and launch, then keep it alive: fix what customers complain
+about, take cost out, bring out the version 2, build a product family. Grow the spare room into a studio with a
+workshop, a test lab and a team, with Andrew from Orion Design as your mentor at every gate.
 
 **The heart of it, straight from Orion's own process:** every stage ends with *evidence that it is safe to move on*.
 You can always rush ahead (it saves time and money now), but every shortcut leaves a hidden **risk** in the
@@ -99,23 +101,91 @@ thorough stages can **find** hidden risks early (they turn face up while they're
 buttons or details, logo), so the player sees their design change through the rounds, from a rough grey print to
 a finished, branded product in its box. That's done in code with the series art kit, with no hand-made art needed per product.
 
+## 5a. Products and markets
+
+The game covers a wide range of physical products, each with its own development needs, risks and buyers. Product
+types unlock as the studio's capability grows (you can't take on a connected device without an electronics bench
+and an engineer who knows the radio rules).
+
+| Family | Examples | What makes it different |
+|---|---|---|
+| **Simple consumer products** | Phone stand, wall hook, kitchen tool, bike accessory | Quick, cheap to tool, crowded market: design and brand decide |
+| **Soft goods** | Bags, travel accessories, pet beds, wearable straps | Cut-and-sew suppliers, fabric choice, sizing |
+| **Home and furniture** | Lamp, shelving, planter, small furniture | Bulky to ship, finish quality, flat-pack design |
+| **Outdoor and sport** | Camping kit, fitness gear, water bottles | Durability and weather tests, seasonal sales |
+| **Children's products** | Toys, nursery items | Strict safety standards, parents read every review |
+| **Electromechanical** | Kitchen appliance, power tool accessory, motorised device | Electronics bench, electrical safety certification |
+| **Connected devices** | Smart sensor, tracker, home gadget | Firmware, radio certification, app support costs after launch |
+| **Medical and health** | Mobility aid, monitoring device | Regulatory approval, long Verify, high price, slow but steady sales |
+| **Industrial and scientific** | Benchtop instrument, test fixture, sensor enclosure | Small volumes, CNC and sheet metal, specialist buyers who pay for precision |
+
+**Target markets.** Every brief names who it's for, and each **market segment** has its own wants, price
+sensitivity, size and way of finding products:
+
+| Segment | Cares about | Price sensitivity | Finds products through |
+|---|---|---|---|
+| Students | Price, looks | High | Social media, word of mouth |
+| Young professionals | Design, convenience | Medium | Social media, online shops |
+| Families with young children | Safety, durability, value | High | Reviews, retail |
+| Older adults | Ease of use, reliability | Medium | Retail, recommendations |
+| Enthusiasts and hobbyists | Performance, detail | Low | Forums, specialist shops, crowdfunding |
+| Outdoor and sport | Toughness, weight | Medium | Specialist shops, reviews |
+| Eco-conscious buyers | Repairability, materials, packaging | Low | Word of mouth, ethical shops |
+| Professionals and trade | Reliability, time saved | Low | Distributors, trade shows |
+| Healthcare buyers | Compliance, evidence | Low (but slow) | Procurement, clinical trials |
+| Businesses (B2B) | Cost, lead time, support | Medium | Direct sales, tenders |
+
+Discover is where you learn what a segment really wants (and whether it exists). Define fixes the price point for
+it. The wrong segment, or a product designed for "everyone", is one of the commonest hidden risks.
 ## 6. Two ways to earn
 
-**Client projects (the consultancy).** Fictional clients bring briefs at different points, like Orion's real
-engagement levels: a one-off advice call, a design-for-manufacture review of someone else's design, "take my
-prototype to production", ongoing support. Each pays a fee at agreed gates, and your **reputation** grows by sector
-(consumer, medical, industrial, outdoor). Clients judge you on how they do afterwards: a client whose product
-ships on time and sells comes back and refers others; one whose tooling had to be re-cut does not. This is the
-steady income early in a career.
+You start as a **one-person consultancy doing client work**, with no money to make products of your own. Client
+fees build up cash and reputation; you then **invest** them, step by step, in your own kit and, eventually, your
+own products. The career is a ladder of investment decisions.
 
-**Your own products (the start-up).** No fee, all the risk, all the upside: you fund development, order stock and
-earn the margin on every sale for as long as it sells. This is how a studio gets rich, or goes broke.
+**Client projects (the consultancy).** Fictional clients bring briefs at different points, matching Orion's real
+engagement levels:
 
-Mixing the two is the strategy: client work pays the wages while your own product is in development.
+| Engagement | What the client wants | Stages you work on | Pays |
+|---|---|---|---|
+| Advice call / product review | A second view on an idea, prototype or cost assumption | One gate review | Small, quick |
+| Concept and prototype support | Concepts, CAD, prototypes, test priorities | Concept → Prototype | Medium |
+| Design-for-manufacture review | Someone else's design made makeable and cheaper | Industrialise (DFM only) | Medium |
+| Manufacturing route strategy | Prototype, bridge or production route, supplier readiness | Industrialise | Medium |
+| Full development | "Take my idea to production" | Discover → Launch | Large, staged fees |
+| Ongoing support | Cost-down, version 2, product family for an existing product | Look after it | Retainer |
 
+Each pays at agreed gates, and your **reputation** grows by sector (consumer, outdoor, medical, industrial,
+children's, home). Clients judge you on how they do afterwards. A client whose product ships on time and sells
+comes back and refers others. One whose tooling had to be re-cut does not. Early on you can only take the small
+engagements; bigger briefs open as reputation and capability grow. Clients don't pay for shortcuts: you choose how
+thorough to be, and they live with the result.
+
+**The investment ladder.** Early on, everything physical is bought in from outside: a print bureau for
+prototypes, a test house for Verify, contract manufacturers. It's slow, dear and out of your control. Fees fund
+your own capability, and each step makes projects faster, cheaper and more thorough:
+
+| Step | Invest in | Effect |
+|---|---|---|
+| 1 | A better computer and CAD licence | Faster concept and engineering work |
+| 2 | A desktop FDM printer | Prototype rounds in days, not weeks |
+| 3 | Resin printer, then a workshop (CNC, laser, sewing) | Looks-like and works-like prototypes in-house; soft goods |
+| 4 | Electronics bench | Electromechanical and connected products |
+| 5 | Test lab (drop tower, climate chamber, life-cycle rig) | Verify in-house: cheaper, and finds hidden risks sooner |
+| 6 | Photo studio, stockroom | Better launches; hold your own stock |
+| 7 | Bigger premises | Room for more teams and more projects at once |
+
+**Your own products (the start-up).** Once there's cash to spare, put your own money into a product of your own: you
+fund development, order stock and earn the margin on every sale for as long as it sells. All the risk, all the
+upside. Later, more ways to fund them open up: pre-orders and crowdfunding (cash and demand evidence early, but a
+promise to keep), a bank loan (interest, and the bank wants a plan), or an investor (cash for a share of the profit).
+
+**Mixing the two is the strategy:** client work pays the wages while your own product is in development, and what
+you learn on one feeds the other (a supplier you found for a client, a test rig you bought for your own product).
 ## 7. The studio (what the engine already does)
 
-The studio is a premises you build in, as in the series:
+The studio is a premises you build in, as in the series. It starts as a spare room with one desk; the
+investment ladder (section 6) fills it up:
 
 | Room / item | Unlocks |
 |---|---|
@@ -212,22 +282,31 @@ best review score.
 ## 13. Tone and look
 
 - **Voice:** Orion's plain, practical, slightly dry voice: "Make the trade-offs visible." "Evidence before
-  commitment." The mentor character (the series has one per game) is an experienced product design engineer who
-  asks the uncomfortable question at each gate. Gate screens quote the stage question in Orion's words.
+  commitment." Gate screens quote the stage question in Orion's words.
+- **The mentor is Andrew (Orion Design's founder, playing himself).** He introduces the game, sits in on every gate
+  and asks the uncomfortable question ("Who did you hear that from?", "What does it cost to make, really?"),
+  reacts when a hidden risk surfaces, and gives the end-of-project debrief. His lines are written in his own
+  plain, first-person voice and kept short. He's drawn in the series' low-poly character style. Every line of his is
+  for Andrew to approve before release, as it speaks for him and his business.
 - **Look:** the series' isometric low-poly style and tilt-shift; the studio fills up with prints, prototypes and
   boxes as projects progress; finished products sit on a shelf in the studio, a trophy cabinet you can look at.
 - **Honest, not preachy:** the game never stops you rushing; it just lets the consequences arrive on time.
 
 ## 14. Tie-in with Orion Design
 
-- A small "Made with Orion Design" link on the title screen and in the end-of-career screen, back to
-  `oriondesign.xyz` (as the series links back to the arcade).
-- Stage gates use Orion's stage names and questions. The game's in-game glossary can say "read more about this
-  stage" and link to the matching section of the idea-to-manufacture page (owner decision, see below).
-- **Fictional clients only.** No real client names (Kingspan, Rolltack and so on) appear in the game; real case
-  studies inspire fictional briefs (a spin-out's sensor, a travel product that bridges before tooling, a hook
-  re-designed to drop its undercuts).
+The game is a showcase for Orion Design, so the link back is part of the design, not an afterthought:
 
+- **Stage gates link to the real process.** Each gate screen has a "Read more: Orion's guide to this stage" link
+  to the matching part of `oriondesign.xyz/idea-to-manufacture/` (Discover, Define, Concept, Prototype, Verify,
+  Industrialise, Launch). The anchors are checked against the live page when it's built.
+- **Andrew's debriefs** end with a relevant link: the free tools, the guides or the roadmap on `oriondesign.xyz`.
+- **The title screen and end-of-career screen** carry "Made with Orion Design" and a link to the website, and an
+  "Got a real product idea? Talk to Orion" link to the contact page.
+- **Fictional clients only.** No real client names (Kingspan, Rolltack and so on) appear in the game. Real case
+  studies inspire fictional briefs: a spin-out's sensor with no product around it, a travel product that launches
+  on a bridge run before committing to tooling, a hook redesigned to lose its undercuts.
+- **Links open in a new tab** and never interrupt play; they live on the gate, debrief and title screens.
+- **The arcade listing** describes it as a game by Orion Design about developing real products.
 ## 15. How it's built (engine reuse)
 
 | Part | From the engine | New for this game |
@@ -250,24 +329,27 @@ the interesting change happens between days, at the gates and in the market.
 
 | Step | What | Size |
 |---|---|---|
-| P1 | Project pipeline sim headless: one project, seven stages, evidence, gates, risk cards that surface later; tests | M |
-| P2 | Product model and market: stats, unit cost, demand, sales curve, reviews, returns; a scripted player | M |
-| P3 | Studio in Unity on the engine: build, staff, the Projects board, gate screens, the mentor | L |
-| P4 | Manufacturing and logistics: routes, suppliers, tooling, stock, freight | M |
-| P5 | Client projects and reputation | M |
-| P6 | Procedural product view (grey print to boxed product) and the product shelf | M |
-| P7 | Hands-on moments, events, goals, trophies, scenarios, daily | M |
+| P1 | Project pipeline sim headless: client briefs, seven stages, evidence, gates, risk cards that surface later; tests | M |
+| P2 | Product model, product families and market segments: stats, unit cost, demand, sales curve, reviews, returns; a scripted player | M |
+| P3 | Studio in Unity on the engine: build, staff, the Projects board, gate screens, Andrew as mentor, Orion links | L |
+| P4 | Investment ladder (bought-in services → own machines and lab) and own products with self-funding | M |
+| P5 | Manufacturing and logistics: routes, suppliers, tooling, stock, freight | M |
+| P6 | Procedural product view (grey print to boxed product) for each product family, and the product shelf | M |
+| P7 | Funding (pre-orders, crowdfunding, loans, investors), hands-on moments, events, goals, trophies, scenarios, daily | M |
 | P8 | Balance (careers of years), phone and tablet QA, thumbnail, list in the arcade as early access | M |
 
-An early-access version is playable after **P3** (own products only, simplified manufacturing), in keeping with the
-arcade's "list it as soon as it's remotely playable" rule.
+An early-access version is playable after **P3**: client work through the full pipeline with bought-in prototyping,
+a handful of product families, and Andrew at the gates. Own products follow with P4.
+## 17. Owner decisions (10 December 2026)
 
-## 17. Decisions for the owner
+1. **Name: *Let's Make A Product!*** It joins the Let's Open A… family in the arcade (tagged `lets-open-a`) and gets
+   its own folder, `games/letsmakea`.
+2. **Client work first, own products through investment.** The career starts with consultancy work; fees fund the
+   investment ladder (own prototyping machinery, workshop, test lab, premises) and, in time, the studio's own
+   products, paid for with its own money (section 6).
+3. **Tie in with the Orion Design website:** stage gates, debriefs and the title screen link to `oriondesign.xyz`
+   (section 14).
+4. **A wide range of product types and target markets:** nine product families and ten market segments (section 5).
+5. **Andrew is the mentor,** playing himself in Orion's voice; his lines are his to approve (section 13).
 
-1. **Name.** Working title *Let's Make A Product!* keeps the series family feel. Alternatives: *Idea to Shelf*,
-   *Prototype*, *The Product Studio*. Should it sit in the Let's Open A… series in the arcade, or stand apart?
-2. **Client work in the first version,** or own products only to start?
-3. **How strongly to tie it to Orion Design:** a single link, stage-by-stage "read more" links to the website, or
-   a version for workshops and teaching (for example, for students or first-time founders).
-4. **Scope of product types at launch:** plastic consumer products only, or electronics and soft goods from the start.
-5. **The mentor:** a fictional character, or a nod to Orion's own voice.
+Still open: Andrew's sign-off on the mentor's lines, and whether to make a classroom or workshop version later.
