@@ -582,6 +582,23 @@ namespace Make.Sim
             News.Add($"Launched: your {p.product}, with {order:#,0} in stock at {Money(unit)} each to make.");
         }
 
+        /// QA: ten weeks on, with kit, a client's product and one of your own on sale, and a past client's upgrade brief.
+        public void QaStudio()
+        {
+            S.day = 70; S.reputation = 22; S.cash = 60000;
+            foreach (var k in new[] { "printer", "workshop", "photo" })
+                for (int x = 0; x < S.gridW; x++) { bool done = false; for (int y = 0; y < S.gridH && !done; y++) done = Place(k, x, y, 0) == null; if (done) break; }
+            var first = S.projects[0];
+            for (int i = 0; i < Stat.Count; i++) first.stats[i] = 58;
+            first.work = first.need; first.atGate = true; MoveOn(first.id);
+            S.sales[0].weeks = 5;
+            var own = StartOwn("simple", "youngpro", "desk organiser");
+            for (int i = 0; i < Stat.Count; i++) own.stats[i] = 66;
+            while (!own.done) { own.work = own.need; own.atGate = true; if (MoveOn(own.id) != null) break; }
+            S.cash = 40000;
+            for (int w = 0; w < 30 && !S.offers.Exists(o => o.upgradeOf > 0); w++) Offers();
+        }
+
         /// A fresh set of briefs now (tests).
         public void NextDayForTest() => Offers();
 

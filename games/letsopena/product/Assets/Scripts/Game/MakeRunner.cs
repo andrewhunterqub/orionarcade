@@ -53,7 +53,10 @@ namespace Make.Game
 
         public void NewCareer(int difficulty)
         {
-            Switch(MakeGame.NewCareer((ulong)DateTime.Now.Ticks, difficulty));
+            var g = MakeGame.NewCareer((ulong)DateTime.Now.Ticks, difficulty);
+            // QA (play.html?...&qa=studio): a new studio jumps ten weeks on, with kit, products on sale and an upgrade brief.
+            if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=studio")) g.QaStudio();
+            Switch(g);
             Save();
         }
 

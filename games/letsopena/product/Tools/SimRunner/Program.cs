@@ -339,6 +339,11 @@ static class Program
             if (!up.done) return "the upgrade never finished";
             return sale.unitCost < cost && sale.upgrades == 1 && sale.weeks < weeks ? null : $"cost {cost:0.00} -> {sale.unitCost:0.00}, weeks {weeks} -> {sale.weeks}";
         });
+        T("the QA studio has kit, products on sale and an upgrade brief", () =>
+        {
+            var g = MakeGame.NewCareer(51); g.QaStudio();
+            return g.Has("printer") && g.S.sales.Exists(x => x.own) && g.S.sales.Exists(x => !x.own) && g.S.offers.Exists(o => o.upgradeOf > 0) ? null : "incomplete";
+        });
         return Harness.Summary();
     }
 }
