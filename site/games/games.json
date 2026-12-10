@@ -195,6 +195,26 @@
       "type": "html",
       "entry": "index.html",
       "standalone": true
+    },
+    {
+      "slug": "product",
+      "title": "Let's Make A Product!",
+      "description": "Early access. Start a product design studio in a spare room: client briefs, research, prototypes, testing and launch, with Orion Design's Andrew as your mentor.",
+      "tags": [
+        "early-access",
+        "lets-open-a",
+        "management",
+        "sim",
+        "tycoon"
+      ],
+      "added": "2026-12-10",
+      "controls": "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate.",
+      "build": {
+        "loader": "Build/product.loader.js",
+        "framework": "Build/product.framework.js.unityweb",
+        "data": "Build/product.data.unityweb",
+        "code": "Build/product.wasm.unityweb"
+      }
     }
   ]
 }
