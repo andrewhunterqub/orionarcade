@@ -14,6 +14,10 @@ rules_version = '2';
 // player shares one per board, and can rate other players' (1 to 5), not their own:
 //   shared/{board}/items/{uid} = { name, owner, data (<= 200,000 chars), tags, at }
 //   shared/{board}/items/{uid}/ratings/{raterUid} = { stars: 1..5, at }
+//
+// The Orion Design mailing list (opt-in in the sign-in box): each signed-in player can record, read, change and
+// delete only their own choice; nobody else can read it (the owner exports it from the Firebase console):
+//   mailingList/{uid} = { email: their sign-in email, optedIn: bool, wording: string, source: string, at: timestamp }
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/games/{slug} {
@@ -29,6 +33,18 @@ service cloud.firestore {
         && request.resource.data.updatedAt is number
         && request.resource.data.format == 1
         && request.resource.data.savedAt == request.time;
+    }
+
+    match /mailingList/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'optedIn', 'wording', 'source', 'at'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.optedIn is bool
+        && (request.resource.data.optedIn == false || request.auth.token.email_verified == true)
+        && request.resource.data.wording is string && request.resource.data.wording.size() <= 600
+        && request.resource.data.source is string && request.resource.data.source.size() <= 80
+        && request.resource.data.at == request.time;
     }
 
     function validScore() {

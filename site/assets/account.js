@@ -3,10 +3,19 @@
 // Nothing here is needed to play: when firebase-config.js has no config, or Firebase can't be loaded,
 // players simply stay signed out and progress is kept in their browser.
 
-import { firebaseConfig, signInMethods } from "./firebase-config.js";
+import { firebaseConfig, signInMethods, mailingList } from "./firebase-config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.14.1";
 const EMAIL_KEY = "orion:email-for-sign-in";
+const OPT_IN_KEY = "orion:mailing-list-opt-in"; // a ticked box, kept until sign-in finishes (survives the email-link round trip)
+
+// The Orion Design mailing list: an optional, unticked opt-in in the sign-in box. Nothing is sent yet; each choice is
+// recorded (mailingList/{uid}) so that, when emails start, subscribers can be imported and asked to confirm first.
+const MAILING_LIST_ON = Boolean(mailingList);
+const OPT_IN_WORDING =
+  "Join the Orion Design mailing list. Occasional emails from Andrew on taking real products from idea to manufacture, " +
+  "and new free tools. We're not sending emails yet; we'll ask you to confirm before the first one. No spam, and you can " +
+  "unsubscribe any time. [ ] Yes, please add me to the mailing list";
 const READY_TIMEOUT_MS = 6000;
 
 export const enabled = Boolean(firebaseConfig?.apiKey && firebaseConfig?.projectId);
@@ -77,6 +86,7 @@ async function init() {
   A.onAuthStateChanged(fb.auth, (u) => {
     const changed = (u?.uid || null) !== (user?.uid || null);
     user = u;
+    if (user && changed) recordPendingOptIn();
     render();
     resolveReady(user);
     if (changed) for (const fn of listeners) fn(user);
@@ -240,6 +250,58 @@ async function deleteAllCloudSaves() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Mailing list: mailingList/{uid} = { email, optedIn, wording, source, at }
+
+let mailingListState = null; // null = not known yet, otherwise { optedIn: bool }
+
+function mailingDoc() {
+  return fb.F.doc(fb.db, "mailingList", user.uid);
+}
+
+async function setMailingList(optedIn, source) {
+  if (!fb || !user || !user.email) return false;
+  try {
+    await fb.F.setDoc(mailingDoc(), {
+      email: user.email,
+      optedIn,
+      wording: OPT_IN_WORDING,
+      source: String(source).slice(0, 80),
+      at: fb.F.serverTimestamp(),
+    });
+    mailingListState = { optedIn };
+    return true;
+  } catch (err) {
+    console.error("Couldn't save the mailing-list choice:", err);
+    return false;
+  }
+}
+
+/** After sign-in: if the box was ticked in the sign-in dialog, record the opt-in. */
+async function recordPendingOptIn() {
+  mailingListState = null;
+  if (!MAILING_LIST_ON) return;
+  let pending = null;
+  try { pending = localStorage.getItem(OPT_IN_KEY); } catch {}
+  if (pending) {
+    try { localStorage.removeItem(OPT_IN_KEY); } catch {}
+    await setMailingList(true, pending);
+  } else {
+    try {
+      const snap = await fb.F.getDoc(mailingDoc());
+      mailingListState = { optedIn: snap.exists() && snap.data().optedIn === true };
+    } catch {
+      mailingListState = { optedIn: false };
+    }
+  }
+  render();
+}
+
+function optInSource() {
+  const game = new URLSearchParams(location.search).get("game");
+  return "sign-in box, " + (game ? `game ${game}` : location.pathname);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Sign-in actions
 
 function errorMessage(err) {
@@ -310,6 +372,7 @@ async function deleteAccount() {
   const current = user;
   try {
     await deleteAllCloudSaves();
+    if (MAILING_LIST_ON) await fb.F.deleteDoc(mailingDoc()).catch(() => {});
     try {
       await A.deleteUser(current);
     } catch (err) {
@@ -374,6 +437,28 @@ function buildDialog() {
   const close = el("button", { type: "button", className: "dialog-close", textContent: "×", onclick: () => dialog.close() });
   close.setAttribute("aria-label", "Close");
 
+  // The optional, unticked mailing-list box (only when it's switched on in firebase-config.js).
+  let optIn = null;
+  if (MAILING_LIST_ON) {
+    const box = el("input", { type: "checkbox", checked: false });
+    box.addEventListener("change", () => {
+      try {
+        if (box.checked) localStorage.setItem(OPT_IN_KEY, optInSource());
+        else localStorage.removeItem(OPT_IN_KEY);
+      } catch {}
+    });
+    optIn = el("div", { className: "signin-optin" }, [
+      el("p", { className: "optin-title" }, [el("strong", { textContent: "Join the Orion Design mailing list" })]),
+      el("p", {
+        className: "signin-fine",
+        textContent:
+          "Occasional emails from Andrew on taking real products from idea to manufacture, and new free tools. " +
+          "We're not sending emails yet; we'll ask you to confirm before the first one. No spam, and you can unsubscribe any time.",
+      }),
+      el("label", { className: "optin-label" }, [box, " Yes, please add me to the mailing list"]),
+    ]);
+  }
+
   const privacy = el("p", { className: "signin-fine" }, [
     "Signing in is optional. ",
     el("a", { href: "privacy.html", textContent: "Privacy" }),
@@ -389,6 +474,7 @@ function buildDialog() {
     el("div", { className: "providers" }, buttons),
     emailForm && buttons.length ? el("div", { className: "divider", textContent: "or" }) : null,
     emailForm,
+    optIn,
     dialogMessage,
     privacy,
   ]);
@@ -404,6 +490,10 @@ function buildDialog() {
 export function openSignIn(message = "") {
   if (!enabled || !fb) return;
   if (!dialog) buildDialog();
+  // The mailing-list box always starts unticked.
+  const box = dialog.querySelector(".signin-optin input");
+  if (box) box.checked = false;
+  try { localStorage.removeItem(OPT_IN_KEY); } catch {}
   setDialogMessage(message, Boolean(message));
   if (!dialog.open) dialog.showModal();
 }
@@ -415,6 +505,23 @@ function avatar(u) {
   const img = el("img", { className: "avatar", src: u.photoURL, alt: "", referrerPolicy: "no-referrer" });
   img.addEventListener("error", () => img.replaceWith(fallback), { once: true });
   return img;
+}
+
+/** In the account menu: the player's mailing-list choice, which they can change at any time. */
+function mailingListMenu() {
+  if (!MAILING_LIST_ON || !user?.email || !mailingListState) return null;
+  const on = mailingListState.optedIn;
+  return el("div", { className: "menu-optin" }, [
+    el("p", { className: "menu-note", textContent: on ? "You're on the Orion Design mailing list." : "Not on the Orion Design mailing list." }),
+    el("button", {
+      type: "button",
+      textContent: on ? "Leave the mailing list" : "Join the mailing list",
+      onclick: async () => {
+        if (!(await setMailingList(!on, "account menu"))) window.alert("We couldn't save that. Please try again.");
+        render();
+      },
+    }),
+  ]);
 }
 
 function render() {
@@ -437,6 +544,7 @@ function render() {
     el("div", { className: "menu" }, [
       el("p", { className: "menu-who" }, [el("strong", { textContent: user.displayName || "Signed in" }), user.email ? el("span", { textContent: user.email }) : null]),
       el("p", { className: "menu-note", textContent: "Your game progress is saved to this account." }),
+      mailingListMenu(),
       el("button", { type: "button", textContent: "Sign out", onclick: signOutNow }),
       el("button", { type: "button", className: "danger", textContent: "Delete account", onclick: deleteAccount }),
     ]),

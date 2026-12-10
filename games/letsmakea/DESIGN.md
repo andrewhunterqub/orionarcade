@@ -419,6 +419,20 @@ offered alongside it, but as its own choice:
 
 Setting up the server, the sending service and the DNS records is a one-off job for the owner (or done together);
 the game and arcade code only need the list's public address.
+
+**Collecting now, sending later (from December 2026).** Orion isn't sending emails yet, so opt-ins are gathered
+across the whole arcade now and listmonk comes later:
+
+- The sign-in box carries the opt-in (unticked, wording as above plus "We're not sending emails yet; we'll ask you
+  to confirm before the first one"). Ticking it records `mailingList/{uid}` in Firestore: the sign-in email
+  (already verified by Google or the emailed link), joined or not, the exact wording, where (which game or page) and
+  when. The account menu shows the choice and lets the player join or leave at any time; deleting the account
+  deletes the record.
+- It's built and live in the code but **switched off** (`mailingList = false` in `site/assets/firebase-config.js`)
+  until the owner publishes the updated `firestore.rules`; then it's switched on.
+- **When emails start:** export the opted-in records, import them into listmonk as *unconfirmed*, and send one
+  double opt-in confirmation email. Only those who confirm stay on the list. That gives double opt-in and refreshes
+  consent that may be months old. Update the privacy page to name listmonk and the sending service before the import.
 ## 15. How it's built (engine reuse)
 
 | Part | From the engine | New for this game |

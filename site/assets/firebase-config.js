@@ -18,3 +18,8 @@ export const firebaseConfig = {
 // Firebase console under Authentication > Sign-in method.
 // Available: "google", "facebook", "microsoft", "github", "apple", "email".
 export const signInMethods = ["google", "email"];
+
+// The Orion Design mailing-list opt-in in the sign-in box (and "join / leave" in the account menu). Keep it false
+// until the mailingList rules in firestore.rules are published (Firebase console > Firestore > Rules) and the
+// privacy page's mailing-list section is live; then set it to true.
+export const mailingList = false;

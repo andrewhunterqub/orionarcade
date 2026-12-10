@@ -420,6 +420,12 @@ a { color: var(--accent-2); }
 .signin-message { margin: 14px 0 0; color: var(--accent-2); }
 .signin-message.is-error { color: var(--danger); }
 .signin-fine { margin: 16px 0 0; color: var(--muted); font-size: .8125rem; }
+.signin-optin { margin-top: 18px; padding-top: 14px; border-top: 1px solid #ffffff1f; }
+.signin-optin .optin-title { margin: 0; }
+.signin-optin .signin-fine { margin-top: 4px; }
+.optin-label { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+.optin-label input { width: 18px; height: 18px; flex: none; }
+.menu-optin { margin: 6px 0; }
 
 /* Save status under the game */
 .sync-status {
