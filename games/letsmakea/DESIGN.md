@@ -364,6 +364,34 @@ offered alongside it, but as its own choice:
   deleting the account removes them.
 - The same offer can be made at natural moments later (after the first launch, in Andrew's debrief, on the
   end-of-career screen), again unticked and optional, and only to players who haven't already said yes or no.
+- **Wording.** A warm invitation, with the choice left to the player:
+
+  *In the sign-in box, under the sign-in buttons:*
+
+  > **Join the Orion Design mailing list**
+  > Occasional emails from Andrew on taking real products from idea to manufacture, new free tools, and new games.
+  > No spam, and you can unsubscribe any time.
+  >
+  > ☐ Yes, please add me to the mailing list
+
+  *After the player's first launch, in Andrew's debrief:*
+
+  > "Nice work getting that one out of the door. If you'd like more of this, the real version, I send the occasional
+  > email about product design: what goes wrong, what it costs, and how to avoid the expensive surprises. Please join
+  > the mailing list if that sounds useful."
+  >
+  > [ Join the mailing list ]   [ Not now ]
+
+  *On the end-of-career screen:*
+
+  > **Thanks for playing.** Please join the Orion Design mailing list for product design tips, new tools and new
+  > games, or talk to Orion if you have a real product idea.
+  >
+  > [ Join the mailing list ]   [ Talk to Orion ]   [ No thanks ]
+
+  The two buttons look equally important (the "no" isn't hidden or greyed out), the box is never ticked for the
+  player, and a "Join" button asks for the email (or uses the signed-in one, shown so they can see it) before
+  confirming. The lines in Andrew's voice are for him to approve, like the rest of the mentor's script.
 - The arcade's privacy page is updated first: it currently promises that sign-in details are used only for signing
   in, so it needs to say what the mailing list is, who runs it and how to leave. Players who signed in before the
   change are not added; they can opt in with the checkbox.
