@@ -1,11 +1,74 @@
-/* Let's Make A Product! - the series layout (engine UI/Series.uss) in an Orion Design palette: ink blue, drafting paper and a warm highlight */
+/* Let's Make A Product! - the series layout (engine UI/Series.uss) themed in Orion Design's brand
+   (oriondesign.xyz styles.css): space blue #1F2A44, indigo #3E5E9A, teal #36B7A7, magenta #A22A6C, amber #C98A1B.
+   Loaded after Series.uss, so these rules replace the series' warm browns for this game only.
+   Teal means good / go, magenta means a problem, amber means caution. */
 .root {
-    --brand-line: rgba(110, 150, 196, 0.55);
-    --brand-line-soft: rgba(110, 150, 196, 0.4);
-    --brand-line-faint: rgba(110, 150, 196, 0.25);
-    --brand-strong: rgb(64, 110, 160);
-    --brand: rgb(110, 150, 196);
-    --brand-hover: rgb(126, 168, 214);
-    --brand-light: rgb(176, 204, 232);
-    --brand-title: rgb(242, 205, 150);
+    --brand-line: rgba(127, 202, 193, 0.45);
+    --brand-line-soft: rgba(127, 202, 193, 0.32);
+    --brand-line-faint: rgba(127, 202, 193, 0.18);
+    --brand-strong: rgb(54, 183, 167);
+    --brand: rgb(54, 183, 167);
+    --brand-hover: rgb(127, 202, 193);
+    --brand-light: rgb(150, 178, 224);
+    --brand-title: rgb(127, 202, 193);
+    color: rgb(244, 246, 248);
 }
+
+/* ---- Surfaces ---- */
+.panel { background-color: rgb(24, 36, 61); }
+.topbar { background-color: rgb(11, 16, 27); border-color: rgb(54, 183, 167); }
+.toast { background-color: rgb(24, 36, 61); }
+.card { background-color: rgb(36, 54, 93); border-color: rgba(127, 202, 193, 0.22); }
+.card:hover { border-color: rgba(127, 202, 193, 0.8); }
+.card-sel { background-color: rgba(62, 94, 154, 0.95); border-color: rgb(127, 202, 193); }
+.drink-row { background-color: rgba(36, 54, 93, 0.6); }
+.unity-text-field__input { background-color: rgb(36, 54, 93); color: rgb(244, 246, 248); }
+
+/* ---- Text ---- */
+.daytext, .review-head, .option-detail { color: rgb(199, 206, 217); }
+.stat-label { color: rgb(152, 162, 179); }
+.hint, .card-sub, .axis-lo, .axis-hi, .drink-meta { color: rgb(199, 206, 217); }
+.title-tag { color: rgb(219, 227, 241); }
+.btn-primary .option-detail { color: rgb(11, 16, 27); }
+
+/* ---- Tabs and buttons ---- */
+.tab { background-color: rgb(31, 42, 68); color: rgb(233, 238, 247); border-color: rgba(127, 202, 193, 0.35); }
+.tab:hover { background-color: rgb(62, 94, 154); }
+.tab-on { background-color: rgb(54, 183, 167); color: rgb(11, 16, 27); border-color: rgb(127, 202, 193); }
+.btn { background-color: rgb(44, 63, 102); border-color: rgba(127, 202, 193, 0.45); color: rgb(244, 246, 248); }
+.btn:hover { background-color: rgb(62, 94, 154); }
+.btn:active { background-color: rgb(78, 114, 180); }
+.btn-primary { background-color: rgb(54, 183, 167); color: rgb(11, 16, 27); border-color: rgb(127, 202, 193); }
+.btn-primary:hover { background-color: rgb(127, 202, 193); }
+.btn-on { background-color: rgb(54, 183, 167); color: rgb(11, 16, 27); }
+.btn-good { background-color: rgb(35, 135, 122); border-color: rgb(127, 202, 193); }
+.btn-good:hover { background-color: rgb(54, 183, 167); }
+.btn-bad { background-color: rgb(162, 42, 108); border-color: rgb(209, 108, 160); }
+
+/* ---- Meaning: teal good, magenta bad, amber caution, indigo events ---- */
+.cash, .price, .good, .good-text, .toggle-on { color: rgb(127, 202, 193); }
+.neg, .bad, .bad-text { color: rgb(226, 128, 178); }
+.toggle-off { color: rgb(152, 162, 179); }
+.chip { background-color: rgba(127, 202, 193, 0.16); color: rgb(165, 222, 214); }
+.chip-good { background-color: rgba(54, 183, 167, 0.2); color: rgb(165, 222, 214); }
+.chip-bad { background-color: rgba(162, 42, 108, 0.28); color: rgb(236, 160, 200); }
+.toast-good { border-color: rgb(54, 183, 167); }
+.toast-bad { border-color: rgb(209, 108, 160); }
+.toast-event, .visit-banner { border-color: rgb(150, 178, 224); }
+.crisis { border-color: rgb(209, 108, 160); }
+.badge-good { background-color: rgb(35, 135, 122); }
+.badge-warn { background-color: rgb(201, 138, 27); }
+.badge-bad { background-color: rgb(162, 42, 108); }
+.shake-good { background-color: rgb(54, 183, 167); }
+.shake-meh { background-color: rgb(201, 138, 27); }
+
+/* ---- Bars and charts ---- */
+.bar-bg, .axis-track { background-color: rgba(233, 238, 247, 0.1); }
+.bar-fill { background-color: rgb(54, 183, 167); }
+.chart-bar { background-color: rgb(54, 183, 167); }
+.chart-bar-neg { background-color: rgb(162, 42, 108); }
+
+/* ---- Dialogs ---- */
+.overlay { background-color: rgba(10, 15, 26, 0.74); }
+.tooltip { background-color: rgba(11, 16, 27, 0.92); }
+.portrait { background-color: rgb(62, 94, 154); }

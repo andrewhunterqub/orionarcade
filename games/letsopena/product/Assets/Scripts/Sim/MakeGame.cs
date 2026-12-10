@@ -61,7 +61,7 @@ namespace Make.Sim
         public override bool InReport => Phase == Phase.Report;
         protected override string BuildBlocked => Phase == Phase.Open ? "Wait until the end of the day" : null;
         protected override int[] ApplicantRoles => new[] { Roles.Designer, Roles.Engineer, Roles.Engineer, Roles.Prototyper, Roles.Researcher, Roles.Tester, Roles.Manufacturing, Roles.Marketer };
-        protected override uint Uniform => 0x2F5D8A;
+        protected override uint Uniform => 0x3E5E9A;   // Orion indigo
         protected override float WageBase => 45f;
         protected override float WageStep => 3f;
         /// One desk per person, and only as many people as the premises hold.

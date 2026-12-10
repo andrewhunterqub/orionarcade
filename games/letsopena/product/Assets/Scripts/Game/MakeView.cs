@@ -17,7 +17,7 @@ namespace Make.Game
         public static MakeView Create(CameraRig rig, MakeGame g)
         {
             var v = Create<MakeView>(rig);
-            v.Awning = 0x2F5D8A; v.AwningStripe = 0xf2f0ea; v.Frame = 0x22303c; v.SignGlow = 0xf2cd96;
+            v.Awning = 0x1F2A44; v.AwningStripe = 0x36B7A7; v.Frame = 0x1F2A44; v.SignGlow = 0x7FCAC1;   // Orion Design: space blue and teal
             v.Bind(g);
             return v;
         }
@@ -37,7 +37,7 @@ namespace Make.Game
             }
             var root = new GameObject(d.Id);
             var t = root.transform;
-            var top = M(0xd8c8a8); var steel = M(0x2b2f36); var screen = M(0x1c2430); var glow = M(0x6e96c4); var seat = M(0x2F5D8A);
+            var top = M(0xd8c8a8); var steel = M(0x2b2f36); var screen = M(0x1c2430); var glow = M(0x7FCAC1); var seat = M(0x3E5E9A);
             float len = d.W - 0.2f;
             BevelBox(t, 0, 0.73f, 0.12f, len, 0.05f, 0.62f, top, 0.015f);
             foreach (var sx in new[] { -1f, 1f }) Box(t, sx * (len / 2f - 0.06f), 0.355f, 0.12f, 0.05f, 0.71f, 0.56f, steel);
@@ -141,7 +141,7 @@ namespace Make.Game
                 if (!_people.TryGetValue(m.uid, out var p))
                 {
                     p = Person.Create(PeopleRoot);
-                    p.Dress(m.uid == MakeGame.Founder ? 0x2F5D8A : m.shirt, m.skin, m.hair, true);
+                    p.Dress(m.uid == MakeGame.Founder ? 0x36B7A7u : m.shirt, m.skin, m.hair, true);
                     _people[m.uid] = p;
                 }
                 bool busy = _g.S.projects.Exists(pr => !pr.done && pr.team.Contains(m.uid));
