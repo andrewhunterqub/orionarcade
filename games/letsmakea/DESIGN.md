@@ -400,8 +400,25 @@ offered alongside it, but as its own choice:
   customer" exception doesn't cover a free game sign-in. Some players may also be children. (Worth a quick check
   with someone who advises on data protection before launch.)
 - Building it: an arcade-wide change in `site/assets/account.js` (the checkbox and a consent record), a
-  `consents` collection with Firestore rules (the owner publishes `firestore.rules`), and a link from there to
-  Orion's mailing-list provider.
+  `consents` collection with Firestore rules (the owner publishes `firestore.rules`), and the mailing list itself in
+  **listmonk** (below).
+
+**The mailing list: listmonk.** Orion's list runs on [listmonk](https://listmonk.app), a free, open-source
+(AGPL), self-hosted mailing list manager, so the subscriber list stays under Orion's control.
+
+| Part | Choice |
+|---|---|
+| Where it runs | A small server (a low-cost VPS, or a container host such as Fly.io or Railway), with its PostgreSQL database, on a subdomain such as `lists.oriondesign.xyz` |
+| Sending | An email-sending service behind it (Amazon SES is the cheapest at this scale; Brevo or Postmark are alternatives), with the domain's SPF, DKIM and DMARC records set up so emails arrive |
+| The list | One public list, "Orion Design", set to **double opt-in**: subscribers get a confirmation email and are only added once they click it |
+| Privacy settings | Per-subscriber open and click tracking off; subscribers can export and wipe their own data; unsubscribe link in every email |
+| From the game | When the box is ticked (or "Join the mailing list" is pressed), the arcade sends the email to listmonk's public subscription endpoint for that list (public, so no secret key in the site's code). listmonk sends the confirmation email. listmonk's settings must allow requests from the arcade's address |
+| Consent record | Kept twice: in Firestore (account, date and time, the exact wording, where it was given) and in listmonk (the confirmed opt-in and its date) |
+| Leaving | Unsubscribing in an email, deleting the arcade account, or asking Orion removes them from the list; the Firestore record notes the withdrawal |
+| Abuse | Double opt-in means nobody can be added without confirming from their own inbox; the arcade also limits how often the form can be sent |
+
+Setting up the server, the sending service and the DNS records is a one-off job for the owner (or done together);
+the game and arcade code only need the list's public address.
 ## 15. How it's built (engine reuse)
 
 | Part | From the engine | New for this game |
@@ -452,7 +469,8 @@ a handful of product families, and Andrew at the gates. Own products follow with
 7. **Sign-in like the other arcade games, with Orion's mailing list offered at sign-in.** Written as a separate,
    unticked opt-in (section 14), because a list that comes automatically with signing in isn't allowed under UK
    data protection and email marketing rules. Needs the privacy page updated and the Firestore rules published.
+8. **The mailing list runs on listmonk**, self-hosted, with double opt-in (section 14).
 
 Still open: Andrew's sign-off on the mentor's lines; confirming the opt-in approach to the mailing list (and a quick
-data-protection check), plus which mailing-list service Orion uses; and whether to make a classroom or workshop
-version later.
+data-protection check); setting up the listmonk server and its sending service; and whether to make a classroom
+or workshop version later.
