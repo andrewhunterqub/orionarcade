@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Generic;
+using Orion.LetsOpenA;
+
+namespace Make.Sim
+{
+    /// Let's Make A Product! in the Let's Open A… family (DESIGN.md). The studio is a premises on the shared engine;
+    /// what's new is the project pipeline: Orion Design's seven stages, evidence, gates and hidden risks.
+    public sealed class MakePack : GamePack
+    {
+        public override string Slug => "product";
+        public override string Title => "Let's Make A Product!";
+        protected override void Load() => MakeContent.Load();
+        public static void Ensure() => Install(new MakePack());
+    }
+
+    /// Orion Design's process, in order (oriondesign.xyz/idea-to-manufacture/).
+    public enum Stage { Discover, Define, Concept, Prototype, Verify, Industrialise, Launch }
+
+    public sealed class StageDef
+    {
+        public Stage Id;
+        public string Name, Question, ReadyWhen, Anchor;
+        public float Work;          // person-days for a simple product (scaled by the family's complexity)
+        public float BoughtIn;      // £ a day spent on outside services while a team works on it (bureaus, test houses)
+        public float[] RoleFit;     // how much each role moves this stage along (indexed by role)
+    }
+
+    public static class Roles
+    {
+        public const int Researcher = 0, Designer = 1, Engineer = 2, Prototyper = 3, Tester = 4, Manufacturing = 5, Marketer = 6, Count = 7;
+        public static void Register()
+        {
+            if (Catalog.Roles.Count > 0) return;
+            Catalog.Roles.Add(new RoleDef { Id = "researcher", Name = "Design researcher" });
+            Catalog.Roles.Add(new RoleDef { Id = "designer", Name = "Industrial designer" });
+            Catalog.Roles.Add(new RoleDef { Id = "engineer", Name = "Design engineer", WageMult = 1.1f });
+            Catalog.Roles.Add(new RoleDef { Id = "prototyper", Name = "Model maker" });
+            Catalog.Roles.Add(new RoleDef { Id = "tester", Name = "Test engineer" });
+            Catalog.Roles.Add(new RoleDef { Id = "manufacturing", Name = "Manufacturing engineer", WageMult = 1.1f });
+            Catalog.Roles.Add(new RoleDef { Id = "marketer", Name = "Brand and marketing" });
+        }
+        public static string Name(int r) => Catalog.RoleName(r);
+    }
+
+    /// A family of products (DESIGN.md 5a): how hard they are to develop, which sector, what they're like.
+    public sealed class FamilyDef
+    {
+        public string Id, Name, Sector;
+        public float Complexity;        // multiplies the work in every stage
+        public string[] Products;       // names for briefs
+        public int UnlockRep;           // reputation needed before clients bring these
+    }
+
+    /// Who a product is for (DESIGN.md 5a).
+    public sealed class SegmentDef
+    {
+        public string Id, Name;
+        public float PriceSense;        // 0..1
+    }
+
+    /// A hidden risk (DESIGN.md 5): left in a product when a stage is rushed; found early it's cheap, found late it isn't.
+    public sealed class RiskDef
+    {
+        public string Id, Name, Found, Surfaced;
+        public Stage From;              // the stage whose missing evidence creates it
+        public int Surfaces;            // the stage it turns up in by itself (7 = after launch, in customers' hands)
+        public float Cost, Days;        // at its cheapest (found the stage after it was made); doubles for every stage later
+    }
+
+    /// A kind of client job, matching Orion's engagement levels (DESIGN.md 6).
+    public sealed class EngagementDef
+    {
+        public string Id, Name, Blurb;
+        public Stage From, To;
+        public float FeePerDay;         // the fee, per person-day of work in the job
+        public int MinRep;
+        public int Inherited;           // hidden risks already in the client's product from their own earlier work
+    }
+
+    public static class MakeContent
+    {
+        static bool _loaded;
+        public const int AfterLaunch = 7;
+
+        public static readonly List<StageDef> Stages = new List<StageDef>
+        {
+            //                                                                                                             res  des  eng  pro  tst  man  mkt
+            S(Stage.Discover, "Discover", "Is this a problem worth solving, and for whom?", "people describe the problem without being prompted", "discover", 6, 0, 1f, .5f, .2f, .1f, .2f, .1f, .5f),
+            S(Stage.Define, "Define", "What exactly must the product do, at what cost?", "the requirements, target cost and volumes are written down and checked", "define", 5, 0, .6f, .6f, .7f, .1f, .3f, .5f, .4f),
+            S(Stage.Concept, "Concept", "Which design direction should we develop?", "several genuinely different concepts have been compared and one chosen, with reasons", "concept", 8, 0, .3f, 1f, .6f, .4f, .1f, .2f, .3f),
+            S(Stage.Prototype, "Prototype", "Does it work, and does it work for people?", "the integrated prototype works and users can use it", "prototype", 14, 45, .4f, .6f, .8f, 1f, .5f, .2f, .1f),
+            S(Stage.Verify, "Verify", "Is the design proven, safe and ready to freeze?", "production-intent parts pass their tests and the design is frozen", "verify", 10, 60, .2f, .2f, .7f, .3f, 1f, .4f, .1f),
+            S(Stage.Industrialise, "Industrialise", "Can it be made reliably, at the right cost and volume?", "first-off samples are approved and the pilot run's cost and yield are confirmed", "industrialise", 14, 35, .1f, .2f, .6f, .2f, .4f, 1f, .1f),
+            S(Stage.Launch, "Launch", "Can we sell, deliver and support it sustainably?", "stock, channels, fulfilment and support are ready", "launch", 8, 20, .3f, .3f, .1f, .1f, .1f, .3f, 1f),
+        };
+        static StageDef S(Stage id, string name, string q, string ready, string anchor, float work, float boughtIn, params float[] fit) =>
+            new StageDef { Id = id, Name = name, Question = q, ReadyWhen = ready, Anchor = anchor, Work = work, BoughtIn = boughtIn, RoleFit = fit };
+        public static StageDef StageOf(Stage s) => Stages[(int)s];
+
+        public static readonly List<FamilyDef> Families = new List<FamilyDef>
+        {
+            new FamilyDef { Id = "simple", Name = "Simple consumer product", Sector = "Consumer", Complexity = 0.8f, UnlockRep = 0, Products = new[] { "phone stand", "wall hook", "cable tidy", "kitchen scraper", "bike bottle cage" } },
+            new FamilyDef { Id = "soft", Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
+            new FamilyDef { Id = "home", Name = "Home and furniture", Sector = "Home", Complexity = 1.0f, UnlockRep = 8, Products = new[] { "desk lamp", "wall shelf", "planter", "side table" } },
+            new FamilyDef { Id = "outdoor", Name = "Outdoor and sport", Sector = "Outdoor", Complexity = 1.1f, UnlockRep = 12, Products = new[] { "camping stove stand", "climbing chalk bag", "insulated bottle", "kayak mount" } },
+            new FamilyDef { Id = "kids", Name = "Children's product", Sector = "Children's", Complexity = 1.3f, UnlockRep = 18, Products = new[] { "stacking toy", "bath seat", "nursery night light" } },
+            new FamilyDef { Id = "electro", Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
+            new FamilyDef { Id = "connected", Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
+            new FamilyDef { Id = "medical", Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
+            new FamilyDef { Id = "industrial", Name = "Industrial and scientific", Sector = "Industrial", Complexity = 1.8f, UnlockRep = 30, Products = new[] { "benchtop sensor enclosure", "test fixture", "switch panel" } },
+        };
+        public static FamilyDef Family(string id) => Families.Find(f => f.Id == id);
+
+        public static readonly List<SegmentDef> Segments = new List<SegmentDef>
+        {
+            new SegmentDef { Id = "students", Name = "Students", PriceSense = 0.9f },
+            new SegmentDef { Id = "youngpro", Name = "Young professionals", PriceSense = 0.5f },
+            new SegmentDef { Id = "families", Name = "Families with young children", PriceSense = 0.8f },
+            new SegmentDef { Id = "older", Name = "Older adults", PriceSense = 0.5f },
+            new SegmentDef { Id = "hobby", Name = "Enthusiasts and hobbyists", PriceSense = 0.3f },
+            new SegmentDef { Id = "outdoor", Name = "Outdoor and sport", PriceSense = 0.5f },
+            new SegmentDef { Id = "eco", Name = "Eco-conscious buyers", PriceSense = 0.3f },
+            new SegmentDef { Id = "trade", Name = "Professionals and trade", PriceSense = 0.3f },
+            new SegmentDef { Id = "health", Name = "Healthcare buyers", PriceSense = 0.2f },
+            new SegmentDef { Id = "b2b", Name = "Businesses", PriceSense = 0.5f },
+        };
+
+        public static readonly List<RiskDef> Risks = new List<RiskDef>
+        {
+            R("demand", "Polite interest, not demand", Stage.Discover, AfterLaunch, 2500, 10, "Interviews turned up the people who'd say yes to anything.", "It's selling far below the forecast: people said they liked it, not that they'd buy it."),
+            R("patent", "Someone else's patent", Stage.Discover, (int)Stage.Industrialise, 2000, 12, "A patent search found a close match. Time to design round it.", "A rival's lawyer has written: the mechanism is patented. It has to be redesigned."),
+            R("cost", "Target cost never checked", Stage.Define, (int)Stage.Industrialise, 1800, 8, "Working back from the price shows the target cost was never possible.", "The factory quotes come back far over the target cost."),
+            R("standard", "A missed standard", Stage.Define, (int)Stage.Verify, 2200, 10, "A check of the standards turned up one nobody had listed.", "It failed certification: a standard nobody had listed."),
+            R("oneidea", "Only one idea explored", Stage.Concept, (int)Stage.Launch, 1500, 8, "A second concept turned out stronger than the first.", "A competitor has launched a better take on the same idea."),
+            R("weakpoint", "A weak point in the concept", Stage.Concept, (int)Stage.Verify, 1600, 9, "The prototype showed where the concept was always going to crack.", "It cracks in testing, right where the concept was weakest."),
+            R("usability", "Users can't work it out", Stage.Prototype, AfterLaunch, 1800, 8, "User tests showed people holding it the wrong way.", "Reviews are full of people who can't work out how to use it."),
+            R("fit", "Parts don't quite fit", Stage.Prototype, (int)Stage.Industrialise, 1400, 7, "The prototype's parts needed sanding to fit together.", "Production parts don't fit together: the tolerances were never checked."),
+            R("drop", "It breaks when dropped", Stage.Verify, AfterLaunch, 2400, 10, "The drop test cracked the housing.", "Returns are coming in: it breaks when dropped."),
+            R("heat", "It doesn't like the cold", Stage.Verify, AfterLaunch, 2000, 9, "The climate chamber showed the clips go brittle in the cold.", "Winter returns: the clips snap in the cold."),
+            R("tooling", "The tool needs re-cutting", Stage.Industrialise, (int)Stage.Launch, 3000, 14, "First-off samples showed the tool needs changes before production.", "The production tool has to be re-cut: weeks of delay."),
+            R("yield", "Low production yield", Stage.Industrialise, AfterLaunch, 1600, 6, "The pilot run showed one in five coming out wrong.", "One in five units is coming off the line faulty."),
+            R("stock", "Too little stock", Stage.Launch, AfterLaunch, 1200, 5, "The forecast showed the first order wouldn't last a week.", "It sold out in days and won't be back for months."),
+            R("support", "No one to answer customers", Stage.Launch, AfterLaunch, 900, 4, "A support plan was put together before launch.", "Customers' questions are going unanswered."),
+        };
+        static RiskDef R(string id, string name, Stage from, int surfaces, float cost, float days, string found, string surfaced) =>
+            new RiskDef { Id = id, Name = name, From = from, Surfaces = surfaces, Cost = cost, Days = days, Found = found, Surfaced = surfaced };
+        public static RiskDef Risk(string id) => Risks.Find(r => r.Id == id);
+
+        public static readonly List<EngagementDef> Engagements = new List<EngagementDef>
+        {
+            new EngagementDef { Id = "review", Name = "Product review", Blurb = "A second view on their idea and their plan before they spend more.", From = Stage.Define, To = Stage.Define, FeePerDay = 420, MinRep = 0, Inherited = 1 },
+            new EngagementDef { Id = "concept", Name = "Concept and prototype support", Blurb = "Concepts, CAD and prototypes, and what to test first.", From = Stage.Concept, To = Stage.Prototype, FeePerDay = 390, MinRep = 4, Inherited = 1 },
+            new EngagementDef { Id = "dfm", Name = "Design-for-manufacture review", Blurb = "Their design, made makeable and cheaper before the tooling is cut.", From = Stage.Industrialise, To = Stage.Industrialise, FeePerDay = 450, MinRep = 8, Inherited = 2 },
+            new EngagementDef { Id = "verify", Name = "Testing and design freeze", Blurb = "Prove it's ready: tests, fixes and a frozen design.", From = Stage.Verify, To = Stage.Verify, FeePerDay = 430, MinRep = 12, Inherited = 2 },
+            new EngagementDef { Id = "full", Name = "Full development", Blurb = "Take their idea all the way from research to launch.", From = Stage.Discover, To = Stage.Launch, FeePerDay = 370, MinRep = 20, Inherited = 0 },
+        };
+        public static EngagementDef Engagement(string id) => Engagements.Find(e => e.Id == id);
+
+        static readonly string[] ClientFirst = { "Northlight", "Harbour", "Copperleaf", "Ridgeway", "Fernhill", "Bluestone", "Oakmere", "Lanternfly", "Saltmarsh", "Tidewell", "Greystone", "Brightwater" };
+        static readonly string[] ClientLast = { "Outdoor", "Labs", "Home", "Instruments", "Kids", "Health", "Studio", "Supply Co.", "Devices", "Goods" };
+        public static string ClientName(Rng r) => ClientFirst[r.Range(0, ClientFirst.Length)] + " " + ClientLast[r.Range(0, ClientLast.Length)];
+
+        public static readonly string[] DayNames = Names.DayNames;
+
+        public static void Load()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            Catalog.CounterCategory = "Desks";
+            Catalog.StationCategory = "Workshop";
+            Roles.Register();
+            // The studio (the shared furniture library for now; the game's own models come with the view).
+            Item("desk", "Desk and CAD workstation", "longtable", ItemFn.Station, 2, 1, 400, 0, 0, 0x8a5a33, 0x2b2b2b, "Somewhere for one person to work on projects.");
+            Item("table", "Meeting table", "pubtable", ItemFn.Seat, 2, 2, 450, 4, 2, 0x6b4226, 0x2b2b2b, "Clients like to see the work in person.");
+            Item("shelf", "Prototype shelf", "bookshelf", ItemFn.Decor, 1, 1, 180, 0, 1, 0x6b4226, 0xC9A26B, "Every print and model you've made, on show.");
+            Item("plant", "Potted plant", "plant", ItemFn.Decor, 1, 1, 90, 0, 1, 0x6b4226, 0x3a7a3a, "A bit of green.");
+            Item("frames", "Framed drawings", "frames", ItemFn.Decor, 1, 1, 150, 0, 1, 0x2b1d14, 0xC9A26B, "Your best sketches on the wall.");
+            Item("sofa", "Sofa", "sofa", ItemFn.Seat, 2, 1, 600, 3, 6, 0x3a4a6a, 0x2a2a2a, "For thinking, and for clients who stay a while.");
+            Item("lamp", "Desk lamps", "edison", ItemFn.Decor, 1, 1, 80, 0, 1, 0x222222, 0xffd27a, "Good light for drawing.", 0, false, true);
+            Style(Catalog.Floors, "boards", "Painted boards", 0, 0xC8B89A, 0xBEAE90);
+            Style(Catalog.Floors, "concrete", "Polished concrete", 600, 0x8c8c8c, 0x828282);
+            Style(Catalog.Walls, "white", "White", 0, 0xF2F0EA, 0xE6E2D8);
+            Style(Catalog.Walls, "slate", "Slate grey", 300, 0x5a6470, 0x4e5864);
+        }
+
+        static void Item(string id, string name, string model, ItemFn fn, int w, int h, int cost, int capacity, int comfort, uint c1, uint c2, string blurb, int unlockDay = 0, bool walkable = false, bool glow = false) =>
+            Catalog.AddItem(new ItemDef { Id = id, Name = name, Model = model, Fn = fn, W = w, H = h, Cost = cost, Capacity = capacity, Comfort = comfort, Color = c1, Color2 = c2, Blurb = blurb, UnlockRep = unlockDay, Walkable = walkable, Glow = glow, Vibe = new float[Axis.Count], Themes = new string[0] });
+        static void Style(List<StyleDef> list, string id, string name, int cost, uint c1, uint c2) =>
+            list.Add(new StyleDef { Id = id, Name = name, Cost = cost, Color = c1, Color2 = c2, Vibe = new float[Axis.Count], Themes = new string[0] });
+    }
+}

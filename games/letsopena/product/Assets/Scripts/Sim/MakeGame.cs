@@ -1,0 +1,395 @@
+using System;
+using System.Collections.Generic;
+using Orion.LetsOpenA;
+
+namespace Make.Sim
+{
+    public enum Phase { Prep, Open, Report }
+
+    /// Let's Make A Product! (DESIGN.md, build step P1): a product design studio on the series engine. The shared
+    /// PremisesGame does the studio (building, staff, wages, weather, reviews, goals, events, trophies, scenarios,
+    /// seasons, wear); this adds the project pipeline: Orion's seven stages, evidence, gates and hidden risk cards.
+    public sealed class MakeGame : PremisesGame
+    {
+        static MakeGame() { MakePack.Ensure(); }
+
+        public MakeState S;
+        public Phase Phase;
+        public float Minute;
+        public DayRecord LastDay;
+        /// What happened since the last look (risks found or surfacing, gates, hand-overs), for the HUD to show.
+        public readonly List<string> News = new List<string>();
+
+        public const float Rent = 40f;                              // the spare room
+        public const float DayStart = 9 * 60, DayEnd = 17.5f * 60;
+        public const int Founder = 1;                               // your own staff uid
+
+        public MakeGame(MakeState s) : base(s)
+        {
+            S = s;
+            if (S.offers.Count == 0) Offers();
+            if (S.applicants.Count == 0) Applicants();
+        }
+
+        // ---- This game's side of the shared rules (engine PremisesGame) ----
+        public override IList<Goal> Goals => GoalList;
+        public static readonly List<Goal> GoalList = new List<Goal>
+        {
+            Goal.Of<MakeGame>("Finish your first client job", 0, g => g.S.delivered >= 1),
+            Goal.Of<MakeGame>("Hire your first team member", 300, g => g.S.staff.Count >= 2),
+            Goal.Of<MakeGame>("Earn £3,000 in fees", 400, g => g.S.feesTotal >= 3000),
+            Goal.Of<MakeGame>("Hand over a job with no hidden risks left in it", 600, g => g.S.deliveredClean >= 1),
+            Goal.Of<MakeGame>("Reach a reputation of 20, when clients start offering full development", 800, g => g.S.reputation >= 20),
+            Goal.Of<MakeGame>("Deliver a full development project, idea to launch", 1500, g => g.S.tags.Contains("full-delivered")),
+        };
+        protected override IEnumerable<Trophy> GameTrophies => new[]
+        {
+            new Trophy("clean", "Nothing hidden", "Hand over five jobs with no hidden risks left in them.", g => ((MakeGame)g).S.deliveredClean >= 5),
+            new Trophy("idea-to-launch", "Idea to launch", "Deliver a full development project.", g => ((MakeGame)g).S.tags.Contains("full-delivered")),
+        };
+        public override bool IsOpen => Phase == Phase.Open;
+        public override bool InReport => Phase == Phase.Report;
+        protected override string BuildBlocked => Phase == Phase.Open ? "Wait until the end of the day" : null;
+        protected override int[] ApplicantRoles => new[] { Roles.Designer, Roles.Engineer, Roles.Engineer, Roles.Prototyper, Roles.Researcher, Roles.Tester, Roles.Manufacturing, Roles.Marketer };
+        protected override uint Uniform => 0x2F5D8A;
+        protected override float WageBase => 45f;
+        protected override float WageStep => 3f;
+        /// One desk per person, and only as many people as the premises hold.
+        public static readonly int[] PremisesHold = { 3, 6, 12 };
+        public static readonly string[] PremisesName = { "the spare room", "a small studio", "a studio with a workshop" };
+        public int RoomFor => PremisesHold[Math.Max(0, Math.Min(PremisesHold.Length - 1, S.premises))];
+        protected override int MaxStaff => Math.Min(RoomFor, S.items.FindAll(i => i.id == "desk").Count);
+        protected override string TooManyStaff => S.staff.Count >= RoomFor ? $"There's no room for anyone else in {PremisesName[S.premises]}" : "Everyone needs a desk: build another one first (Build, Workshop)";
+        protected override string CantSell(PlacedItem it) => it.id == "desk" && S.items.FindAll(i => i.id == "desk").Count <= S.staff.Count ? "Someone's working at that desk" : null;
+        protected override string CantFire(StaffMember m) => m.uid == Founder ? "That's you" : null;
+
+        // Hands-on (the shared timing bar): put in a focused hour on whichever project is furthest behind.
+        public override int AssistWaiting => Phase == Phase.Open ? S.projects.FindAll(p => !p.done && !p.atGate && p.team.Count > 0).Count : 0;
+        public override string AssistText => "{0} projects on the go. Put in a focused hour?";
+        public override string AssistHow => "Press Focus (or P) when the marker is over the green.";
+        public override string AssistButton => "Focus";
+        public override string Assist(float quality)
+        {
+            Project behind = null;
+            foreach (var p in S.projects) if (!p.done && !p.atGate && p.team.Count > 0 && (behind == null || p.Evidence < behind.Evidence)) behind = p;
+            if (behind == null) return null;
+            if (quality < 0.35f) return "You got distracted. Not much done.";
+            behind.work += 0.6f * quality;
+            behind.quality = Math.Min(100, behind.quality + 2 * quality);
+            return quality >= 0.8f ? $"A really good hour on the {behind.product}." : $"An hour on the {behind.product}.";
+        }
+
+        // =====================================================================================
+        //  A new career: a spare room, two desks, you, and a first small job
+        // =====================================================================================
+
+        public static MakeGame NewCareer(ulong seed, int difficulty = 1)
+        {
+            var s = new MakeState { seed = seed, difficulty = difficulty, cash = difficulty == 0 ? 4000 : difficulty == 2 ? 2000 : 3000, rating = 3f, reputation = 2, gridW = 8, gridH = 7, doorX = 3, floor = "boards", wall = "white" };
+            void Put(string id, int x, int y, int rot = 0) => s.items.Add(new PlacedItem { uid = s.nextUid++, id = id, x = x, y = y, rot = rot });
+            Put("desk", 1, 5, 0);
+            Put("desk", 4, 5, 0);
+            Put("shelf", 7, 6, 0);
+            Put("plant", 0, 6, 0);
+            Put("lamp", 7, 0, 0);
+            var g = new MakeGame(s);
+            var you = g.MakeStaff(Roles.Designer, 11);
+            you.uid = Founder; s.nextUid = Math.Max(s.nextUid, Founder + 1);
+            you.name = "You"; you.wage = 0;     // you're paid out of the profits
+            s.staff.Add(you);
+            g.NewWeather();
+            // The first job: a small product review, already agreed, with you on it.
+            var first = new Brief { engagement = "review", client = MakeContent.ClientName(g.R), family = "simple", segment = "youngpro", product = "phone stand", fee = 0, days = 10 };
+            first.fee = Fee(first);
+            s.offers.Insert(0, first);
+            var p = g.Accept(0);
+            g.Assign(Founder, p.id);
+            return g;
+        }
+
+        // =====================================================================================
+        //  Client briefs
+        // =====================================================================================
+
+        static float Need(string engagement, string family)
+        {
+            var e = MakeContent.Engagement(engagement); var f = MakeContent.Family(family);
+            float need = 0;
+            for (int st = (int)e.From; st <= (int)e.To; st++) need += MakeContent.Stages[st].Work * f.Complexity;
+            return need;
+        }
+        static float Fee(Brief b) => (float)Math.Round(MakeContent.Engagement(b.engagement).FeePerDay * Need(b.engagement, b.family) / 10f) * 10f;
+
+        /// A fresh set of briefs (each Monday, or when there are none left).
+        void Offers()
+        {
+            S.offers.Clear();
+            var engagements = MakeContent.Engagements.FindAll(e => e.MinRep <= S.reputation);
+            var families = MakeContent.Families.FindAll(f => f.UnlockRep <= S.reputation);
+            for (int i = 0; i < 3; i++)
+            {
+                var e = engagements[R.Range(0, engagements.Count)];
+                var f = families[R.Range(0, families.Count)];
+                var b = new Brief { engagement = e.Id, client = MakeContent.ClientName(R), family = f.Id, segment = MakeContent.Segments[R.Range(0, MakeContent.Segments.Count)].Id, product = f.Products[R.Range(0, f.Products.Length)] };
+                b.fee = Fee(b);
+                b.days = (int)Math.Ceiling(Need(e.Id, f.Id) * 2.2f) + 5;   // one suitable person manages about 0.6 person-days of progress a day
+                S.offers.Add(b);
+            }
+        }
+
+        public int ActiveProjects => S.projects.FindAll(p => !p.done).Count;
+        public int MaxProjects => S.staff.Count + 1;
+
+        /// Takes on brief i. Returns the new project (or null if it can't be taken on).
+        public Project Accept(int i)
+        {
+            if (i < 0 || i >= S.offers.Count || ActiveProjects >= MaxProjects) return null;
+            var b = S.offers[i];
+            var e = MakeContent.Engagement(b.engagement);
+            var p = new Project { id = S.nextProject++, engagement = b.engagement, client = b.client, product = b.product, family = b.family, segment = b.segment, from = (int)e.From, to = (int)e.To, fee = b.fee, startDay = S.day, dueDay = S.day + b.days };
+            S.offers.RemoveAt(i);
+            S.projects.Add(p);
+            // The client's own earlier work may have left problems in it, waiting to be found (or not).
+            var earlier = MakeContent.Risks.FindAll(r => (int)r.From < p.from && r.Surfaces >= p.from);
+            for (int k = 0; k < e.Inherited && earlier.Count > 0; k++)
+            {
+                var r = earlier[R.Range(0, earlier.Count)]; earlier.Remove(r);
+                p.risks.Add(new RiskCard { id = r.Id, made = (int)r.From, inherited = true });
+            }
+            Enter(p, p.from);
+            return p;
+        }
+
+        public string AcceptBrief(int i) => ActiveProjects >= MaxProjects ? "You've got as many projects as you can staff" : Accept(i) == null ? "That brief's gone" : null;
+
+        /// Puts a person on a project (projectId 0 takes them off everything).
+        public string Assign(int staffUid, int projectId)
+        {
+            if (S.Staff(staffUid) == null) return "Gone";
+            foreach (var p in S.projects) p.team.Remove(staffUid);
+            if (projectId == 0) return null;
+            var proj = S.projects.Find(p => p.id == projectId && !p.done);
+            if (proj == null) return "That project's finished";
+            proj.team.Add(staffUid);
+            return null;
+        }
+
+        // =====================================================================================
+        //  The stages: entering, working, gates, moving on
+        // =====================================================================================
+
+        public float Complexity(Project p) => MakeContent.Family(p.family).Complexity;
+
+        void Enter(Project p, int stage)
+        {
+            p.stage = stage; p.work = 0; p.atGate = false;
+            p.need = MakeContent.Stages[stage].Work * Complexity(p);
+            // Hidden risks that turn up in this stage do so now, and they've grown since they were made.
+            foreach (var r in p.risks)
+                if (!r.found && !r.surfaced && MakeContent.Risk(r.id).Surfaces == stage) Surface(p, r, stage);
+        }
+
+        /// How much dearer a risk is when it surfaces: doubling for every stage after the one that should have caught it.
+        public static float Escalation(RiskCard r, int at) => (float)Math.Pow(2, Math.Max(0, at - (r.made + 1)));
+
+        float _pendingCost;
+
+        /// A hidden risk turns up. On a client's job the client pays for re-cut tools and re-tests (it's their product);
+        /// what it costs the studio is the extra days, the quality of the work and, if it was the studio's own shortcut,
+        /// reputation. (On the studio's own products, build step P4, the money is the studio's too.)
+        void Surface(Project p, RiskCard r, int at)
+        {
+            var d = MakeContent.Risk(r.id);
+            float x = Escalation(r, at), days = d.Days * (float)Math.Sqrt(x);
+            r.surfaced = true; p.surfaced++;
+            p.need += days;
+            p.quality = Math.Max(0, p.quality - (r.inherited ? 2 : 6));
+            if (!r.inherited) S.reputation = Math.Max(0, S.reputation - Math.Min(6, x));
+            News.Add($"{p.product}: {d.Surfaced} ({days:0} more days" + (r.inherited ? ", from before you started)" : ", and the client's paying for it)"));
+        }
+
+        /// What a surfaced risk costs whoever owns the product (the client, for now): it doubles for every stage it was missed.
+        public static float CostOf(RiskCard r, int at) => MakeContent.Risk(r.id).Cost * Escalation(r, at);
+
+        /// Moves a project past its gate. Any missing evidence is left in the product as hidden risks.
+        public string MoveOn(int projectId)
+        {
+            var p = S.projects.Find(x => x.id == projectId);
+            if (p == null || p.done) return "That project's finished";
+            if (Phase == Phase.Open) return "Wait until the end of the day";
+            float gap = 1f - p.Evidence;
+            if (gap > 0.01f)
+            {
+                var pool = MakeContent.Risks.FindAll(r => (int)r.From == p.stage);
+                int n = (int)Math.Floor(gap * 2.2f * Math.Sqrt(Complexity(p)) + R.NextF());
+                for (int k = 0; k < n && pool.Count > 0; k++)
+                {
+                    var r = pool[R.Range(0, pool.Count)]; pool.Remove(r);
+                    p.risks.Add(new RiskCard { id = r.Id, made = p.stage });
+                }
+            }
+            Pay(p, StageShare(p, p.stage));
+            if (p.stage >= p.to) Deliver(p);
+            else Enter(p, p.stage + 1);
+            return null;
+        }
+
+        /// The part of the fee for one stage (in proportion to its work).
+        float StageShare(Project p, int stage)
+        {
+            float total = 0; for (int s = p.from; s <= p.to; s++) total += MakeContent.Stages[s].Work;
+            return p.fee * MakeContent.Stages[stage].Work / total;
+        }
+
+        float _pendingFees;
+        void Pay(Project p, float amount)
+        {
+            amount = Math.Min(amount, p.fee - p.paid);
+            if (amount <= 0) return;
+            p.paid += amount; S.feesTotal += amount; _pendingFees += amount;
+        }
+
+        readonly List<Review> _pendingReviews = new List<Review>();
+
+        /// Hands the work over to the client: the last of the fee, their verdict, and any problems still hidden
+        /// that will turn up in their hands later.
+        void Deliver(Project p)
+        {
+            Pay(p, p.fee - p.paid);
+            p.done = true; p.team.Clear();
+            S.delivered++;
+            int hidden = p.Hidden;
+            if (hidden == 0) S.deliveredClean++;
+            if (p.engagement == "full") S.tags.Add("full-delivered");
+            foreach (var r in p.risks)
+                if (!r.found && !r.surfaced)
+                    S.callbacks.Add(new Callback { day = S.day + R.Range(7, 22), client = p.client, product = p.product, risk = r.id, inherited = r.inherited });
+            // What the client thinks now (they don't know yet what's still hidden).
+            int late = Math.Max(0, S.day - p.dueDay);
+            float stars = p.quality / 20f - Math.Min(2f, late * 0.15f) - 0.4f * p.surfaced + 0.2f * p.found;
+            int st = Math.Max(1, Math.Min(5, (int)Math.Round(stars)));
+            _pendingReviews.Add(new Review { day = S.day, stars = st, author = p.client, segment = MakeContent.Engagement(p.engagement).Name, text = ClientSays(st, late, p) });
+            S.reputation = Math.Max(0, Math.Min(100, S.reputation + 2 + (st - 3) * 2));
+            News.Add($"{p.product} handed over to {p.client}: {st} stars." + (late > 0 ? $" {late} days late." : ""));
+        }
+
+        static string ClientSays(int stars, int late, Project p)
+        {
+            if (stars >= 5) return "Clear thinking and no nasty surprises. We'll be back.";
+            if (stars == 4) return late > 0 ? "Good work, if a bit late." : "Good work, and we understood every decision.";
+            if (stars == 3) return "It did the job.";
+            if (stars == 2) return late > 0 ? "Late, and we found problems they should have caught." : "We expected more.";
+            return "Expensive surprises. We won't be back.";
+        }
+
+        // =====================================================================================
+        //  The day
+        // =====================================================================================
+
+        public override string Open()
+        {
+            if (Phase != Phase.Prep) return "Already working";
+            Phase = Phase.Open; Minute = DayStart;
+            return null;
+        }
+
+        public override bool Tick(float minutes)
+        {
+            if (Phase != Phase.Open) return false;
+            Minute += minutes;
+            if (Minute < DayEnd) return false;
+            EndDay();
+            return true;
+        }
+
+        void EndDay()
+        {
+            var rec = new DayRecord { day = S.day, weather = S.weather };
+            foreach (var p in S.projects) if (!p.done) Work(p, rec);
+            // Problems that turn up in clients' hands after you've handed over.
+            for (int i = S.callbacks.Count - 1; i >= 0; i--)
+            {
+                var c = S.callbacks[i];
+                if (c.day > S.day) continue;
+                S.callbacks.RemoveAt(i);
+                var d = MakeContent.Risk(c.risk);
+                // Your own shortcut costs you dearly; a problem of theirs you didn't spot, less so.
+                S.reputation = Math.Max(0, S.reputation - (c.inherited ? 1 : 4));
+                _pendingReviews.Add(new Review { day = S.day, stars = c.inherited ? 2 : 1, author = c.client, segment = "After hand-over", text = $"Our {c.product}: {d.Surfaced[0].ToString().ToLowerInvariant()}{d.Surfaced.Substring(1)}" });
+                News.Add($"{c.client} has been in touch about the {c.product}: {d.Surfaced}");
+            }
+            rec.fees = _pendingFees; rec.fixes += _pendingCost;
+            rec.wages = WagesPerDay(); rec.rent = Rent;
+            rec.profit = rec.fees - rec.boughtIn - rec.fixes - rec.wages - rec.rent;
+            S.cash += rec.profit;
+            _pendingFees = 0; _pendingCost = 0;
+            rec.reviews.AddRange(_pendingReviews); _pendingReviews.Clear();
+            AddReviews(rec.reviews);
+            rec.moments.AddRange(News);
+            foreach (var m in S.staff) m.nightsWorked++;
+            foreach (var it in S.items) it.wear = Math.Min(100, it.wear + 0.15f);
+            if (S.cash < -2000) rec.moments.Add("The bank's getting nervous. Take on more client work or cut costs.");
+            S.history.Add(rec);
+            if (S.history.Count > 28) S.history.RemoveAt(0);
+            LastDay = rec;
+            CheckGoals(rec.moments);
+            Phase = Phase.Report;
+        }
+
+        /// A day's work on one project by its team.
+        void Work(Project p, DayRecord rec)
+        {
+            if (p.atGate) return;
+            var team = p.team.ConvertAll(uid => S.Staff(uid)).FindAll(m => m != null && !m.OffOn(S.DayOfWeek));
+            if (team.Count == 0) return;
+            var st = MakeContent.Stages[p.stage];
+            float output = 0, craft = 0; bool tester = false;
+            foreach (var m in team)
+            {
+                float fit = st.RoleFit[Math.Max(0, Math.Min(Roles.Count - 1, m.role))];
+                output += fit * (0.5f + m.skill / 20f);
+                craft += fit * m.skill / 20f;
+                if (m.role == Roles.Tester) tester = true;
+                m.xp++;
+                if (m.xp % 15 == 0 && m.skill < 20) m.skill++;
+            }
+            p.work += output;
+            rec.boughtIn += st.BoughtIn;
+            // How good the work is follows how well the team suits the stage (the right people, and how skilled).
+            float target = 35 + 60 * Math.Min(1f, craft / Math.Max(1f, 0.45f * team.Count));
+            p.quality += (target - p.quality) * 0.25f;
+            // Good, thorough work finds hidden problems while they're still cheap; testing finds the most.
+            float findRate = p.stage == (int)Stage.Verify ? 2.5f : p.stage == (int)Stage.Prototype || p.stage == (int)Stage.Industrialise ? 1.5f : 0.7f;
+            if (p.engagement != "full") findRate *= 5f;     // a review is about finding what the client missed
+            foreach (var r in p.risks)
+            {
+                if (r.found || r.surfaced || MakeContent.Risk(r.id).Surfaces < p.stage) continue;
+                if (!R.Chance(Math.Min(0.6, 0.05 * output * findRate * (tester ? 1.6 : 1.0)))) continue;
+                var d = MakeContent.Risk(r.id);
+                r.found = true; p.found++;
+                p.need += d.Days * 0.25f;
+                News.Add($"{p.product}: found and fixed early. {d.Found}");
+            }
+            if (p.work >= p.need)
+            {
+                p.atGate = true;
+                News.Add($"{p.product}: {st.Name} is done. Ready to move on.");
+            }
+        }
+
+        public override void NextDay()
+        {
+            if (Phase != Phase.Report) return;
+            S.day++;
+            Reseed();
+            Phase = Phase.Prep;
+            News.Clear();
+            NewWeather();
+            Applicants();
+            if (S.DayOfWeek == 0 || S.offers.Count == 0) Offers();
+            // A finished last stage hands itself over: the client's waiting.
+            foreach (var p in S.projects.ToArray()) if (!p.done && p.atGate && p.stage >= p.to) MoveOn(p.id);
+            RollEvent();
+        }
+    }
+}

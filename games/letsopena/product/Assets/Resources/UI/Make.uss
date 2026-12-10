@@ -1,0 +1,11 @@
+/* Let's Open A Café! - the bar's layout (series UiKit classes) in a café palette: espresso, latte and sage (palette only; the layout is the engine's UI/Series.uss) */
+.root {
+    --brand-line: rgba(122, 176, 156, 0.55);
+    --brand-line-soft: rgba(122, 176, 156, 0.4);
+    --brand-line-faint: rgba(122, 176, 156, 0.25);
+    --brand-strong: rgb(86, 156, 136);
+    --brand: rgb(122, 176, 156);
+    --brand-hover: rgb(108, 182, 160);
+    --brand-light: rgb(160, 210, 190);
+    --brand-title: rgb(242, 205, 150);
+}

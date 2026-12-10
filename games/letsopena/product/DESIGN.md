@@ -470,7 +470,7 @@ a handful of product families, and Andrew at the gates. Own products follow with
 ## 17. Owner decisions (10 December 2026)
 
 1. **Name: *Let's Make A Product!*** It joins the Let's Open A… family in the arcade (tagged `lets-open-a`) and gets
-   its own folder, `games/letsmakea`.
+   its own folder, `games/letsopena/product` (alongside the series games, sharing the engine; arcade slug `product`).
 2. **Client work first, own products through investment.** The career starts with consultancy work; fees fund the
    investment ladder (own prototyping machinery, workshop, test lab, premises) and, in time, the studio's own
    products, paid for with its own money (section 6).
@@ -488,3 +488,21 @@ a handful of product families, and Andrew at the gates. Own products follow with
 Still open: Andrew's sign-off on the mentor's lines; confirming the opt-in approach to the mailing list (and a quick
 data-protection check); setting up the listmonk server and its sending service; and whether to make a classroom
 or workshop version later.
+
+## 18. Progress
+
+**Step P1 done (10 December 2026): the project pipeline, headless.** `Assets/Scripts/Sim`: `MakeContent` (the pack,
+seven roles, studio items, Orion's seven stages with their questions and "ready to move on when" tests, nine product
+families, ten market segments, fourteen hidden risks, five client engagement types), `MakeState` (projects, risk
+cards, briefs, callbacks, the day's books) and `MakeGame` (a `PremisesGame`: client briefs each week, accepting jobs,
+putting people on them, daily work by role fit and skill, evidence, gates, moving on early leaving hidden risks,
+risks found early by good work and testing, risks surfacing later with costs that double per stage, staged fees,
+hand-over with the client's review and reputation, problems coming back from clients after hand-over, the spare room
+holding three people, the shared timing bar as "a focused hour"). Everything else comes from the engine.
+
+On a client's job, a surfaced risk costs the studio extra days, quality and (for its own shortcuts) reputation; the
+client pays for re-cut tools and re-tests. Cash costs arrive with the studio's own products (P4).
+
+Tests: 21 passing (10 for this game, the 11 shared `[series]` checks), run in CI. Scripted studio over 24 weeks:
+profitable, reputation 20 by about day 80 (full development unlocks), 8 of 11 goals; client ratings around 3 stars
+(to tune with P2). No build workflow or arcade listing yet: those come with the playable version (P3).
