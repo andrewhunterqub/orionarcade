@@ -352,6 +352,28 @@ The game is a showcase for Orion Design, so the link back is part of the design,
   on a bridge run before committing to tooling, a hook redesigned to lose its undercuts.
 - **Links open in a new tab** and never interrupt play; they live on the gate, debrief and title screens.
 - **The arcade listing** describes it as a game by Orion Design about developing real products.
+
+**Accounts and the Orion mailing list.** Sign-in works as in the other arcade games (Google, Facebook, Microsoft,
+GitHub or an emailed link; optional; saves follow you between devices). Joining Orion Design's mailing list is
+offered alongside it, but as its own choice:
+
+- The sign-in box has an **unticked** checkbox: "Send me occasional emails from Orion Design about product design
+  (unsubscribe any time)". Signing in without ticking it never adds anyone to the list.
+- When ticked, the game records the consent (account, email, date and time, the exact wording shown, where it was
+  given) and passes the email to Orion's mailing list. Every email has an unsubscribe link, and unsubscribing or
+  deleting the account removes them.
+- The same offer can be made at natural moments later (after the first launch, in Andrew's debrief, on the
+  end-of-career screen), again unticked and optional, and only to players who haven't already said yes or no.
+- The arcade's privacy page is updated first: it currently promises that sign-in details are used only for signing
+  in, so it needs to say what the mailing list is, who runs it and how to leave. Players who signed in before the
+  change are not added; they can opt in with the checkbox.
+- Why not make joining the list part of signing in: under UK GDPR and the email marketing rules (PECR), consent to
+  marketing has to be a separate, freely given opt-in, not a condition of using the game, and the "existing
+  customer" exception doesn't cover a free game sign-in. Some players may also be children. (Worth a quick check
+  with someone who advises on data protection before launch.)
+- Building it: an arcade-wide change in `site/assets/account.js` (the checkbox and a consent record), a
+  `consents` collection with Firestore rules (the owner publishes `firestore.rules`), and a link from there to
+  Orion's mailing-list provider.
 ## 15. How it's built (engine reuse)
 
 | Part | From the engine | New for this game |
@@ -395,9 +417,14 @@ a handful of product families, and Andrew at the gates. Own products follow with
    products, paid for with its own money (section 6).
 3. **Tie in with the Orion Design website:** stage gates, debriefs and the title screen link to `oriondesign.xyz`
    (section 14).
-4. **A wide range of product types and target markets:** nine product families and ten market segments (section 5).
+4. **A wide range of product types and target markets:** nine product families and ten market segments (section 5a).
 5. **Andrew is the mentor,** playing himself in Orion's voice; his lines are his to approve (section 13).
 6. **Upgrade projects** on products already on sale, for clients and for the studio's own products: cost-down,
    sustainability, new features, supplier, material or process changes and more (section 9a).
+7. **Sign-in like the other arcade games, with Orion's mailing list offered at sign-in.** Written as a separate,
+   unticked opt-in (section 14), because a list that comes automatically with signing in isn't allowed under UK
+   data protection and email marketing rules. Needs the privacy page updated and the Firestore rules published.
 
-Still open: Andrew's sign-off on the mentor's lines, and whether to make a classroom or workshop version later.
+Still open: Andrew's sign-off on the mentor's lines; confirming the opt-in approach to the mailing list (and a quick
+data-protection check), plus which mailing-list service Orion uses; and whether to make a classroom or workshop
+version later.
