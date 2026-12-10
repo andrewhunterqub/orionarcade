@@ -506,3 +506,13 @@ client pays for re-cut tools and re-tests. Cash costs arrive with the studio's o
 Tests: 21 passing (10 for this game, the 11 shared `[series]` checks), run in CI. Scripted studio over 24 weeks:
 profitable, reputation 20 by about day 80 (full development unlocks), 8 of 11 goals; client ratings around 3 stars
 (to tune with P2). No build workflow or arcade listing yet: those come with the playable version (P3).
+
+**Step P3 done (10 December 2026): the playable studio, early access.** `Assets/Scripts/Game`: `MakeRunner`,
+`MakeView` (staff at their desks, working on laptops) and `MakeHud` on the engine's `HudShell`: the Projects board
+(stage, evidence and quality bars, problems found and surfaced, who's on it), client briefs, gate screens with
+Andrew's question, the "ready to move on when" test, his line on rushing and a link to Orion's guide to that stage,
+plus the shared Build, Staff and Money tabs, title (with "Made with Orion Design" and "Got a real product idea? Talk
+to Orion"), report, events, trophies, daily challenge and scenarios. Listed in the arcade as early access via
+`.github/workflows/product-build.yml`, and in the series row of every game.
+
+Andrew's lines in `MakeHud` (`Andrew()`, `ShowIntro`) are drafts awaiting his approval (section 13).
