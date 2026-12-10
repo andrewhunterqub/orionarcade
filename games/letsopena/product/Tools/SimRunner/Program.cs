@@ -49,6 +49,9 @@ static class Program
         // A product of its own once it can afford one (and never two at once).
         if (g.CantStartOwn == null && s.cash > 15000 && !s.projects.Any(p => p.own && !p.done) && !s.sales.Any(x => x.own && !x.ended))
             g.StartOwn("simple", "youngpro", "desk organiser");
+        // Cost-down its own product once it's been selling a while.
+        foreach (var x in s.sales.Where(x => x.own && !x.ended && x.weeks >= 8 && x.upgrades == 0).ToList())
+            if (g.CantUpgrade(x) == null && s.cash > 10000) g.StartUpgrade(x.project, "up-costdown");
         while (g.ActiveProjects < s.staff.Count + (s.cash > 4000 ? 1 : 0) && s.offers.Count > 0)
         {
             int best = 0; for (int i = 1; i < s.offers.Count; i++) if (s.offers[i].fee > s.offers[best].fee) best = i;
@@ -301,6 +304,40 @@ static class Program
             float fixes = 0;
             for (int d = 0; d < 5; d++) { Days(g, 1); fixes += g.LastDay.fixes; }
             return fixes > 0 ? null : "it cost nothing";
+        });
+        // ---- Upgrade projects (build step P4a) ----
+        T("past clients come back with upgrades to products you worked on", () =>
+        {
+            var g = Handed(41, 55);
+            g.S.reputation = 12;
+            Days(g, 7 * 5);
+            for (int w = 0; w < 20; w++) { g.NextDayForTest(); var b = g.S.offers.Find(o => o.upgradeOf > 0); if (b != null) return MakeContent.Engagement(b.engagement).Upgrade && b.client == g.S.sales[0].client ? null : "wrong brief"; }
+            return "no upgrade briefs";
+        });
+        T("an upgrade goes back through only the stages it changes, and starts from the product as it is", () =>
+        {
+            var g = Studio(42);
+            var p = g.StartOwn("simple", "youngpro", "desk tidy");
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = 60;
+            Finish(g, p);
+            var up = g.StartUpgrade(p.id, "up-costdown");
+            if (up == null) return g.CantUpgrade(g.S.sales.Find(x => x.own));
+            return up.stage == (int)Stage.Verify && up.to == (int)Stage.Industrialise && up.stats[Stat.Desire] == 60 && up.need < MakeContent.Stages[(int)Stage.Verify].Work * 0.8f ? null : $"stage {up.stage}, need {up.need}";
+        });
+        T("a cost-down makes your product cheaper to make; a running change lifts sales", () =>
+        {
+            var g = Studio(43);
+            var p = g.StartOwn("simple", "youngpro", "desk tidy");
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = 50;
+            Finish(g, p);
+            Days(g, 7 * 10);
+            var sale = g.S.sales.Find(x => x.own);
+            float cost = sale.unitCost; int weeks = sale.weeks;
+            var up = g.StartUpgrade(p.id, "up-costdown");
+            g.Assign(MakeGame.Founder, up.id);
+            for (int i = 0; i < 200 && !up.done; i++) { if (up.atGate) { weeks = sale.weeks; g.MoveOn(up.id); } else Days(g, 1); }
+            if (!up.done) return "the upgrade never finished";
+            return sale.unitCost < cost && sale.upgrades == 1 && sale.weeks < weeks ? null : $"cost {cost:0.00} -> {sale.unitCost:0.00}, weeks {weeks} -> {sale.weeks}";
         });
         return Harness.Summary();
     }

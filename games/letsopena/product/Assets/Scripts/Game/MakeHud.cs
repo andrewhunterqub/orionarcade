@@ -100,8 +100,9 @@ namespace Make.Game
                 var card = El("card");
                 if (p.own)
                 {
-                    card.Add(Row(Lbl($"Your own {p.product}", "card-title"), Spacer(), Lbl("yours", "price")));
-                    card.Add(Lbl($"Stage {p.stage + 1} of 7: {st.Name}  -  no deadline, and every bill is yours", "card-sub"));
+                    var up = p.upgradeOf > 0 ? MakeContent.Engagement(p.engagement) : null;
+                    card.Add(Row(Lbl(up != null ? $"{up.Name}: your {p.product}" : $"Your own {p.product}", "card-title"), Spacer(), Lbl("yours", "price")));
+                    card.Add(Lbl($"Stage {p.stage - p.from + 1} of {p.to - p.from + 1}: {st.Name}  -  no deadline, and every bill is yours", "card-sub"));
                 }
                 else
                 {
@@ -149,6 +150,8 @@ namespace Make.Game
                 {
                     card.Add(Lbl($"Profit so far {Money(x.profit)}  -  {x.stock:#,0} in stock" + (x.incoming > 0 ? $", {x.incoming:#,0} on the way" : "") + $"  -  {Money(x.unitCost)} each to make" + (x.lost > 0 ? $"  -  {x.lost:#,0} sales missed when it sold out" : ""), x.profit >= 0 ? "good-text" : "card-sub"));
                     if (!x.ended) { var xx = x; var b = Btn(x.reorder ? "Reordering automatically (tap to stop)" : "Not reordering (tap to start)", () => { xx.reorder = !xx.reorder; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", x.reorder); card.Add(b); }
+                    if (x.upgrades > 0) card.Add(Lbl($"{x.upgrades} upgrade{(x.upgrades == 1 ? "" : "s")} put in", "card-sub"));
+                    if (G.CantUpgrade(x) == null) card.Add(Btn("Improve it (upgrade project)", () => ShowUpgrades(x), "btn-small"));
                 }
                 card.Add(Row(Lbl("Forecast", "row-label"), Bar(x.forecast <= 0 ? 0 : Math.Min(1f, x.units / x.forecast))));
                 Add(card);
@@ -174,6 +177,7 @@ namespace Make.Game
                 var card = El("card");
                 card.Add(Row(Lbl($"{e.Name}: {b.product}", "card-title"), Spacer(), Lbl(Money(b.fee), "price")));
                 card.Add(Lbl($"{b.client}  -  {f.Name}, for {seg?.Name.ToLowerInvariant()} (they care about {seg?.Says})  -  {b.days} days", "card-sub"));
+                if (b.upgradeOf > 0) card.Add(Lbl("A past client, back with a product you worked on. Repeat clients add to your reputation.", "good-text"));
                 card.Add(Lbl(e.Blurb + $" Stages: {MakeContent.Stages[(int)e.From].Name}" + (e.To != e.From ? $" to {MakeContent.Stages[(int)e.To].Name}." : "."), "card-sub"));
                 card.Add(Row(Spacer(), Btn("Take it on", () => { var err = G.AcceptBrief(ii); if (err != null) Flash(err); else { Flash($"{b.client}'s {b.product}: put someone on it in Projects.", true); OpenTab("Projects"); } MarkDirty(); }, "btn-small", "btn-good")));
                 Add(card);
@@ -181,6 +185,31 @@ namespace Make.Game
         }
 
         string _ownFam, _ownSeg;
+
+        /// The upgrades you could make to one of your own products on sale (DESIGN.md 9a).
+        void ShowUpgrades(Sale x)
+        {
+            var orig = G.S.projects.Find(p => p.id == x.project);
+            var m = Modal($"Improve your {x.product}", "An upgrade starts from the product as it is and goes back through only the stages it changes. It goes in as a running change: new stock at the new cost, and a lift in sales. Skip the re-testing and you'll leave new problems in it.", true);
+            if (orig != null)
+            {
+                var seg = MakeContent.Segment(x.segment);
+                m.Add(Lbl($"Now: appeal {x.appeal:0} to {seg.Name.ToLowerInvariant()}, {Money(x.unitCost)} each to make, {x.returnRate * 100:0}% returned.", "body"));
+                foreach (var k in MakeContent.TopWants(seg, 3)) m.Add(Row(Lbl(Make.Sim.Stat.Names[k], "row-label"), Bar(orig.stats[k] / 100f)));
+            }
+            foreach (var e in MakeContent.Upgrades)
+            {
+                var ee = e;
+                float tool = MakeContent.Family(x.family).Tooling * e.ToolShare;
+                string stages = MakeContent.Stages[(int)e.From].Name + (e.To != e.From ? $" to {MakeContent.Stages[(int)e.To].Name}" : "");
+                var card = El("card");
+                card.Add(Row(Lbl(e.Name, "card-title"), Spacer(), Lbl(Money(tool), "price")));
+                card.Add(Lbl($"{e.Blurb} ({stages}.)", "card-sub"));
+                card.Add(Row(Spacer(), Btn("Start it", () => { var p = G.StartUpgrade(x.project, ee.Id); if (p == null) Flash(G.CantUpgrade(x) ?? "Can't start it now"); else { CloseOverlay(); Flash($"{ee.Name}: put someone on it in Projects.", true); OpenTab("Projects"); } MarkDirty(); }, "btn-small", "btn-good")));
+                m.Add(card);
+            }
+            m.Add(Btn("Not now", () => CloseOverlay(), "option"));
+        }
 
         /// Starting a product of your own: pick a product family and who it's for.
         void OwnProduct()
@@ -249,7 +278,7 @@ namespace Make.Game
             if (G.IsOpen) m.Add(Lbl("You can move on at the end of the day.", "hint"));
             else
             {
-                string go = last ? (p.own ? $"Launch it: {Money(MakeGame.LaunchCost(p))} for tooling and {MakeGame.FirstOrder(p):#,0} to start with" : "Hand it over to the client") : $"Move on to {MakeContent.Stages[p.stage + 1].Name}";
+                string go = last && p.own && p.upgradeOf > 0 ? $"Put it in: {Money(MakeGame.OwnCost(p))} for new tooling" : last ? (p.own ? $"Launch it: {Money(MakeGame.LaunchCost(p))} for tooling and {MakeGame.FirstOrder(p):#,0} to start with" : "Hand it over to the client") : $"Move on to {MakeContent.Stages[p.stage + 1].Name}";
                 m.Add(Btn(p.Evidence >= 0.99f ? go : go + " (early)", () => { var e = G.MoveOn(p.id); if (e != null) Flash(e); CloseOverlay(); _run.Save(); MarkDirty(); }, p.Evidence >= 0.99f ? "btn-primary" : "btn", "option"));
             }
             m.Add(Btn("Keep working on it", () => CloseOverlay(), "option"));

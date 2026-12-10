@@ -34,6 +34,8 @@ namespace Make.Sim
         public int found, surfaced;
         public float[] stats = new float[Stat.Count];   // what the product is like (0..100 each)
         public bool own;                // the studio's own product (no fee; the studio pays for everything and keeps the margin)
+        public int upgradeOf;           // an upgrade: the project whose product is on sale (0 for a new product)
+        public float scale = 1f;        // how much of each stage's usual work it needs (upgrades carry over most of the evidence)
         public float Evidence => need <= 0 ? 1f : Math.Min(1f, work / need);
         public int Hidden => risks.FindAll(r => !r.found && !r.surfaced).Count;
     }
@@ -52,6 +54,7 @@ namespace Make.Sim
         public bool own, reorder = true;
         public float stock, incoming, unitCost, profit, lost;
         public string verdict;          // "hit", "flop" or "" once it's ended
+        public int upgrades;            // upgrades put in as running changes
         public List<float> weekly = new List<float>();
     }
 
@@ -62,6 +65,7 @@ namespace Make.Sim
         public string engagement, client, product, family, segment;
         public float fee;
         public int days;                // how long they'll give you
+        public int upgradeOf;           // an upgrade to a product you worked on before (a repeat client)
     }
 
     /// Something a client finds out later, after you've handed over (a risk you didn't find).

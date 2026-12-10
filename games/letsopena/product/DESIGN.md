@@ -554,3 +554,18 @@ own) and a trophy (your own hit).
 Tests: 33 passing. Scripted careers over a year launch one product of their own and it's a hit; studios that do end
 the year around £75,000 against £25,000 without. Probably too generous: one for the balance pass (P8), along with
 client ratings (still about 2.5 to 3 stars).
+
+**Step P4a done (10 December 2026): upgrade projects.** Six upgrades (`MakeContent.Upgrades`), each going back through
+only the stages it changes, with lighter stages (the evidence carries over) and its own targets added to what each
+stage builds: cost-down (Verify to Industrialise: manufacturability, so unit cost), sustainability redesign (Define to
+Industrialise), new features (Discover to Industrialise: desirability and function), change supplier (Industrialise),
+reliability fix (Prototype to Industrialise), packaging and brand refresh (Launch). An upgrade starts from the product
+as it is; rushing its gates (skipping the re-testing) leaves new hidden risks, as on a new product.
+
+*For clients:* from reputation 8, a past client sometimes comes back with an upgrade to a product you worked on (it
+replaces one of the week's briefs); delivering it adds a point of reputation for the repeat business. *On your own
+products:* "Improve it" on a product on sale, paying a share of the family's tooling to put it in as a **running
+change** (new stock at the new unit cost, appeal and returns reassessed, and a lift in sales as the product is
+refreshed). New versions (v2 alongside v1) are left for later. New goal: put an upgrade into one of your own products.
+
+Tests: 36 passing (3 new).

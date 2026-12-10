@@ -92,6 +92,11 @@ namespace Make.Sim
         public float FeePerDay;         // the fee, per person-day of work in the job
         public int MinRep;
         public int Inherited;           // hidden risks already in the client's product from their own earlier work
+        // Upgrade projects (DESIGN.md 9a): improving a product already on sale.
+        public bool Upgrade;
+        public float WorkScale = 1f;    // an upgrade carries over most of the evidence, so each stage is lighter
+        public float[] Targets;         // what the upgrade works on: added to what each stage builds (indexed by Stat)
+        public float ToolShare;         // on your own products, the share of the family's tooling cost it takes to put in
     }
 
     public static class MakeContent
@@ -197,7 +202,20 @@ namespace Make.Sim
             new EngagementDef { Id = "own", Name = "Your own product", Blurb = "Your idea, your money, your margin.", From = Stage.Discover, To = Stage.Launch, FeePerDay = 0, MinRep = 9999, Inherited = 0 },
             new EngagementDef { Id = "full", Name = "Full development", Blurb = "Take their idea all the way from research to launch.", From = Stage.Discover, To = Stage.Launch, FeePerDay = 370, MinRep = 20, Inherited = 0 },
         };
-        public static EngagementDef Engagement(string id) => Engagements.Find(e => e.Id == id);
+        public static EngagementDef Engagement(string id) => Engagements.Find(e => e.Id == id) ?? Upgrades.Find(e => e.Id == id);
+
+        /// Upgrades for a product already on sale (DESIGN.md 9a), for clients (as briefs) and for your own products.
+        public static readonly List<EngagementDef> Upgrades = new List<EngagementDef>
+        {
+            Up("up-costdown", "Cost-down", "Make it cheaper to make without customers noticing.", Stage.Verify, Stage.Industrialise, 0.6f, 0.3f, new[] { 0, 0, 0, .9f, 0, 0, 0 }),
+            Up("up-eco", "Sustainability redesign", "Recycled or bio-based material, fewer parts, less packaging, repairable.", Stage.Define, Stage.Industrialise, 0.5f, 0.5f, new[] { 0, 0, 0, 0, 0, .9f, 0 }),
+            Up("up-features", "New features", "What the reviews ask for, before a competitor does it.", Stage.Discover, Stage.Industrialise, 0.5f, 0.6f, new[] { .6f, .6f, 0, 0, 0, 0, 0 }),
+            Up("up-supplier", "Change supplier", "A better price, better parts or a shorter lead time.", Stage.Industrialise, Stage.Industrialise, 0.7f, 0.2f, new[] { 0, 0, 0, .6f, .3f, 0, 0 }),
+            Up("up-reliability", "Reliability fix", "Fix what's coming back, and test that nothing else broke.", Stage.Prototype, Stage.Industrialise, 0.5f, 0.3f, new[] { 0, .2f, 0, 0, .9f, 0, 0 }),
+            Up("up-brand", "Packaging and brand refresh", "A fresh look and shelf-ready packs.", Stage.Launch, Stage.Launch, 0.8f, 0.1f, new[] { .3f, 0, 0, 0, 0, .2f, .9f }),
+        };
+        static EngagementDef Up(string id, string name, string blurb, Stage from, Stage to, float scale, float tool, float[] targets) =>
+            new EngagementDef { Id = id, Name = name, Blurb = blurb, From = from, To = to, FeePerDay = 440, MinRep = 9999, Inherited = 0, Upgrade = true, WorkScale = scale, ToolShare = tool, Targets = targets };
 
         static readonly string[] ClientFirst = { "Northlight", "Harbour", "Copperleaf", "Ridgeway", "Fernhill", "Bluestone", "Oakmere", "Lanternfly", "Saltmarsh", "Tidewell", "Greystone", "Brightwater" };
         static readonly string[] ClientLast = { "Outdoor", "Labs", "Home", "Instruments", "Kids", "Health", "Studio", "Supply Co.", "Devices", "Goods" };

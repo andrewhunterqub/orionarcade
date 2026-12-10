@@ -45,6 +45,7 @@ namespace Make.Sim
             Goal.Of<MakeGame>("Deliver a full development project, idea to launch", 1500, g => g.S.tags.Contains("full-delivered")),
             Goal.Of<MakeGame>("Have a client's product become a hit (sell 40% over its forecast)", 700, g => g.S.hits >= 1),
             Goal.Of<MakeGame>("Launch a product of your own", 1000, g => g.S.launched >= 1),
+            Goal.Of<MakeGame>("Put an upgrade into one of your own products", 800, g => g.S.tags.Contains("own-upgrade")),
             Goal.Of<MakeGame>("Make £10,000 profit from your own products", 2000, g => g.S.sales.Exists(x => x.own) && SumOwnProfit(g.S) >= 10000),
         };
         protected override IEnumerable<Trophy> GameTrophies => new[]
@@ -126,7 +127,7 @@ namespace Make.Sim
             var e = MakeContent.Engagement(engagement); var f = MakeContent.Family(family);
             float need = 0;
             for (int st = (int)e.From; st <= (int)e.To; st++) need += MakeContent.Stages[st].Work * f.Complexity;
-            return need;
+            return need * e.WorkScale;
         }
         static float Fee(Brief b) => (float)Math.Round(MakeContent.Engagement(b.engagement).FeePerDay * Need(b.engagement, b.family) / 10f) * 10f;
 
@@ -145,6 +146,20 @@ namespace Make.Sim
                 b.days = (int)Math.Ceiling(Need(e.Id, f.Id) * 2.2f) + 5;   // one suitable person manages about 0.6 person-days of progress a day
                 S.offers.Add(b);
             }
+            // A past client back with an upgrade to a product you worked on (DESIGN.md 9a): it replaces one brief.
+            if (S.reputation >= 8)
+            {
+                var past = S.sales.FindAll(x => !x.own && x.weeks >= 4 && !S.offers.Exists(o => o.upgradeOf == x.project) && !S.projects.Exists(p => !p.done && p.upgradeOf == x.project));
+                if (past.Count > 0 && R.Chance(0.6))
+                {
+                    var x = past[R.Range(0, past.Count)];
+                    var up = MakeContent.Upgrades[R.Range(0, MakeContent.Upgrades.Count)];
+                    var b = new Brief { engagement = up.Id, client = x.client, family = x.family, segment = x.segment, product = x.product, upgradeOf = x.project };
+                    b.fee = Fee(b);
+                    b.days = (int)Math.Ceiling(Need(up.Id, x.family) * 2.2f) + 5;
+                    S.offers[R.Range(0, S.offers.Count)] = b;
+                }
+            }
         }
 
         public int ActiveProjects => S.projects.FindAll(p => !p.done).Count;
@@ -156,12 +171,14 @@ namespace Make.Sim
             if (i < 0 || i >= S.offers.Count || ActiveProjects >= MaxProjects) return null;
             var b = S.offers[i];
             var e = MakeContent.Engagement(b.engagement);
-            var p = new Project { id = S.nextProject++, engagement = b.engagement, client = b.client, product = b.product, family = b.family, segment = b.segment, from = (int)e.From, to = (int)e.To, fee = b.fee, startDay = S.day, dueDay = S.day + b.days };
+            var p = new Project { id = S.nextProject++, engagement = b.engagement, client = b.client, product = b.product, family = b.family, segment = b.segment, from = (int)e.From, to = (int)e.To, fee = b.fee, startDay = S.day, dueDay = S.day + b.days, upgradeOf = b.upgradeOf, scale = e.WorkScale };
             S.offers.RemoveAt(i);
             S.projects.Add(p);
             // What the product's like when it reaches you: a blank page for a full development, the client's own
             // earlier work otherwise.
             for (int k = 0; k < Stat.Count; k++) p.stats[k] = e.Id == "full" ? 15 : 30 + R.Range(0, 20);
+            var before = S.projects.Find(x => x.id == b.upgradeOf);
+            if (before != null) p.stats = (float[])before.stats.Clone();      // an upgrade starts from the product as it is
             // The client's own earlier work may have left problems in it, waiting to be found (or not).
             var earlier = MakeContent.Risks.FindAll(r => (int)r.From < p.from && r.Surfaces >= p.from);
             for (int k = 0; k < e.Inherited && earlier.Count > 0; k++)
@@ -196,7 +213,7 @@ namespace Make.Sim
         void Enter(Project p, int stage)
         {
             p.stage = stage; p.work = 0; p.atGate = false;
-            p.need = MakeContent.Stages[stage].Work * Complexity(p);
+            p.need = MakeContent.Stages[stage].Work * Complexity(p) * p.scale;
             // Hidden risks that turn up in this stage do so now, and they've grown since they were made.
             foreach (var r in p.risks)
                 if (!r.found && !r.surfaced && MakeContent.Risk(r.id).Surfaces == stage) Surface(p, r, stage);
@@ -238,7 +255,7 @@ namespace Make.Sim
             var p = S.projects.Find(x => x.id == projectId);
             if (p == null || p.done) return "That project's finished";
             if (Phase == Phase.Open) return "Wait until the end of the day";
-            if (p.own && p.stage >= p.to && S.cash - _pendingStock < LaunchCost(p)) return $"Launching needs {Money(LaunchCost(p))} for the tooling and the first stock";
+            if (p.own && p.stage >= p.to && S.cash - _pendingStock < OwnCost(p)) return p.upgradeOf > 0 ? $"Putting it in needs {Money(OwnCost(p))} for new tooling" : $"Launching needs {Money(OwnCost(p))} for the tooling and the first stock";
             float gap = 1f - p.Evidence;
             if (gap > 0.01f)
             {
@@ -251,7 +268,7 @@ namespace Make.Sim
                 }
             }
             Pay(p, StageShare(p, p.stage));
-            if (p.stage >= p.to) { if (p.own) LaunchOwn(p); else Deliver(p); }
+            if (p.stage >= p.to) { if (p.own && p.upgradeOf > 0) RunningChange(p); else if (p.own) LaunchOwn(p); else Deliver(p); }
             else Enter(p, p.stage + 1);
             return null;
         }
@@ -283,6 +300,7 @@ namespace Make.Sim
             int hidden = p.Hidden;
             if (hidden == 0) S.deliveredClean++;
             if (p.engagement == "full") S.tags.Add("full-delivered");
+            if (p.upgradeOf > 0) { S.reputation = Math.Min(100, S.reputation + 1); S.tags.Add("upgrade-delivered"); }   // repeat clients count
             Launch(p);
             foreach (var r in p.risks)
                 if (!r.found && !r.surfaced)
@@ -423,8 +441,9 @@ namespace Make.Sim
         {
             if (p.need <= 0) return;
             var b = MakeContent.Stages[p.stage].Builds;
+            var tg = MakeContent.Engagement(p.engagement)?.Targets;      // an upgrade works on its own targets in every stage
             float f = output / p.need * 1.2f * q;
-            for (int i = 0; i < Stat.Count; i++) p.stats[i] = Math.Min(100, p.stats[i] + Math.Min(1f, b[i] * f * (i == Stat.Brand ? brand : 1f)) * (100 - p.stats[i]));
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = Math.Min(100, p.stats[i] + Math.Min(1f, (b[i] + (tg != null ? tg[i] : 0)) * f * (i == Stat.Brand ? brand : 1f)) * (100 - p.stats[i]));
         }
 
         // =====================================================================================
@@ -499,6 +518,53 @@ namespace Make.Sim
 
         float _pendingStock, _pendingSales;
 
+        /// What your own project costs to finish: launch (tooling and first stock), or an upgrade's new tooling.
+        public static float OwnCost(Project p) => p.upgradeOf > 0 ? MakeContent.Family(p.family).Tooling * (MakeContent.Engagement(p.engagement)?.ToolShare ?? 0) : LaunchCost(p);
+
+        /// Why an upgrade can't start on your product on sale (null if it can).
+        public string CantUpgrade(Sale sale) =>
+            sale == null || !sale.own || sale.ended ? "It's not on sale" :
+            S.projects.Exists(p => !p.done && p.upgradeOf == sale.project) ? "An upgrade's already under way" :
+            ActiveProjects >= MaxProjects ? "You've got as many projects as you can staff" : null;
+
+        /// Starts an upgrade on one of your own products on sale. It starts from the product as it is.
+        public Project StartUpgrade(int saleProject, string upgrade)
+        {
+            var sale = S.sales.Find(x => x.own && x.project == saleProject);
+            var e = MakeContent.Engagement(upgrade);
+            var orig = S.projects.Find(x => x.id == saleProject);
+            if (CantUpgrade(sale) != null || e == null || !e.Upgrade || orig == null) return null;
+            var p = new Project { id = S.nextProject++, engagement = e.Id, own = true, upgradeOf = saleProject, scale = e.WorkScale, client = S.studioName, product = sale.product, family = sale.family, segment = sale.segment, from = (int)e.From, to = (int)e.To, fee = 0, startDay = S.day, dueDay = S.day + 9999, stats = (float[])orig.stats.Clone() };
+            S.projects.Add(p);
+            Enter(p, p.from);
+            return p;
+        }
+
+        /// An upgrade to your own product goes in as a running change: the improved product replaces the old one on
+        /// the shelf (new stock at the new cost), and the fresh look brings a lift in sales.
+        void RunningChange(Project p)
+        {
+            p.done = true; p.team.Clear();
+            var sale = S.sales.Find(x => x.own && x.project == p.upgradeOf);
+            var orig = S.projects.Find(x => x.id == p.upgradeOf);
+            _pendingStock += OwnCost(p);
+            if (sale == null || orig == null) return;
+            sale.profit -= OwnCost(p);
+            orig.stats = (float[])p.stats.Clone();
+            // What was hidden before stays hidden unless this upgrade found it; add what this one left behind.
+            var risks = new List<RiskCard>(orig.risks); risks.AddRange(p.risks);
+            Assess(orig, risks, out float appeal, out float returnRate, out bool demand);
+            sale.appeal = appeal; sale.returnRate = returnRate; sale.demandFlaw = demand;
+            sale.unitCost = UnitCost(orig);
+            sale.weeks = Math.Max(1, sale.weeks - 6);
+            sale.upgrades++;
+            S.tags.Add("own-upgrade");
+            foreach (var r in p.risks)
+                if (!r.found && !r.surfaced)
+                    S.callbacks.Add(new Callback { day = S.day + R.Range(10, 40), client = S.studioName, product = p.product, risk = r.id, own = true });
+            News.Add($"Your {p.product}: {MakeContent.Engagement(p.engagement).Name.ToLowerInvariant()} is in. It now costs {Money(sale.unitCost)} to make, appeal {appeal:0}.");
+        }
+
         /// Launches your own product: pays for tooling and the first stock, and puts it on sale.
         void LaunchOwn(Project p)
         {
@@ -539,9 +605,22 @@ namespace Make.Sim
         {
             var seg = MakeContent.Segment(p.segment); var fam = MakeContent.Family(p.family);
             // What's still hidden in it drags down what buyers will think of it.
+            Assess(p, p.risks, out float appeal, out float returnRate, out bool demand);
+            S.sales.Add(new Sale
+            {
+                project = p.id, launchDay = S.day, client = p.client, product = p.product, family = p.family, segment = p.segment,
+                appeal = appeal, forecast = Forecast(seg, fam), share = (p.to - p.from + 1) / 7f,
+                returnRate = returnRate, demandFlaw = demand, verdict = "",
+            });
+            while (S.sales.Count > 30) { int old = S.sales.FindIndex(x => x.ended); if (old < 0) break; S.sales.RemoveAt(old); }
+        }
+
+        /// What buyers will make of a product: its appeal and returns, with anything still hidden in it dragging them down.
+        static void Assess(Project p, List<RiskCard> risks, out float appeal, out float returnRate, out bool demand)
+        {
             var stats = (float[])p.stats.Clone();
-            int faults = 0; bool demand = false;
-            foreach (var r in p.risks)
+            int faults = 0; demand = false;
+            foreach (var r in risks)
             {
                 if (r.found || r.surfaced) continue;
                 var d = MakeContent.Risk(r.id);
@@ -549,13 +628,8 @@ namespace Make.Sim
                 if (d.Hurts == Stat.Reliability || d.Hurts == Stat.Usability || d.Hurts == Stat.Function) faults++;
                 if (r.id == "demand") demand = true;
             }
-            S.sales.Add(new Sale
-            {
-                project = p.id, launchDay = S.day, client = p.client, product = p.product, family = p.family, segment = p.segment,
-                appeal = MakeContent.Appeal(seg, stats), forecast = Forecast(seg, fam), share = (p.to - p.from + 1) / 7f,
-                returnRate = 0.02f + 0.03f * (100 - stats[Stat.Reliability]) / 100f + 0.04f * faults, demandFlaw = demand, verdict = "",
-            });
-            while (S.sales.Count > 30) { int old = S.sales.FindIndex(x => x.ended); if (old < 0) break; S.sales.RemoveAt(old); }
+            appeal = MakeContent.Appeal(MakeContent.Segment(p.segment), stats);
+            returnRate = 0.02f + 0.03f * (100 - stats[Stat.Reliability]) / 100f + 0.04f * faults;
         }
 
         /// A week of sales for every product on sale (the figures come in on Fridays).
