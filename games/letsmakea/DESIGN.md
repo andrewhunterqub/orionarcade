@@ -369,7 +369,7 @@ offered alongside it, but as its own choice:
   *In the sign-in box, under the sign-in buttons:*
 
   > **Join the Orion Design mailing list**
-  > Occasional emails from Andrew on taking real products from idea to manufacture, new free tools, and new games.
+  > Occasional emails from Andrew on taking real products from idea to manufacture, and new free tools.
   > No spam, and you can unsubscribe any time.
   >
   > ☐ Yes, please add me to the mailing list
@@ -384,8 +384,8 @@ offered alongside it, but as its own choice:
 
   *On the end-of-career screen:*
 
-  > **Thanks for playing.** Please join the Orion Design mailing list for product design tips, new tools and new
-  > games, or talk to Orion if you have a real product idea.
+  > **Thanks for playing.** Please join the Orion Design mailing list for product design tips and new tools, or
+  > talk to Orion if you have a real product idea.
   >
   > [ Join the mailing list ]   [ Talk to Orion ]   [ No thanks ]
 
