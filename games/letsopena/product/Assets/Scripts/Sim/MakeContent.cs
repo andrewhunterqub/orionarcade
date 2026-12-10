@@ -60,6 +60,7 @@ namespace Make.Sim
         public int UnlockRep;           // reputation needed before clients bring these
         public float Demand;            // how many sell, relative to a simple consumer product
         public float Price;             // a typical shop price (£)
+        public string Needs;            // kit the studio must have before clients bring these (an item id), or null
     }
 
     /// Who a product is for (DESIGN.md 5a).
@@ -115,13 +116,13 @@ namespace Make.Sim
         public static readonly List<FamilyDef> Families = new List<FamilyDef>
         {
             new FamilyDef { Id = "simple", Demand = 1.0f, Price = 15, Name = "Simple consumer product", Sector = "Consumer", Complexity = 0.8f, UnlockRep = 0, Products = new[] { "phone stand", "wall hook", "cable tidy", "kitchen scraper", "bike bottle cage" } },
-            new FamilyDef { Id = "soft", Demand = 0.9f, Price = 35, Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
+            new FamilyDef { Needs = "workshop", Id = "soft", Demand = 0.9f, Price = 35, Name = "Soft goods", Sector = "Consumer", Complexity = 0.9f, UnlockRep = 5, Products = new[] { "travel organiser", "laptop sleeve", "pet bed", "camera strap" } },
             new FamilyDef { Id = "home", Demand = 0.7f, Price = 60, Name = "Home and furniture", Sector = "Home", Complexity = 1.0f, UnlockRep = 8, Products = new[] { "desk lamp", "wall shelf", "planter", "side table" } },
             new FamilyDef { Id = "outdoor", Demand = 0.6f, Price = 45, Name = "Outdoor and sport", Sector = "Outdoor", Complexity = 1.1f, UnlockRep = 12, Products = new[] { "camping stove stand", "climbing chalk bag", "insulated bottle", "kayak mount" } },
             new FamilyDef { Id = "kids", Demand = 0.7f, Price = 30, Name = "Children's product", Sector = "Children's", Complexity = 1.3f, UnlockRep = 18, Products = new[] { "stacking toy", "bath seat", "nursery night light" } },
-            new FamilyDef { Id = "electro", Demand = 0.5f, Price = 80, Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
-            new FamilyDef { Id = "connected", Demand = 0.45f, Price = 120, Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
-            new FamilyDef { Id = "medical", Demand = 0.25f, Price = 200, Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
+            new FamilyDef { Needs = "ebench", Id = "electro", Demand = 0.5f, Price = 80, Name = "Electromechanical", Sector = "Consumer", Complexity = 1.6f, UnlockRep = 25, Products = new[] { "milk frother", "cordless glue gun", "motorised blind" } },
+            new FamilyDef { Needs = "ebench", Id = "connected", Demand = 0.45f, Price = 120, Name = "Connected device", Sector = "Consumer", Complexity = 2.0f, UnlockRep = 35, Products = new[] { "smart plant sensor", "bike tracker", "air quality monitor" } },
+            new FamilyDef { Needs = "testlab", Id = "medical", Demand = 0.25f, Price = 200, Name = "Medical and health", Sector = "Medical", Complexity = 2.4f, UnlockRep = 45, Products = new[] { "walking aid", "pill organiser", "temperature monitor" } },
             new FamilyDef { Id = "industrial", Demand = 0.15f, Price = 600, Name = "Industrial and scientific", Sector = "Industrial", Complexity = 1.8f, UnlockRep = 30, Products = new[] { "benchtop sensor enclosure", "test fixture", "switch panel" } },
         };
         public static FamilyDef Family(string id) => Families.Find(f => f.Id == id);
@@ -208,7 +209,7 @@ namespace Make.Sim
             _loaded = true;
             foreach (var r in Risks) if (RiskHurts.TryGetValue(r.Id, out var h)) r.Hurts = h;
             Catalog.CounterCategory = "Desks";
-            Catalog.StationCategory = "Workshop";
+            Catalog.StationCategory = "Desks";
             Roles.Register();
             // The studio (the shared furniture library for now; the game's own models come with the view).
             Item("desk", "Desk and CAD workstation", "longtable", ItemFn.Station, 2, 1, 400, 0, 0, 0x8a5a33, 0x2b2b2b, "Somewhere for one person to work on projects.");
@@ -218,6 +219,15 @@ namespace Make.Sim
             Item("frames", "Framed drawings", "frames", ItemFn.Decor, 1, 1, 150, 0, 1, 0x2b1d14, 0xC9A26B, "Your best sketches on the wall.");
             Item("sofa", "Sofa", "sofa", ItemFn.Seat, 2, 1, 600, 3, 6, 0x3a4a6a, 0x2a2a2a, "For thinking, and for clients who stay a while.");
             Item("lamp", "Desk lamps", "edison", ItemFn.Decor, 1, 1, 80, 0, 1, 0x222222, 0xffd27a, "Good light for drawing.", 0, false, true);
+            // The investment ladder (DESIGN.md 6): kit that brings bought-in work in-house, speeds stages up and opens
+            // up product families. What each does is in MakeGame.Kit.
+            Kit("cad", "Render workstation", 1, 1, 1500, 0, 0x2b2f36, 0x6e96c4, "Faster computers and better CAD: Define, Concept and Industrialise go quicker.");
+            Kit("printer", "Desktop 3D printer", 1, 1, 1200, 0, 0xe8e4dc, 0xe0703a, "Prototypes in days, not weeks: Prototype goes quicker and the print bureau bills halve.");
+            Kit("resin", "Resin printer", 1, 1, 2800, 20, 0x3a3f48, 0xf0a030, "Fine detail you can put in people's hands: better prototypes, and fewer bureau bills.");
+            Kit("workshop", "Workshop bench: CNC, laser cutter, sewing machine", 2, 1, 6500, 30, 0x8a6a48, 0x9aa3ad, "Works-like prototypes in-house (no bureau bills with a 3D printer too), and soft goods.");
+            Kit("ebench", "Electronics bench", 2, 1, 4500, 40, 0x5a6470, 0x58c070, "Oscilloscope, soldering, power supplies: clients bring electromechanical and connected products.");
+            Kit("testlab", "Test lab: drop tower and climate chamber", 2, 2, 9000, 50, 0xd8dce0, 0x3a6aa0, "Verify in-house: almost no test-house bills, and it finds hidden problems far sooner. Medical work too.");
+            Kit("photo", "Photo corner", 2, 1, 2500, 30, 0xf4f4f4, 0xfff2c8, "Good pictures sell products: Launch goes quicker and builds a stronger brand.");
             Style(Catalog.Floors, "boards", "Painted boards", 0, 0xC8B89A, 0xBEAE90);
             Style(Catalog.Floors, "concrete", "Polished concrete", 600, 0x8c8c8c, 0x828282);
             Style(Catalog.Walls, "white", "White", 0, 0xF2F0EA, 0xE6E2D8);
@@ -226,6 +236,8 @@ namespace Make.Sim
 
         static void Item(string id, string name, string model, ItemFn fn, int w, int h, int cost, int capacity, int comfort, uint c1, uint c2, string blurb, int unlockDay = 0, bool walkable = false, bool glow = false) =>
             Catalog.AddItem(new ItemDef { Id = id, Name = name, Model = model, Fn = fn, W = w, H = h, Cost = cost, Capacity = capacity, Comfort = comfort, Color = c1, Color2 = c2, Blurb = blurb, UnlockRep = unlockDay, Walkable = walkable, Glow = glow, Vibe = new float[Axis.Count], Themes = new string[0] });
+        static void Kit(string id, string name, int w, int h, int cost, int unlockDay, uint c1, uint c2, string blurb) =>
+            Catalog.AddItem(new ItemDef { Id = id, Name = name, Model = id, Fn = ItemFn.Decor, Cat = "Kit", W = w, H = h, Cost = cost, Color = c1, Color2 = c2, Blurb = blurb, UnlockRep = unlockDay, Vibe = new float[Axis.Count], Themes = new string[0] });
         static void Style(List<StyleDef> list, string id, string name, int cost, uint c1, uint c2) =>
             list.Add(new StyleDef { Id = id, Name = name, Cost = cost, Color = c1, Color2 = c2, Vibe = new float[Axis.Count], Themes = new string[0] });
     }

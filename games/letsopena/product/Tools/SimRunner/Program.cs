@@ -34,6 +34,16 @@ static class Program
         if (s.cash > 6000 && s.staff.Count >= s.items.Count(i => i.id == "desk") && g.ActiveProjects >= s.staff.Count)
             for (int x = 0; x < s.gridW - 1; x++) for (int y = 1; y < s.gridH; y++) if (g.Place("desk", x, y, 0) == null) goto placed;
         placed:
+        // Kit, once there's money to spare after a desk for everyone (the investment ladder).
+        foreach (var k in new[] { "printer", "cad", "workshop", "testlab", "photo", "ebench", "resin" })
+        {
+            if (g.Has(k)) continue;
+            var d = Catalog.Item(k);
+            if (!g.Unlocked(d) || s.cash < d.Cost + 5000) break;
+            for (int x = 0; x < s.gridW; x++) for (int y = 0; y < s.gridH; y++) if (g.Place(k, x, y, 0) == null) goto kitDone;
+            break;
+        }
+        kitDone:
         if (s.cash > 6000 && s.applicants.Count > 0 && s.staff.Count < s.items.Count(i => i.id == "desk") && g.ActiveProjects >= s.staff.Count)
             g.Hire(s.applicants.OrderByDescending(a => a.skill).First().uid);
         while (g.ActiveProjects < s.staff.Count + (s.cash > 4000 ? 1 : 0) && s.offers.Count > 0)
@@ -203,6 +213,33 @@ static class Program
             float rep2 = flop.S.reputation;
             Days(flop, 7 * 13);
             return flop.S.sales[0].verdict == "flop" ? null : $"verdict {flop.S.sales[0].verdict}";
+        });
+        // ---- The investment ladder (build step P4) ----
+        T("a 3D printer and workshop make prototyping faster and stop the bureau bills", () =>
+        {
+            var g = MakeGame.NewCareer(21);
+            var before = g.Kit((int)Stage.Prototype);
+            g.S.cash = 50000;
+            foreach (var k in new[] { "printer", "workshop" })
+            {
+                g.S.day = 60;
+                bool ok = false;
+                for (int x = 0; x < g.S.gridW && !ok; x++) for (int y = 0; y < g.S.gridH && !ok; y++) ok = g.Place(k, x, y, 0) == null;
+                if (!ok) return $"couldn't place the {k}";
+            }
+            var after = g.Kit((int)Stage.Prototype);
+            return after.Output > before.Output && after.BoughtIn == 0 && before.BoughtIn == 1 ? null : $"output {before.Output} -> {after.Output}, bought-in {before.BoughtIn} -> {after.BoughtIn}";
+        });
+        T("clients only bring connected devices once there's an electronics bench", () =>
+        {
+            var g = MakeGame.NewCareer(22);
+            g.S.reputation = 60;
+            bool Any() { for (int w = 0; w < 30; w++) { g.S.offers.Clear(); g.NextDayForTest(); if (g.S.offers.Exists(b => b.family == "connected")) return true; } return false; }
+            if (Any()) return "a connected brief with no bench";
+            g.S.cash = 50000; g.S.day = 60;
+            bool ok = false;
+            for (int x = 0; x < g.S.gridW && !ok; x++) for (int y = 0; y < g.S.gridH && !ok; y++) ok = g.Place("ebench", x, y, 0) == null;
+            return ok && Any() ? null : "no connected briefs with the bench";
         });
         return Harness.Summary();
     }

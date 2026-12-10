@@ -28,7 +28,9 @@ namespace Orion.LetsOpenA
         public string[] Themes;
         public uint Color, Color2;
         public bool Walkable, Hidden, Glow;
-        public string Category => Fn switch
+        /// The Build tab it's listed under: Cat if the game gives one (e.g. "Kit"), otherwise by what it does.
+        public string Cat;
+        public string Category => Cat ?? Fn switch
         {
             ItemFn.Counter => Catalog.CounterCategory,
             ItemFn.Seat => "Seating",

@@ -63,7 +63,7 @@ namespace Make.Sim
         public static readonly string[] PremisesName = { "the spare room", "a small studio", "a studio with a workshop" };
         public int RoomFor => PremisesHold[Math.Max(0, Math.Min(PremisesHold.Length - 1, S.premises))];
         protected override int MaxStaff => Math.Min(RoomFor, S.items.FindAll(i => i.id == "desk").Count);
-        protected override string TooManyStaff => S.staff.Count >= RoomFor ? $"There's no room for anyone else in {PremisesName[S.premises]}" : "Everyone needs a desk: build another one first (Build, Workshop)";
+        protected override string TooManyStaff => S.staff.Count >= RoomFor ? $"There's no room for anyone else in {PremisesName[S.premises]}" : "Everyone needs a desk: build another one first (Build, Desks)";
         protected override string CantSell(PlacedItem it) => it.id == "desk" && S.items.FindAll(i => i.id == "desk").Count <= S.staff.Count ? "Someone's working at that desk" : null;
         protected override string CantFire(StaffMember m) => m.uid == Founder ? "That's you" : null;
 
@@ -130,7 +130,7 @@ namespace Make.Sim
         {
             S.offers.Clear();
             var engagements = MakeContent.Engagements.FindAll(e => e.MinRep <= S.reputation);
-            var families = MakeContent.Families.FindAll(f => f.UnlockRep <= S.reputation);
+            var families = MakeContent.Families.FindAll(f => f.UnlockRep <= S.reputation && (f.Needs == null || Has(f.Needs)));
             for (int i = 0; i < 3; i++)
             {
                 var e = engagements[R.Range(0, engagements.Count)];
@@ -363,14 +363,16 @@ namespace Make.Sim
                 m.xp++;
                 if (m.xp % 15 == 0 && m.skill < 20) m.skill++;
             }
+            var kit = Kit(p.stage);
+            output *= kit.Output;
             p.work += output;
-            rec.boughtIn += st.BoughtIn;
-            Grow(p, output, Math.Min(1f, craft / Math.Max(1f, 0.45f * team.Count)) * 0.6f + 0.35f);
+            rec.boughtIn += st.BoughtIn * kit.BoughtIn;
+            Grow(p, output, (Math.Min(1f, craft / Math.Max(1f, 0.45f * team.Count)) * 0.6f + 0.35f) * kit.Build, kit.Brand);
             // How good the work is follows how well the team suits the stage (the right people, and how skilled).
             float target = 35 + 60 * Math.Min(1f, craft / Math.Max(1f, 0.45f * team.Count));
             p.quality += (target - p.quality) * 0.25f;
             // Good, thorough work finds hidden problems while they're still cheap; testing finds the most.
-            float findRate = p.stage == (int)Stage.Verify ? 2.5f : p.stage == (int)Stage.Prototype || p.stage == (int)Stage.Industrialise ? 1.5f : 0.7f;
+            float findRate = (p.stage == (int)Stage.Verify ? 2.5f : p.stage == (int)Stage.Prototype || p.stage == (int)Stage.Industrialise ? 1.5f : 0.7f) * kit.Find;
             if (p.engagement != "full") findRate *= 5f;     // a review is about finding what the client missed
             foreach (var r in p.risks)
             {
@@ -390,13 +392,49 @@ namespace Make.Sim
 
         /// The product gets better as a stage's work is done: a full stage of good work takes each stat the stage
         /// builds about two thirds of the way to 100; rushed or poorly suited work, less.
-        void Grow(Project p, float output, float q)
+        void Grow(Project p, float output, float q, float brand = 1f)
         {
             if (p.need <= 0) return;
             var b = MakeContent.Stages[p.stage].Builds;
             float f = output / p.need * 1.2f * q;
-            for (int i = 0; i < Stat.Count; i++) p.stats[i] = Math.Min(100, p.stats[i] + Math.Min(1f, b[i] * f) * (100 - p.stats[i]));
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = Math.Min(100, p.stats[i] + Math.Min(1f, b[i] * f * (i == Stat.Brand ? brand : 1f)) * (100 - p.stats[i]));
         }
+
+        // =====================================================================================
+        //  Kit: the investment ladder (DESIGN.md 6)
+        // =====================================================================================
+
+        public bool Has(string id) => S.items.Exists(i => i.id == id);
+
+        /// What the studio's kit does to a stage: how fast it goes, what's still bought in, how well hidden problems
+        /// are found and how much better the product gets.
+        public struct KitMods { public float Output, BoughtIn, Find, Build, Brand; }
+
+        public KitMods Kit(int stage)
+        {
+            var m = new KitMods { Output = 1, BoughtIn = 1, Find = 1, Build = 1, Brand = 1 };
+            bool cad = Has("cad"), printer = Has("printer"), resin = Has("resin"), workshop = Has("workshop"), lab = Has("testlab"), photo = Has("photo");
+            switch ((Stage)stage)
+            {
+                case Stage.Define: if (cad) m.Output *= 1.1f; break;
+                case Stage.Concept: if (cad) m.Output *= 1.15f; break;
+                case Stage.Prototype:
+                    if (printer) { m.Output *= 1.3f; m.BoughtIn *= 0.5f; }
+                    if (resin) { m.Build *= 1.2f; m.BoughtIn *= 0.75f; }
+                    if (workshop) { m.Output *= 1.1f; m.BoughtIn = printer ? 0 : m.BoughtIn * 0.5f; }
+                    break;
+                case Stage.Verify: if (lab) { m.Output *= 1.2f; m.BoughtIn *= 0.1f; m.Find *= 1.6f; } break;
+                case Stage.Industrialise: if (cad) m.Output *= 1.1f; if (workshop) m.Output *= 1.15f; break;
+                case Stage.Launch: if (photo) { m.Output *= 1.2f; m.Brand *= 1.6f; } break;
+            }
+            return m;
+        }
+
+        /// A fresh set of briefs now (tests).
+        public void NextDayForTest() => Offers();
+
+        /// Product families clients won't bring until the studio has the kit for them.
+        public List<FamilyDef> FamiliesWaitingOnKit() => MakeContent.Families.FindAll(f => f.Needs != null && !Has(f.Needs));
 
         /// How much the product's market segment likes it as it stands.
         public static float Appeal(Project p) => MakeContent.Appeal(MakeContent.Segment(p.segment), p.stats);

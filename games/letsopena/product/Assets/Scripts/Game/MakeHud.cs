@@ -81,7 +81,7 @@ namespace Make.Game
                 case "Projects": ProjectsTab(); break;
                 case "Briefs": BriefsTab(); break;
                 case "Staff": StaffPanel(G, "Researchers suit Discover; designers Define and Concept; engineers and model makers Prototype; test engineers Verify (and find hidden problems); manufacturing engineers Industrialise; brand and marketing Launch. Put people on projects from the Projects tab.", "{0} starts today."); break;
-                case "Build": BuildPanel(G, _run, new[] { "Workshop", "Seating", "Decor", "Lighting" }); break;
+                case "Build": BuildPanel(G, _run, new[] { "Desks", "Kit", "Seating", "Decor", "Lighting" }); break;
                 case "Money": MoneyTab(); break;
             }
         }
@@ -147,6 +147,8 @@ namespace Make.Game
             var s = G.S;
             Add(Lbl("Client briefs", "side-title"));
             Add(Lbl($"New briefs every Monday. You can run {G.MaxProjects} projects at once (one more than your team). Bigger jobs and harder products come as your reputation grows (now {s.reputation:0}).", "hint"));
+            var waiting = G.FamiliesWaitingOnKit();
+            if (waiting.Count > 0) Add(Lbl("Clients won't bring you " + string.Join(", ", waiting.ConvertAll(f => $"{f.Name.ToLowerInvariant()} (needs the {Catalog.Item(f.Needs).Name.Split(':')[0].ToLowerInvariant()})")) + " until you have the kit (Build, Kit).", "hint"));
             if (s.offers.Count == 0) { Add(Lbl("Nothing on offer. New briefs on Monday.", "hint")); return; }
             for (int i = 0; i < s.offers.Count; i++)
             {
