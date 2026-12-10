@@ -148,7 +148,7 @@ namespace Make.Game
                 card.Add(Lbl($"{x.units:#,0} sold of {x.forecast:#,0} forecast (first twelve weeks)  -  {x.returns:#,0} returned  -  {Money(x.revenue)} of sales  -  appeal {x.appeal:0}", "card-sub"));
                 if (x.own)
                 {
-                    card.Add(Lbl($"Profit so far {Money(x.profit)}  -  {x.stock:#,0} in stock" + (x.incoming > 0 ? $", {x.incoming:#,0} on the way" : "") + $"  -  {Money(x.unitCost)} each to make" + (x.lost > 0 ? $"  -  {x.lost:#,0} sales missed when it sold out" : ""), x.profit >= 0 ? "good-text" : "card-sub"));
+                    card.Add(Lbl($"Profit so far {Money(x.profit)}  -  {x.stock:#,0} in stock" + (x.incoming > 0 ? $", {x.incoming:#,0} on the way" : "") + $"  -  {Money(x.unitCost)} each to make" + (x.lost > 0 ? $"  -  {x.lost:#,0} sales missed when it sold out" : ""), "card-sub", x.profit >= 0 ? "good-text" : null));
                     if (!x.ended) { var xx = x; var b = Btn(x.reorder ? "Reordering automatically (tap to stop)" : "Not reordering (tap to start)", () => { xx.reorder = !xx.reorder; MarkDirty(); }, "btn-small"); b.EnableInClassList("btn-on", x.reorder); card.Add(b); }
                     if (x.upgrades > 0) card.Add(Lbl($"{x.upgrades} upgrade{(x.upgrades == 1 ? "" : "s")} put in", "card-sub"));
                     if (G.CantUpgrade(x) == null) card.Add(Btn("Improve it (upgrade project)", () => ShowUpgrades(x), "btn-small"));
@@ -177,7 +177,7 @@ namespace Make.Game
                 var card = El("card");
                 card.Add(Row(Lbl($"{e.Name}: {b.product}", "card-title"), Spacer(), Lbl(Money(b.fee), "price")));
                 card.Add(Lbl($"{b.client}  -  {f.Name}, for {seg?.Name.ToLowerInvariant()} (they care about {seg?.Says})  -  {b.days} days", "card-sub"));
-                if (b.upgradeOf > 0) card.Add(Lbl("A past client, back with a product you worked on. Repeat clients add to your reputation.", "good-text"));
+                if (b.upgradeOf > 0) card.Add(Lbl("A past client, back with a product you worked on. Repeat clients add to your reputation.", "card-sub", "good-text"));
                 card.Add(Lbl(e.Blurb + $" Stages: {MakeContent.Stages[(int)e.From].Name}" + (e.To != e.From ? $" to {MakeContent.Stages[(int)e.To].Name}." : "."), "card-sub"));
                 card.Add(Row(Spacer(), Btn("Take it on", () => { var err = G.AcceptBrief(ii); if (err != null) Flash(err); else { Flash($"{b.client}'s {b.product}: put someone on it in Projects.", true); OpenTab("Projects"); } MarkDirty(); }, "btn-small", "btn-good")));
                 Add(card);
@@ -248,7 +248,7 @@ namespace Make.Game
             Add(Lbl("Money", "side-title"));
             Add(TrophyButton(G));
             Add(Lbl($"Rent {Money(MakeGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Fees are paid as each stage passes its gate, the rest when you hand over. Prototyping and testing are bought in (a print bureau, a test house) until you have the kit for them (Build, Kit).", "hint"));
-            if (s.launched > 0) Add(Lbl($"Your own products: {Money(G.OwnProfit)} profit so far, after tooling and stock.", G.OwnProfit >= 0 ? "good-text" : "bad-text"));
+            if (s.launched > 0) Add(Lbl($"Your own products: {Money(G.OwnProfit)} profit so far, after tooling and stock.", "hint", G.OwnProfit >= 0 ? "good-text" : "bad-text"));
             Add(Row(Lbl("Reputation", "row-label"), Bar(s.reputation / 100f), Lbl($" {s.reputation:0}", "card-sub")));
             if (s.history.Count == 0) { Add(Lbl("Work a day to see the books.", "hint")); return; }
             foreach (var r in Enumerable.Reverse(s.history).Take(10))

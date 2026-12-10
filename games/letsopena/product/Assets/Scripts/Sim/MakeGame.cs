@@ -311,7 +311,7 @@ namespace Make.Sim
             int st = Math.Max(1, Math.Min(5, (int)Math.Round(stars)));
             _pendingReviews.Add(new Review { day = S.day, stars = st, author = p.client, segment = MakeContent.Engagement(p.engagement).Name, text = ClientSays(st, late, p) });
             S.reputation = Math.Max(0, Math.Min(100, S.reputation + 2 + (st - 3) * 2));
-            News.Add($"{p.product} handed over to {p.client}: {st} stars." + (late > 0 ? $" {late} days late." : ""));
+            News.Add($"{p.product} handed over to {p.client}: {st} star{(st == 1 ? "" : "s")}." + (late > 0 ? $" {late} days late." : ""));
         }
 
         static string ClientSays(int stars, int late, Project p)
