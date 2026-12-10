@@ -1,0 +1,35 @@
+name: Product WebGL build
+
+# Let's Make A Product! (games/letsopena/product). Rebuilds when the game or the shared engine changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/letsopena/product/Assets/**"
+      - "games/letsopena/product/Packages/**"
+      - "games/letsopena/product/ProjectSettings/**"
+      - "games/letsopena/engine/**"
+      - ".github/workflows/product-build.yml"
+      - ".github/workflows/letsopena-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: product-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/letsopena-build.yml
+    secrets: inherit
+    with:
+      game: product
+      slug: product
+      method: MakeBuild.BuildWebGL
+      title: "Let's Make A Product!"
+      description: "Early access. Start a product design studio in a spare room: client briefs, research, prototypes, testing and launch, with Orion Design's Andrew as your mentor."
+      tags: "early-access,lets-open-a,management,sim,tycoon"
+      controls: "Mouse or touch: click or tap to build and interact, drag to pan, scroll or pinch to zoom. Q/E rotate."

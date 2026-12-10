@@ -78,7 +78,7 @@ namespace Orion.LetsOpenA.UI
 
         public static readonly (string slug, string name)[] SeriesGames =
         {
-            ("loab", "Bar"), ("cafe", "Café"), ("restaurant", "Restaurant"), ("bakery", "Bakery"), ("grocer", "Shop"), ("gym", "Gym"), ("hotel", "Hotel"),
+            ("loab", "Bar"), ("cafe", "Café"), ("restaurant", "Restaurant"), ("bakery", "Bakery"), ("grocer", "Shop"), ("gym", "Gym"), ("hotel", "Hotel"), ("product", "Product"),
         };
 
         /// "More in the series" with a button for each other game (opens it in the arcade).

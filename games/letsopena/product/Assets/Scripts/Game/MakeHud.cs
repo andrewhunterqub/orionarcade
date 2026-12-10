@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Make.Sim;
+using Orion.LetsOpenA;
+using Orion.LetsOpenA.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Orion.LetsOpenA.UI.UiKit;
+
+namespace Make.Game
+{
+    /// Let's Make A Product!'s screens (build step P3), on the engine's HudShell: the Projects board, client briefs,
+    /// gate screens with Andrew as mentor and links to Orion's guide to each stage, and the shared Build, Staff and
+    /// Money tabs, title, report, events, trophies, daily challenge and scenarios.
+    public sealed class MakeHud : HudShell
+    {
+        readonly MakeRunner _run;
+        readonly Label _cash, _rating, _rep, _jobs;
+        int _newsShown;
+        MakeGame G => _run.G;
+
+        public const string Orion = "https://oriondesign.xyz/";
+        public const string StageGuide = "https://oriondesign.xyz/idea-to-manufacture/#stage-";
+
+        public MakeHud(MakeRunner run) : base("UI/Make", new[] { "Projects", "Briefs", "Staff", "Build", "Money" })
+        {
+            _run = run;
+            _jobs = AddStat("projects");
+            _rep = AddStat("reputation");
+            _rating = AddStat("rating", "stars");
+            _cash = AddStat("cash", "cash");
+            AddTopButton("Menu", () => ShowTitle());
+            foreach (var (label, mult) in new[] { ("1x", 1f), ("2x", 2f), ("4x", 4f) })
+            {
+                var m = mult;
+                AddSpeed(label, () => { _run.Speed = m; MarkDirty(); });
+            }
+            AddSpeed("Skip to the end of the day", () => _run.SkipDay());
+            SetOpenButton("START THE DAY", () => { _run.OpenUp(); if (G.IsOpen) CloseSide(); MarkDirty(); });
+        }
+
+        // =====================================================================================
+        //  Every frame
+        // =====================================================================================
+
+        public void Update()
+        {
+            var s = G.S;
+            _name.text = s.studioName;
+            _dayText.text = $"{MakeContent.DayNames[s.DayOfWeek]}  -  Week {s.Week}, {Names.Seasons[s.Season]}";
+            _cash.text = Money(s.cash);
+            _cash.EnableInClassList("neg", s.cash < 0);
+            _rating.text = s.reviewCount == 0 ? "-" : $"{Stars(s.rating)} {s.rating:0.0}";
+            _rep.text = $"{s.reputation:0}";
+            _jobs.text = $"{G.ActiveProjects}/{G.MaxProjects}";
+            bool open = G.Phase == Phase.Open;
+            _clock.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+            if (open) _clock.text = G.Clock(Math.Min(G.Minute, MakeGame.DayEnd));
+            _openBtn.style.display = G.Phase == Phase.Prep ? DisplayStyle.Flex : DisplayStyle.None;
+            _speedBox.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+            int i = 0; foreach (var c in _speedBox.Children()) { if (i < 3) c.EnableInClassList("btn-on", Mathf.Approximately(_run.Speed, new[] { 1f, 2f, 4f }[i])); i++; }
+            // Anything new from moving a project on (risks surfacing, hand-overs) shows as a toast.
+            if (_newsShown > G.News.Count) _newsShown = 0;
+            while (_newsShown < G.News.Count && G.Phase == Phase.Prep) { var n = G.News[_newsShown++]; Flash(n, !n.Contains("lawyer") && !n.Contains("fail") && !n.Contains("crack")); }
+            UpdateHandsOn(G);
+            ShowGoal(G, "Every goal done. Keep making good products.");
+            UpdateShell(_run.Placing);
+        }
+
+        // =====================================================================================
+        //  Tabs
+        // =====================================================================================
+
+        protected override void OnCloseSide() => _run.CancelPlace();
+
+        protected override void FillTab(string t)
+        {
+            switch (t)
+            {
+                case "Projects": ProjectsTab(); break;
+                case "Briefs": BriefsTab(); break;
+                case "Staff": StaffPanel(G, "Researchers suit Discover; designers Define and Concept; engineers and model makers Prototype; test engineers Verify (and find hidden problems); manufacturing engineers Industrialise; brand and marketing Launch. Put people on projects from the Projects tab.", "{0} starts today."); break;
+                case "Build": BuildPanel(G, _run, new[] { "Workshop", "Seating", "Decor", "Lighting" }); break;
+                case "Money": MoneyTab(); break;
+            }
+        }
+
+        void ProjectsTab()
+        {
+            var s = G.S;
+            Add(Lbl("Projects", "side-title"));
+            var active = s.projects.Where(p => !p.done).ToList();
+            if (active.Count == 0) { Add(Lbl("No projects on. Take on a client brief (Briefs tab).", "hint")); return; }
+            Add(Lbl("Each stage ends with a gate. Move on when the evidence is in, or earlier if you must: what you haven't checked stays hidden in the product, and costs more the later it turns up.", "hint"));
+            foreach (var p in active)
+            {
+                var pp = p;
+                var st = MakeContent.Stages[p.stage];
+                var card = El("card");
+                card.Add(Row(Lbl($"{Cap(p.product)} for {p.client}", "card-title"), Spacer(), Lbl(Money(p.fee), "price")));
+                card.Add(Lbl($"{MakeContent.Engagement(p.engagement).Name}  -  stage {p.stage - p.from + 1} of {p.to - p.from + 1}: {st.Name}  -  due day {p.dueDay + 1}" + (s.day > p.dueDay ? " (late)" : ""), "card-sub"));
+                card.Add(Row(Lbl("Evidence", "row-label"), Bar(p.Evidence)));
+                card.Add(Row(Lbl("Quality", "row-label"), Bar(p.quality / 100f)));
+                if (p.found + p.surfaced > 0) card.Add(Lbl($"{p.found} problem{(p.found == 1 ? "" : "s")} found and fixed early" + (p.surfaced > 0 ? $", {p.surfaced} turned up the hard way" : ""), "card-sub"));
+                // Who's on it: a button per person, on or off.
+                var team = El("row", "wrap");
+                foreach (var m in s.staff)
+                {
+                    var mm = m;
+                    bool on = p.team.Contains(m.uid);
+                    var b = Btn($"{m.name} ({Roles.Name(m.role)})", () => { G.Assign(mm.uid, on ? 0 : pp.id); MarkDirty(); }, "btn-small");
+                    b.EnableInClassList("btn-on", on);
+                    team.Add(b);
+                }
+                card.Add(team);
+                card.Add(Row(Spacer(), Btn(p.atGate ? "Gate: ready to move on" : "Gate", () => ShowGate(pp), "btn-small", p.atGate ? "btn-good" : "btn")));
+                Add(card);
+            }
+        }
+
+        void BriefsTab()
+        {
+            var s = G.S;
+            Add(Lbl("Client briefs", "side-title"));
+            Add(Lbl($"New briefs every Monday. You can run {G.MaxProjects} projects at once (one more than your team). Bigger jobs and harder products come as your reputation grows (now {s.reputation:0}).", "hint"));
+            if (s.offers.Count == 0) { Add(Lbl("Nothing on offer. New briefs on Monday.", "hint")); return; }
+            for (int i = 0; i < s.offers.Count; i++)
+            {
+                int ii = i;
+                var b = s.offers[i];
+                var e = MakeContent.Engagement(b.engagement);
+                var f = MakeContent.Family(b.family);
+                var seg = MakeContent.Segments.Find(x => x.Id == b.segment);
+                var card = El("card");
+                card.Add(Row(Lbl($"{e.Name}: {b.product}", "card-title"), Spacer(), Lbl(Money(b.fee), "price")));
+                card.Add(Lbl($"{b.client}  -  {f.Name}, for {seg?.Name.ToLowerInvariant()}  -  {b.days} days", "card-sub"));
+                card.Add(Lbl(e.Blurb + $" Stages: {MakeContent.Stages[(int)e.From].Name}" + (e.To != e.From ? $" to {MakeContent.Stages[(int)e.To].Name}." : "."), "card-sub"));
+                card.Add(Row(Spacer(), Btn("Take it on", () => { var err = G.AcceptBrief(ii); if (err != null) Flash(err); else { Flash($"{b.client}'s {b.product}: put someone on it in Projects.", true); OpenTab("Projects"); } MarkDirty(); }, "btn-small", "btn-good")));
+                Add(card);
+            }
+        }
+
+        void MoneyTab()
+        {
+            var s = G.S;
+            Add(Lbl("Money", "side-title"));
+            Add(TrophyButton(G));
+            Add(Lbl($"Rent {Money(MakeGame.Rent)} a day, wages {Money(G.WagesPerDay())} a day. Fees are paid as each stage passes its gate, the rest when you hand over. Prototyping and testing are bought in for now (a print bureau, a test house).", "hint"));
+            Add(Row(Lbl("Reputation", "row-label"), Bar(s.reputation / 100f), Lbl($" {s.reputation:0}", "card-sub")));
+            if (s.history.Count == 0) { Add(Lbl("Work a day to see the books.", "hint")); return; }
+            foreach (var r in Enumerable.Reverse(s.history).Take(10))
+            {
+                var card = El("card");
+                card.Add(Row(Lbl($"{MakeContent.DayNames[r.day % 7]}, day {r.day + 1}", "card-title"), Spacer(), Lbl((r.profit >= 0 ? "+" : "") + Money(r.profit), r.profit >= 0 ? "good-text" : "bad-text")));
+                card.Add(Lbl($"Fees {Money(r.fees)}  -  bought-in work {Money(r.boughtIn)}, wages {Money(r.wages)}, rent {Money(r.rent)}", "card-sub"));
+                Add(card);
+            }
+        }
+
+        static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+        // =====================================================================================
+        //  Gates (Andrew at every one)
+        // =====================================================================================
+
+        void ShowGate(Project p)
+        {
+            var st = MakeContent.Stages[p.stage];
+            var m = Modal($"{st.Name} gate: {p.product} for {p.client}", null, true);
+            m.Add(Lbl($"\"{st.Question}\"", "goal-text"));
+            m.Add(Lbl($"Ready to move on when {st.ReadyWhen}.", "body"));
+            m.Add(Row(Lbl("Evidence", "row-label"), Bar(p.Evidence), Lbl($" {p.Evidence * 100:0}%", "card-sub")));
+            m.Add(Mentor(Andrew(p)));
+            bool last = p.stage >= p.to;
+            if (G.IsOpen) m.Add(Lbl("You can move on at the end of the day.", "hint"));
+            else
+            {
+                string go = last ? "Hand it over to the client" : $"Move on to {MakeContent.Stages[p.stage + 1].Name}";
+                m.Add(Btn(p.Evidence >= 0.99f ? go : go + " (early)", () => { var e = G.MoveOn(p.id); if (e != null) Flash(e); CloseOverlay(); _run.Save(); MarkDirty(); }, p.Evidence >= 0.99f ? "btn-primary" : "btn", "option"));
+            }
+            m.Add(Btn("Keep working on it", () => CloseOverlay(), "option"));
+            m.Add(Btn($"Read more: Orion's guide to {st.Name} (opens oriondesign.xyz)", () => Application.OpenURL(StageGuide + st.Anchor), "btn-small"));
+        }
+
+        /// Andrew's line at a gate (draft: Andrew approves every line before release, DESIGN.md 13).
+        static string Andrew(Project p)
+        {
+            float e = p.Evidence;
+            if (e >= 0.99f) return "The evidence is in. That's the point of a gate: you know what you're moving on with.";
+            if (e >= 0.6f) return $"You're {e * 100:0}% of the way there. Moving on now saves a few days, but whatever you haven't checked comes with you, and it'll cost more when it turns up.";
+            return p.stage switch
+            {
+                0 => "Who did you actually hear that from? Polite interest isn't demand.",
+                1 => "What does it cost to make, really? If the target cost isn't written down, it isn't a target.",
+                2 => "Is that the only idea you looked at? The first one rarely survives contact with the second.",
+                3 => "Has anyone who isn't on the team tried to use it?",
+                4 => "It worked on the bench. Has it been dropped, frozen and left in the sun?",
+                5 => "Better to find it in the first-off samples than in the warehouse.",
+                _ => "Who answers the phone when a customer has a problem?",
+            };
+        }
+
+        static VisualElement Mentor(string line)
+        {
+            var c = El("card");
+            c.Add(Lbl("Andrew, Orion Design", "card-title"));
+            c.Add(Lbl(line, "body"));
+            return c;
+        }
+
+        // =====================================================================================
+        //  Title, intro, help, report
+        // =====================================================================================
+
+        public void ShowTitle()
+        {
+            TitleScreen("Let's Make A Product!", "From a hunch to the shelf: research, concepts, prototypes,\ntesting, tooling and launch.", _run, _run.Continue, "New studio", ShowNew, ShowHelp);
+            var grid = _overlay.Q(className: "title-grid");
+            if (grid == null) return;
+            var row = El("row", "wrap");
+            row.style.justifyContent = Justify.Center;
+            row.Add(Btn("Made with Orion Design", () => Application.OpenURL(Orion), "btn-small"));
+            row.Add(Btn("Got a real product idea? Talk to Orion", () => Application.OpenURL(Orion + "contact/"), "btn-small"));
+            grid.Add(row);
+        }
+
+        void ShowNew()
+        {
+            NewGameModal("A new studio", "A spare room, two desks, a laptop and your first client. Prototypes and tests are bought in for now. Do good work, build a reputation, and the bigger jobs will come.", d => { _run.NewCareer(d); CloseOverlay(); ShowIntro(); }, ShowTitle);
+        }
+
+        void ShowIntro()
+        {
+            var m = Modal("Your first morning", null);
+            m.Add(Mentor("Hi, I'm Andrew. I've spent years taking products from an idea to something you can make, cost, test and launch, and I'll be at every gate with you.\n\n" +
+                "Your first client wants a second view on their phone stand. You're already on it. Each day, start the day and the team works on their projects. When a stage's evidence is in, open its gate and move on.\n\n" +
+                "The one rule: you can always move on early, but whatever you haven't checked stays in the product, hidden, and it costs far more when it turns up later. Better choices now prevent expensive reversals later."));
+            m.Add(Btn("Let's get started", () => { CloseOverlay(); OpenTab("Projects"); }, "btn-primary", "option"));
+        }
+
+        void ShowHelp()
+        {
+            var m = Modal("How to play", "Drag to move the camera, scroll or pinch to zoom, Q and E to turn.\n\n" +
+                "Take on client briefs (Briefs tab) and put people on them (Projects tab). Each day the team works on their projects. Every project goes through Orion Design's stages: Discover, Define, Concept, Prototype, Verify, Industrialise and Launch. Client jobs cover some or all of them.\n\n" +
+                "Each stage ends with a gate. When the evidence bar is full, move on. You can move on early to save time, but anything unchecked is left in the product as a hidden problem. Good work and testing find hidden problems while they're cheap to fix; the ones you miss turn up later, cost more the later they do, and clients remember.\n\n" +
+                "People suit different stages: researchers Discover, designers Define and Concept, engineers and model makers Prototype, test engineers Verify, manufacturing engineers Industrialise, brand and marketing Launch. Everyone needs a desk, and the spare room holds three.");
+            m.Add(SeriesHelp());
+            m.Add(Btn("Orion Design's guide to the stages (opens oriondesign.xyz)", () => Application.OpenURL("https://oriondesign.xyz/idea-to-manufacture/"), "option"));
+            m.Add(Btn("Back", () => ShowTitle(), "option"));
+        }
+
+        public void ShowReport(DayRecord r)
+        {
+            var m = Modal($"{MakeContent.DayNames[r.day % 7]}, day {r.day + 1}: end of the day", null, true);
+            var kpis = El("row", "wrap");
+            void K(string big, string small, string cls = null) => Kpi(kpis, big, small, cls);
+            K(Money(r.fees), "fees");
+            K(Money(r.boughtIn + r.wages + r.rent), "costs");
+            K((r.profit >= 0 ? "+" : "") + Money(r.profit), "profit", r.profit >= 0 ? "good-text" : "bad-text");
+            K(G.ActiveProjects.ToString(), "projects on");
+            K($"{G.S.reputation:0}", "reputation");
+            m.Add(kpis);
+            foreach (var mo in r.moments) m.Add(Moment(mo));
+            Reviews(m, r.reviews);
+            m.Add(Btn("Next morning", () => { CloseOverlay(); _run.NextDay(); }, "btn-primary", "option"));
+        }
+    }
+}

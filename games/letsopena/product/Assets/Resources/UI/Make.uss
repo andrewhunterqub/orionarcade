@@ -1,11 +1,11 @@
-/* Let's Open A Café! - the bar's layout (series UiKit classes) in a café palette: espresso, latte and sage (palette only; the layout is the engine's UI/Series.uss) */
+/* Let's Make A Product! - the series layout (engine UI/Series.uss) in an Orion Design palette: ink blue, drafting paper and a warm highlight */
 .root {
-    --brand-line: rgba(122, 176, 156, 0.55);
-    --brand-line-soft: rgba(122, 176, 156, 0.4);
-    --brand-line-faint: rgba(122, 176, 156, 0.25);
-    --brand-strong: rgb(86, 156, 136);
-    --brand: rgb(122, 176, 156);
-    --brand-hover: rgb(108, 182, 160);
-    --brand-light: rgb(160, 210, 190);
+    --brand-line: rgba(110, 150, 196, 0.55);
+    --brand-line-soft: rgba(110, 150, 196, 0.4);
+    --brand-line-faint: rgba(110, 150, 196, 0.25);
+    --brand-strong: rgb(64, 110, 160);
+    --brand: rgb(110, 150, 196);
+    --brand-hover: rgb(126, 168, 214);
+    --brand-light: rgb(176, 204, 232);
     --brand-title: rgb(242, 205, 150);
 }
