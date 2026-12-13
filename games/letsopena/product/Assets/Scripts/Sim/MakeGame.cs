@@ -601,6 +601,15 @@ namespace Make.Sim
             for (int w = 0; w < 30 && !S.offers.Exists(o => o.upgradeOf > 0); w++) Offers();
         }
 
+        /// QA: two projects at the given stage (a client's and your own), so both of its hands-on games are on offer.
+        public void QaMini(int stage)
+        {
+            S.reputation = 22; S.cash = 60000;
+            Enter(S.projects[0], stage);
+            var own = StartOwn("simple", "youngpro", "desk organiser");
+            if (own != null) Enter(own, stage);
+        }
+
         // =====================================================================================
         //  Hands-on activities (mini-games, DESIGN.md 11)
         // =====================================================================================

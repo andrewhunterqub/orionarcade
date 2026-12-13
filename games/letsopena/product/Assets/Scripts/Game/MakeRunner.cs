@@ -56,6 +56,9 @@ namespace Make.Game
             var g = MakeGame.NewCareer((ulong)DateTime.Now.Ticks, difficulty);
             // QA (play.html?...&qa=studio): a new studio jumps ten weeks on, with kit, products on sale and an upgrade brief.
             if (Application.absoluteURL != null && Application.absoluteURL.Contains("qa=studio")) g.QaStudio();
+            // QA (...&qa=mini3): two projects at stage 3, to try that stage's hands-on games.
+            int qi = Application.absoluteURL?.IndexOf("qa=mini") ?? -1;
+            if (qi >= 0 && qi + 7 < Application.absoluteURL.Length) g.QaMini(Application.absoluteURL[qi + 7] - '0');
             Switch(g);
             Save();
         }
