@@ -36,6 +36,7 @@ namespace Make.Sim
         public bool own;                // the studio's own product (no fee; the studio pays for everything and keeps the margin)
         public int upgradeOf;           // an upgrade: the project whose product is on sale (0 for a new product)
         public float scale = 1f;        // how much of each stage's usual work it needs (upgrades carry over most of the evidence)
+        public int handsOnDay = -1;     // the last day you did a hands-on activity on it (one a day)
         public float Evidence => need <= 0 ? 1f : Math.Min(1f, work / need);
         public int Hidden => risks.FindAll(r => !r.found && !r.surfaced).Count;
     }
@@ -99,6 +100,8 @@ namespace Make.Sim
         public List<DayRecord> history = new List<DayRecord>();
         public List<Sale> sales = new List<Sale>();
         public int hits, ownHits, launched;
+        public int handsOn;                                 // hands-on activities played
+        public List<string> played = new List<string>();   // which of them (ids)
         public float salesTotal;
         public int nextProject = 1, delivered, deliveredClean;
         public float feesTotal;

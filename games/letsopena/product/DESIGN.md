@@ -569,3 +569,32 @@ change** (new stock at the new unit cost, appeal and returns reassessed, and a l
 refreshed). New versions (v2 alongside v1) are left for later. New goal: put an upgrade into one of your own products.
 
 Tests: 36 passing (3 new).
+
+**Orion theme (12 December 2026).** `Resources/UI/Make.uss` re-skins every Series panel, button, tab, chip, bar and toast
+in Orion's palette (space blue panels, teal for good and primary, magenta for bad, amber for warnings); the shopfront and
+the founder use it too. No Series browns remain.
+
+**Hands-on mini-games (13 December 2026).** Fourteen short tap-only games, two for each stage, that evoke the real
+activity (`MakeContent.MiniGames`, UI in `Game/MakeMiniGames.cs`):
+
+| Stage | Game | What you do |
+|---|---|---|
+| Discover | Customer interviews | Ask the open questions, skip the leading ones, against the clock |
+| Discover | Affinity mapping | Sort nine user quotes into need, pain and nice to have |
+| Define | Target cost | Choose a body, fixings, finish and pack to hit a unit cost with the best quality |
+| Define | Write the spec | Pick out the requirements you could actually test |
+| Concept | Sketch sprint | Catch ideas as they pop up; the genuinely different ones are worth three |
+| Concept | Concept selection | Three rounds: pick the concept that best fits a market's priorities |
+| Prototype | 3D print | Stack the layers; overhang is trimmed off |
+| Prototype | Fit check | Press the part in when the clearance is right: not cracked, not rattling |
+| Verify | Read the test data | Tap the results over the limit, and only those |
+| Verify | Climate chamber | Heat and cool to hold the chamber in band |
+| Industrialise | First-off inspection | Reject cracked, short-shot and off-colour parts on the conveyor |
+| Industrialise | Line balancing | Move tasks between stations so none holds up the line |
+| Launch | Photo shoot | Shoot when the product's centred in the frame |
+| Launch | Plan the shipment | Sea, rail or air for four orders: on time and on budget |
+
+A project card offers "Hands-on: {game}" once a day in the morning; the stage's two games take turns by day. The score
+(0 to 1) gives up to an eighth of the stage's evidence, lifts the stats the activity builds, nudges quality, and the
+checking games can find a matching hidden risk early. Harder product families run the games faster. Goal: try five
+different activities; trophy: all fourteen. Andrew's line on each game's intro is a draft for him to approve.

@@ -100,6 +100,17 @@ namespace Make.Sim
         public float ToolShare;         // on your own products, the share of the family's tooling cost it takes to put in
     }
 
+    /// A hands-on mini-game (DESIGN.md 11): one of the stage's real activities, played as a short game. How well it
+    /// goes adds evidence, builds the stats the activity builds and, for the checking activities, can find a hidden
+    /// problem while it's still cheap.
+    public sealed class MiniGameDef
+    {
+        public string Id, Name, Blurb, Andrew;
+        public Stage Stage;
+        public float[] Targets;         // what a perfect go adds to the product (indexed by Stat)
+        public string[] Finds;          // the hidden risks this activity can turn up (ids), or none
+    }
+
     public static class MakeContent
     {
         static bool _loaded;
@@ -204,6 +215,28 @@ namespace Make.Sim
             new EngagementDef { Id = "full", Name = "Full development", Blurb = "Take their idea all the way from research to launch.", From = Stage.Discover, To = Stage.Launch, FeePerDay = 370, MinRep = 20, Inherited = 0 },
         };
         public static EngagementDef Engagement(string id) => Engagements.Find(e => e.Id == id) ?? Upgrades.Find(e => e.Id == id);
+
+        // Andrew's lines here are drafts for his approval (DESIGN.md 13).
+        public static readonly List<MiniGameDef> MiniGames = new List<MiniGameDef>
+        {
+            G("interviews", "Customer interviews", Stage.Discover, "Ask the open questions, skip the leading ones.", "Ask about what they did last time, not what they'd do. People are kind about ideas and honest about their week.", new[] { .6f, 0, .3f, 0, 0, 0, 0 }, "demand"),
+            G("affinity", "Affinity mapping", Stage.Discover, "Sort what users said into needs, pains and nice-to-haves.", "A pain someone has paid to fix is worth ten wishes.", new[] { .4f, 0, .5f, 0, 0, .1f, 0 }, "demand"),
+            G("costbudget", "Target cost", Stage.Define, "Choose the parts and materials that hit the target cost without losing the quality.", "Work back from the shelf price. If the numbers don't work on paper, they won't work in the factory.", new[] { 0, .1f, 0, .8f, .2f, 0, 0 }, "cost"),
+            G("spec", "Write the spec", Stage.Define, "Pick out the requirements you can actually measure.", "\"Feels premium\" isn't a requirement. \"Survives a 1.2 m drop onto concrete\" is.", new[] { 0, .4f, 0, .2f, .4f, 0, 0 }, "standard"),
+            G("sketch", "Sketch sprint", Stage.Concept, "Catch as many ideas as you can, especially the genuinely different ones.", "Quantity first. The good idea is usually the twentieth, not the first.", new[] { .7f, .1f, 0, 0, 0, .2f, 0 }, "oneidea"),
+            G("select", "Concept selection", Stage.Concept, "Pick the concept that best fits what the market cares about.", "Choose with the evidence, not the one you drew best.", new[] { .5f, .4f, .1f, 0, 0, 0, 0 }, "weakpoint"),
+            G("print", "3D print", Stage.Prototype, "Lay down each layer cleanly on the one below.", "A prototype answers a question. Know which question before you hit print.", new[] { 0, .6f, .2f, .2f, 0, 0, 0 }, "fit"),
+            G("fit", "Fit check", Stage.Prototype, "Press the parts together when the clearance is just right.", "Too tight and it cracks, too loose and it rattles. Check the tolerances now, not on the production line.", new[] { 0, .4f, 0, .4f, .2f, 0, 0 }, "fit"),
+            G("outlier", "Read the test data", Stage.Verify, "Spot the results that go over the limit.", "One failure in twelve isn't bad luck. It's a pattern you haven't found yet.", new[] { 0, .1f, 0, 0, .8f, 0, 0 }, "drop", "weakpoint", "standard"),
+            G("chamber", "Climate chamber", Stage.Verify, "Hold the chamber in its temperature band while the test runs.", "Test it where it will really live: the car in August, the shed in January.", new[] { 0, .2f, 0, 0, .7f, 0, 0 }, "heat"),
+            G("inspect", "First-off inspection", Stage.Industrialise, "Reject the faulty parts as they come off the line; let the good ones pass.", "Better to find it in the first-off samples than in the warehouse.", new[] { 0, 0, 0, .5f, .4f, 0, 0 }, "yield", "tooling"),
+            G("line", "Line balancing", Stage.Industrialise, "Spread the assembly tasks so no station holds up the line.", "The slowest station sets the pace for everyone.", new[] { 0, 0, 0, .8f, .1f, 0, 0 }, "cost"),
+            G("photo", "Photo shoot", Stage.Launch, "Take the shot when the product's centred in the frame.", "Good pictures sell products. Most people decide in the first second.", new[] { .2f, 0, 0, 0, 0, 0, .8f }),
+            G("freight", "Plan the shipment", Stage.Launch, "Sea, rail or air for each order: on time, and on budget.", "Cash is tightest at launch. Air freight fixes a late order and empties the bank.", new[] { 0, 0, 0, .3f, 0, .2f, .3f }, "stock"),
+        };
+        static MiniGameDef G(string id, string name, Stage stage, string blurb, string andrew, float[] targets, params string[] finds) =>
+            new MiniGameDef { Id = id, Name = name, Stage = stage, Blurb = blurb, Andrew = andrew, Targets = targets, Finds = finds };
+        public static MiniGameDef MiniGame(string id) => MiniGames.Find(g => g.Id == id);
 
         /// Upgrades for a product already on sale (DESIGN.md 9a), for clients (as briefs) and for your own products.
         public static readonly List<EngagementDef> Upgrades = new List<EngagementDef>

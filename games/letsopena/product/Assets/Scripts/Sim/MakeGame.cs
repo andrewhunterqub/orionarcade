@@ -46,12 +46,14 @@ namespace Make.Sim
             Goal.Of<MakeGame>("Have a client's product become a hit (sell 40% over its forecast)", 700, g => g.S.hits >= 1),
             Goal.Of<MakeGame>("Launch a product of your own", 1000, g => g.S.launched >= 1),
             Goal.Of<MakeGame>("Put an upgrade into one of your own products", 800, g => g.S.tags.Contains("own-upgrade")),
+            Goal.Of<MakeGame>("Try five different hands-on activities", 500, g => g.S.played.Count >= 5),
             Goal.Of<MakeGame>("Make £10,000 profit from your own products", 2000, g => g.S.sales.Exists(x => x.own) && SumOwnProfit(g.S) >= 10000),
         };
         protected override IEnumerable<Trophy> GameTrophies => new[]
         {
             new Trophy("clean", "Nothing hidden", "Hand over five jobs with no hidden risks left in them.", g => ((MakeGame)g).S.deliveredClean >= 5),
             new Trophy("idea-to-launch", "Idea to launch", "Deliver a full development project.", g => ((MakeGame)g).S.tags.Contains("full-delivered")),
+            new Trophy("every-trade", "Every trade", "Try every hands-on activity, from interviews to freight.", g => ((MakeGame)g).S.played.Count >= MakeContent.MiniGames.Count),
             new Trophy("own-hit", "Our own hit", "Have one of your own products become a hit.", g => ((MakeGame)g).S.ownHits >= 1),
             new Trophy("hit-maker", "Hit maker", "Have three clients' products become hits.", g => ((MakeGame)g).S.hits >= 3),
         };
@@ -597,6 +599,62 @@ namespace Make.Sim
             while (!own.done) { own.work = own.need; own.atGate = true; if (MoveOn(own.id) != null) break; }
             S.cash = 40000;
             for (int w = 0; w < 30 && !S.offers.Exists(o => o.upgradeOf > 0); w++) Offers();
+        }
+
+        // =====================================================================================
+        //  Hands-on activities (mini-games, DESIGN.md 11)
+        // =====================================================================================
+
+        /// Today's hands-on activity for a project: one of its stage's, taking turns day by day.
+        public MiniGameDef HandsOnGame(Project p)
+        {
+            var list = MakeContent.MiniGames.FindAll(g => (int)g.Stage == p.stage);
+            return list.Count == 0 ? null : list[(S.day + p.id) % list.Count];
+        }
+
+        /// Why you can't do a hands-on activity on a project now (null if you can).
+        public string CantHandsOn(Project p) =>
+            p == null || p.done ? "That project's finished" :
+            p.atGate ? "This stage is done: open its gate" :
+            Phase != Phase.Prep ? "Hands-on work is done before you start the day" :
+            p.handsOnDay == S.day ? "You've already put in a hands-on session on this one today" :
+            HandsOnGame(p) == null ? "Nothing to do hands-on here" : null;
+
+        /// The result of a hands-on activity (score 0..1): evidence, the stats it builds, perhaps a hidden problem found.
+        /// Returns what happened, or why it couldn't.
+        public string HandsOn(int projectId, string gameId, float score)
+        {
+            var p = S.projects.Find(x => x.id == projectId);
+            var why = CantHandsOn(p); if (why != null) return why;
+            var g = MakeContent.MiniGame(gameId);
+            if (g == null || (int)g.Stage != p.stage) return "That isn't part of this stage";
+            score = Math.Max(0, Math.Min(1, score));
+            p.handsOnDay = S.day;
+            S.handsOn++;
+            if (!S.played.Contains(g.Id)) S.played.Add(g.Id);
+            // Evidence: up to an eighth of the stage.
+            float before = p.Evidence;
+            p.work = Math.Min(p.need, p.work + p.need * 0.125f * score);
+            // The stats the activity builds.
+            for (int i = 0; i < Stat.Count; i++) p.stats[i] = Math.Min(100, p.stats[i] + g.Targets[i] * score * 0.25f * (100 - p.stats[i]));
+            p.quality = Math.Max(0, Math.Min(100, p.quality + 6 * (score - 0.4f)));
+            var said = new List<string>();
+            said.Add(score >= 0.85f ? "Excellent work." : score >= 0.6f ? "Good work." : score >= 0.35f ? "Some progress." : "That didn't go well.");
+            said.Add($"Evidence {before * 100:0}% to {p.Evidence * 100:0}%.");
+            // The checking activities can find a hidden problem while it's cheap.
+            if (g.Finds != null && g.Finds.Length > 0 && score >= 0.5f)
+            {
+                var hidden = p.risks.Find(r => !r.found && !r.surfaced && Array.IndexOf(g.Finds, r.id) >= 0);
+                if (hidden != null && R.Chance(0.25 + 0.6 * score))
+                {
+                    var d = MakeContent.Risk(hidden.id);
+                    hidden.found = true; p.found++;
+                    p.need += d.Days * 0.25f;
+                    said.Add($"And you found something: {d.Found}");
+                }
+            }
+            if (p.work >= p.need) { p.atGate = true; said.Add($"{MakeContent.Stages[p.stage].Name} is done. Ready to move on."); }
+            return string.Join(" ", said);
         }
 
         /// A fresh set of briefs now (tests).

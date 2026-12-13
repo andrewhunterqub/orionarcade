@@ -346,6 +346,58 @@ static class Program
             for (int w = 0; w < 40; w++) { g.NextDayForTest(); foreach (var b in g.S.offers) if (b.upgradeOf == 0 && Array.IndexOf(MakeContent.Family(b.family).Markets, b.segment) < 0) return $"{b.product} for {b.segment}"; }
             return null;
         });
+        // ---- Hands-on activities (mini-games) ----
+        T("every stage has at least two hands-on activities, each building something", () =>
+        {
+            for (int st = 0; st < 7; st++)
+            {
+                var list = MakeContent.MiniGames.FindAll(m => (int)m.Stage == st);
+                if (list.Count < 2) return $"{(Stage)st} has {list.Count}";
+                foreach (var m in list) { if (m.Targets.Length != Stat.Count || m.Targets.Sum() <= 0) return $"{m.Id} builds nothing"; foreach (var f in m.Finds) if (MakeContent.Risk(f) == null) return $"{m.Id} finds unknown {f}"; }
+            }
+            return null;
+        });
+        T("a good hands-on session adds evidence and builds its stats; once a day per project", () =>
+        {
+            var g = MakeGame.NewCareer(61);
+            var p = g.S.projects[0];
+            var m = g.HandsOnGame(p);
+            int best = Array.IndexOf(m.Targets, m.Targets.Max());
+            float ev = p.Evidence, stat = p.stats[best];
+            var r = g.HandsOn(p.id, m.Id, 1f);
+            if (p.Evidence <= ev || p.stats[best] <= stat) return $"evidence {ev} -> {p.Evidence}, stat {stat} -> {p.stats[best]}: {r}";
+            if (g.CantHandsOn(p) == null) return "allowed twice in a day";
+            Days(g, 1);
+            return g.CantHandsOn(p) == null ? null : "not allowed the next day";
+        });
+        T("a poor go does little; a great go beats it", () =>
+        {
+            var a = MakeGame.NewCareer(62); var b = MakeGame.NewCareer(62);
+            var pa = a.S.projects[0]; var pb = b.S.projects[0];
+            a.HandsOn(pa.id, a.HandsOnGame(pa).Id, 0.1f); b.HandsOn(pb.id, b.HandsOnGame(pb).Id, 1f);
+            return pb.Evidence > pa.Evidence && pb.quality > pa.quality ? null : $"{pa.Evidence} vs {pb.Evidence}";
+        });
+        T("checking activities can find a hidden problem early", () =>
+        {
+            int found = 0;
+            for (ulong seed = 70; seed < 90; seed++)
+            {
+                var g = MakeGame.NewCareer(seed);
+                var p = g.S.projects[0];
+                var m = g.HandsOnGame(p);
+                if (m.Finds.Length == 0) continue;
+                p.risks.Clear(); p.risks.Add(new RiskCard { id = m.Finds[0], made = p.stage });
+                g.HandsOn(p.id, m.Id, 1f);
+                if (p.risks[0].found) found++;
+            }
+            return found >= 8 ? null : $"found {found} of 20";
+        });
+        T("hands-on work happens before the day starts, not during it", () =>
+        {
+            var g = MakeGame.NewCareer(63); var p = g.S.projects[0];
+            g.Open();
+            return g.CantHandsOn(p) != null ? null : "allowed mid-day";
+        });
         T("the QA studio has kit, products on sale and an upgrade brief", () =>
         {
             var g = MakeGame.NewCareer(51); g.QaStudio();

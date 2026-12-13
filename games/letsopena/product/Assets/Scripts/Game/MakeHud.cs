@@ -64,6 +64,7 @@ namespace Make.Game
             if (_newsShown > G.News.Count) _newsShown = 0;
             while (_newsShown < G.News.Count && G.Phase == Phase.Prep) { var n = G.News[_newsShown++]; Flash(n, !n.Contains("lawyer") && !n.Contains("fail") && !n.Contains("crack")); }
             UpdateHandsOn(G);
+            _mini?.Tick(Time.unscaledDeltaTime);
             ShowGoal(G, "Every goal done. Keep making good products.");
             UpdateShell(_run.Placing);
         }
@@ -127,7 +128,12 @@ namespace Make.Game
                     team.Add(b);
                 }
                 card.Add(team);
-                card.Add(Row(Spacer(), Btn(p.atGate ? "Gate: ready to move on" : "Gate", () => ShowGate(pp), "btn-small", p.atGate ? "btn-good" : "btn")));
+                var hands = G.HandsOnGame(p);
+                var gateRow = Row();
+                if (hands != null && G.CantHandsOn(p) == null) gateRow.Add(Btn($"Hands-on: {hands.Name}", () => ShowHandsOn(pp), "btn-small", "btn-primary"));
+                gateRow.Add(Spacer());
+                gateRow.Add(Btn(p.atGate ? "Gate: ready to move on" : "Gate", () => ShowGate(pp), "btn-small", p.atGate ? "btn-good" : "btn"));
+                card.Add(gateRow);
                 Add(card);
             }
             OnSale();
@@ -265,6 +271,52 @@ namespace Make.Game
         // =====================================================================================
         //  Gates (Andrew at every one)
         // =====================================================================================
+
+        // =====================================================================================
+        //  Hands-on activities (the mini-games)
+        // =====================================================================================
+
+        MiniGame _mini;
+
+        void ShowHandsOn(Project p)
+        {
+            var def = G.HandsOnGame(p);
+            var game = def == null ? null : MiniGame.Create(def.Id);
+            if (game == null) { Flash(G.CantHandsOn(p) ?? "Nothing to do hands-on here"); return; }
+            var st = MakeContent.Stages[p.stage];
+            var m = Modal($"{def.Name}: {p.product} for {p.client}", null, true);
+            m.Add(Lbl($"{st.Name} stage, hands-on", "hint"));
+            m.Add(Lbl(def.Blurb, "body"));
+            m.Add(Lbl("How to play: " + game.How, "card-sub"));
+            if (!string.IsNullOrEmpty(def.Andrew)) m.Add(Lbl($"Andrew: \"{def.Andrew}\"", "card-sub", "good-text"));
+            m.Add(Lbl("Do it well and the project moves on faster, gets better, and you might catch a problem while it's cheap to fix. One session per project a day.", "hint"));
+            m.Add(Btn("Start", () => PlayHandsOn(p, def, game), "btn-primary", "option"));
+            m.Add(Btn("Not now", () => CloseOverlay(), "option"));
+        }
+
+        void PlayHandsOn(Project p, MiniGameDef def, MiniGame game)
+        {
+            var m = Modal($"{def.Name}: {p.product}", null, true);
+            float diff = Mathf.Clamp01((MakeContent.Family(p.family).Complexity - 0.8f) / 1.7f);
+            game.Build(m, diff);
+            game.Done = score => ShowHandsOnResult(p, def, game, score);
+            m.Add(Btn("Give up", () => { _mini = null; CloseOverlay(); }, "option"));
+            _mini = game;
+        }
+
+        void ShowHandsOnResult(Project p, MiniGameDef def, MiniGame game, float score)
+        {
+            _mini = null;
+            string said = G.HandsOn(p.id, def.Id, score);
+            var m = Modal($"{def.Name}: {score * 100:0}%", null, true);
+            var bar = Bar(score);
+            m.Add(bar);
+            m.Add(Lbl(game.Summary, "card-sub"));
+            m.Add(Lbl(said, "body", score >= 0.6f ? "good-text" : score < 0.35f ? "bad-text" : null));
+            m.Add(Btn("Back to the studio", () => { CloseOverlay(); MarkDirty(); }, "btn-primary", "option"));
+            _run.Save();
+            MarkDirty();
+        }
 
         void ShowGate(Project p)
         {
