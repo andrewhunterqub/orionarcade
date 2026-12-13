@@ -239,7 +239,7 @@ namespace Make.Game
         public override string How => "Choose one option for each part. Keep the total under the target cost and get the highest quality you can, then lock it in. More expensive isn't always better.";
         protected override void Begin()
         {
-            _cost = new float[4, 3]; _pick = new[] { 1, 1, 1, 1 }; _btns = new Button[4, 3];
+            _cost = new float[4, 3]; _pick = new[] { 0, 1, 2, 0 }.Select(_ => UnityEngine.Random.Range(0, 3)).ToArray(); _btns = new Button[4, 3];
             for (int r = 0; r < 4; r++) for (int o = 0; o < 3; o++) _cost[r, o] = (float)Math.Round(Options[r][o].cost * Rnd(0.85f, 1.15f), 2);
             // The target: tighter than the middle of what's possible, so it takes some thought.
             var all = new List<(float c, int q)>();
@@ -552,7 +552,7 @@ namespace Make.Game
         }
         protected override void Step(float dt)
         {
-            _vel += Rnd(-1f, 1f) * dt * (5f + 4f * Diff);
+            _vel = Mathf.Clamp(_vel + Rnd(-1f, 1f) * dt * (2.5f + 2.5f * Diff), -0.9f, 0.9f);
             _vel *= Mathf.Pow(0.5f, dt);
             _v = Mathf.Clamp(_v + _vel * dt, -1f, 1f);
             if (Mathf.Abs(_v) >= 1f) _vel *= -0.3f;
